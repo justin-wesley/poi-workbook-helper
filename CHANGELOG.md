@@ -64,8 +64,8 @@ covers these with examples, for code written for 1.6.
 
 ### Added
 
-- `ReportGenerator.into(workbook)` writes reports into a workbook that has other sheets and rows as well.
-- Reports on Kotlin data classes, which work like records.
+- `ReportGenerator.into(workbook)` writes reports into a workbook that has other sheets and rows as well (#14).
+- Reports on Kotlin data classes, which work like records (#14).
 - Frozen rows and columns: `withFrozenRows(1)` and `withFrozenColumns(1)` on sheets, and `@Report(freezeHeader = true)` (#12).
 - Rules for what a user can enter: `withValidation("B2:B100", Validation.list("Open", "Closed"))`, also for numbers, dates, text
   lengths and formulas (#12).
