@@ -27,18 +27,18 @@ covers these with examples, for code written for 1.6.
   defines belong to that report.
 - **`as(name)` saves exactly that name** (#2), without the name of the style that the cell or styler had before.
 - **Styling after `as` or `usingStyle` changes the same styler.** It returned another one, so two styles that started from one
-  variable were independent, and a change in a statement of its own was lost. Start each style with `usingStyle`.
+  variable were independent, and a change in a statement of its own was lost. Start each style with `usingStyle` (#7).
 - **`cellStyler()` returns a new styler every time**, so nothing carries over from one `generateStyles` to the next. Keep
-  it in a variable to define a style in several steps.
-- **`reset()` and `mergeWith` change the styler** that they are called on, like all styling. They returned another one.
-- **A style name that does not exist throws**, in `createWorkbook()` for a cell and right away on `CellStyler`.
-- **Styling a cell returns the cell** and not a `CellStyler`, so that a value or `nextCell()` can follow.
-- **`isBold()` is `withBoldFont()`, and `withNumericStyle()` is `withNumericFormat()`** on cells.
+  it in a variable to define a style in several steps (#7).
+- **`reset()` and `mergeWith` change the styler** that they are called on, like all styling. They returned another one (#7).
+- **A style name that does not exist throws**, in `createWorkbook()` for a cell and right away on `CellStyler` (#7).
+- **Styling a cell returns the cell** and not a `CellStyler`, so that a value or `nextCell()` can follow (#7).
+- **`isBold()` is `withBoldFont()`, and `withNumericStyle()` is `withNumericFormat()`** on cells (#7).
 - **`TableConfiguration` and `DefaultTableConfiguration` moved** to `com.wesleyhome.poi.api`, and `Hyperlink` is the
-  record `Link` there. `DefaultTableConfiguration` is a record without a builder.
-- **`CellStyler` lost `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`**, and `ExtendedCellStyle` is gone.
-- **Font sizes that Excel does not open throw**, which are those below 1 and above 409.
-- **`withSheetName` renames the sheet**, so that `sheet(name)` finds it by the new name only.
+  record `Link` there. `DefaultTableConfiguration` is a record without a builder (#7).
+- **`CellStyler` lost `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`**, and `ExtendedCellStyle` is gone (#7).
+- **Font sizes that Excel does not open throw**, which are those below 1 and above 409 (#7).
+- **`withSheetName` renames the sheet**, so that `sheet(name)` finds it by the new name only (#7).
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
   merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
   ended without a start.
@@ -52,21 +52,21 @@ covers these with examples, for code written for 1.6.
   character, or are "Straße" and "Strasse". They used to share a sheet, or failed later.
   Reports with such names share a sheet, below each other.
 - **`ReportGenerator.createReport(rows, Order.class).createWorkbook()`** replaces `new DefaultReportGenerator()`, and
-  report configurations override getters such as `getReportTitle` rather than `initializeReportTitle`.
-- **A report without a description has no row for it.** It repeated the sheet name.
-- **`TotalsRowFunction` constants lost their prefix**: `SUM`, not `F_SUM`.
+  report configurations override getters such as `getReportTitle` rather than `initializeReportTitle` (#7).
+- **A report without a description has no row for it.** It repeated the sheet name (#7).
+- **`TotalsRowFunction` constants lost their prefix**: `SUM`, not `F_SUM` (#7).
 
 ### Added
 
 - `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows, cells and report generators, which create, save and
   close the workbook.
-  A file that is already there is only replaced by a complete one.
-- `endTable(tableStyle)`, `autosize()` for all columns of a sheet, and `autosize(0, 2)` for several.
-- `notItalic()` and `notUnderlined()`, next to `notBold()`, and `withoutOwnStyling()` on cells.
-- `usingStyles("first", "second")` on `CellStyler`, as on cells.
-- Font size, italic, underline and the fraction, scientific and ZIP code formats on cells.
-- The names of the built-in styles as constants of `BuiltInStyles`.
-- Javadoc for the public types and methods.
+  A file that is already there is only replaced by a complete one (#7).
+- `endTable(tableStyle)`, `autosize()` for all columns of a sheet, and `autosize(0, 2)` for several (#7).
+- `notItalic()` and `notUnderlined()`, next to `notBold()`, and `withoutOwnStyling()` on cells (#7).
+- `usingStyles("first", "second")` on `CellStyler`, as on cells (#7).
+- Font size, italic, underline and the fraction, scientific and ZIP code formats on cells (#7).
+- The names of the built-in styles as constants of `BuiltInStyles` (#7).
+- Javadoc for the public types and methods (#7).
 - `withFractionFormat()` and `withScientificFormat()` on `CellStyler`, and the built-in styles
   `FRACTION` and `SCI_NOTATION` (#2).
 - Cells up to column XFD by name, such as `cell("AAA1")`, and `CellNameHelper.parse` (#2).
@@ -75,15 +75,15 @@ covers these with examples, for code written for 1.6.
 - `${raw:property}` in `urlFormattingText` for a value that must not be escaped (#2).
 - `autosize()` in streamed workbooks, which used to throw (#2).
 - `ReportGenerator.createReport` and `applyReport` take a report class, without a configuration.
-  `createReport` takes a configuration as well.
+  `createReport` takes a configuration as well (#7).
 - `applyReport` refuses texts that are too long, formulas that cannot be read and more records than fit on a
   sheet, and names the property and the record. Formulas with a `[` are checked only when the workbook is created, and so
-  are the texts and formulas of a report that overrides `applyStyleAndValueToCell`.
-- `applyReport` refuses a title or description whose style does not exist.
+  are the texts and formulas of a report that overrides `applyStyleAndValueToCell` (#7).
+- `applyReport` refuses a title or description whose style does not exist (#7).
 
 ### Changed
 
-- `withSheetName` replaces characters that Excel does not allow, as `sheet(name)` does.
+- `withSheetName` replaces characters that Excel does not allow, as `sheet(name)` does (#7).
 - Autosized columns are 10% and two characters wider than POI measures, which was too narrow for Excel
   (#1).
 - `havingValue` can replace a value with one of another type, and removes a formula (#2).
@@ -97,7 +97,7 @@ covers these with examples, for code written for 1.6.
 - Tables are numbered in the order they were added (#2).
 - An empty title or description of a report writes no row (#2).
 - Default headers of report columns are split into words: `HOME URL` rather than `HOME U R L` for `homeURL`, and
-  `MAX VALUE` for `MAX_VALUE`.
+  `MAX VALUE` for `MAX_VALUE` (#7).
 
 ### Fixed
 
@@ -114,10 +114,10 @@ covers these with examples, for code written for 1.6.
 
 ### Build and docs
 
-- No dependencies other than Apache POI. Guava, commons-lang3, commons-text and Lombok are gone.
+- No dependencies other than Apache POI. Guava, commons-lang3, commons-text and Lombok are gone (#7).
 - Built with Gradle, tested with JUnit, JaCoCo and PIT, and with runnable examples (#1, #2).
 - Snapshots of `master` are published to Maven Central (#3).
-- Javadoc, a changelog and a migration guide.
+- Javadoc, a changelog and a migration guide (#7).
 
 ## Earlier versions
 

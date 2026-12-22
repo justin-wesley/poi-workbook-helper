@@ -15,7 +15,9 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.GroupPrincipal;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.EnumSet;
@@ -152,23 +154,30 @@ public final class WorkbookWriter {
         }
     }
 
-    /** Creates the temporary file with the permissions of the target, so that nobody else can read it in the meantime. */
+    /** Creates the temporary file with the group and permissions of the target, so that nobody else can ever read it. */
     private static OutputStream create(Path temporary, Path target, Path file) throws IOException {
         try {
             if (!Files.exists(target) || !hasPermissions(target)) {
                 return Files.newOutputStream(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             }
-            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(target);
+            PosixFileAttributes attributes = Files.readAttributes(target, PosixFileAttributes.class);
+            Set<PosixFilePermission> permissions = EnumSet.noneOf(PosixFilePermission.class);
+            permissions.addAll(attributes.permissions());
+            // Only for its owner, until it has the right group.
+            Files.createFile(temporary, PosixFilePermissions.asFileAttribute(
+                EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)));
+            if (!hasGroup(temporary, attributes.group())) {
+                // They were meant for another group.
+                permissions.removeAll(EnumSet.of(PosixFilePermission.GROUP_READ, PosixFilePermission.GROUP_WRITE,
+                    PosixFilePermission.GROUP_EXECUTE));
+            }
             // The owner of the target may not be allowed to write to it, but the owner of this file has to open it.
             Set<PosixFilePermission> untilOpen = EnumSet.of(PosixFilePermission.OWNER_WRITE);
             untilOpen.addAll(permissions);
-            Files.createFile(temporary, PosixFilePermissions.asFileAttribute(untilOpen));
+            setPermissions(temporary, untilOpen);
             OutputStream out = Files.newOutputStream(temporary, StandardOpenOption.WRITE);
             try {
-                // The umask may have removed some. File systems without permissions of their own refuse any change.
-                if (!Files.getPosixFilePermissions(temporary).equals(permissions)) {
-                    Files.setPosixFilePermissions(temporary, permissions);
-                }
+                setPermissions(temporary, permissions);
             } catch (Throwable e) {
                 out.close();
                 throw e;
@@ -176,6 +185,26 @@ public final class WorkbookWriter {
             return out;
         } catch (FileSystemException e) {
             throw clearer(e, file, "a temporary file could not be created in its directory: " + reason(e));
+        }
+    }
+
+    /** Changes them only if necessary, because file systems without permissions of their own refuse any change. */
+    private static void setPermissions(Path file, Set<PosixFilePermission> permissions) throws IOException {
+        if (!Files.getPosixFilePermissions(file).equals(permissions)) {
+            Files.setPosixFilePermissions(file, permissions);
+        }
+    }
+
+    /** Changes the group if necessary, which only works for a group that the user belongs to. */
+    private static boolean hasGroup(Path file, GroupPrincipal group) {
+        try {
+            PosixFileAttributeView view = Files.getFileAttributeView(file, PosixFileAttributeView.class);
+            if (!view.readAttributes().group().equals(group)) {
+                view.setGroup(group);
+            }
+            return true;
+        } catch (IOException | UnsupportedOperationException e) {
+            return false;
         }
     }
 

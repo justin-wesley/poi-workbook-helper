@@ -33,6 +33,9 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.GroupPrincipal;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
@@ -337,6 +340,29 @@ class WriteTest {
         try (FileSystem zip = FileSystems.newFileSystem(directory.resolve("reports.zip"), options)) {
             checkPermissions(zip.getPath("/"), permissions);
         }
+    }
+
+    /** Only on Linux and macOS, for a user in more than one group. */
+    @Test
+    void keepsTheGroupOfTheFile() throws IOException {
+        assumePosix();
+        Path file = Files.writeString(directory.resolve("shared.xlsx"), "before");
+        PosixFileAttributeView view = Files.getFileAttributeView(file, PosixFileAttributeView.class);
+        GroupPrincipal usual = view.readAttributes().group();
+        GroupPrincipal other = null;
+        for (String name : new String(new ProcessBuilder("id", "-Gn").start().getInputStream().readAllBytes()).trim().split(" ")) {
+            GroupPrincipal group = directory.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByGroupName(name);
+            other = group.equals(usual) ? other : group;
+        }
+        assumeTrue(other != null, "the user is in one group only");
+        view.setGroup(other);
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-r-----"));
+
+        WorkbookGenerator.createSheet().nextCell().havingValue("saved").writeTo(file);
+
+        PosixFileAttributes attributes = Files.readAttributes(file, PosixFileAttributes.class);
+        assertThat(attributes.group()).isEqualTo(other);
+        assertThat(attributes.permissions()).isEqualTo(PosixFilePermissions.fromString("rw-r-----"));
     }
 
     /** Only on Linux and macOS. The usual umask takes rights away from the second one, and leaves too many for the first one. */
