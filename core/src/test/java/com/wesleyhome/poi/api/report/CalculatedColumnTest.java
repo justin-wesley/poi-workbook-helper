@@ -333,7 +333,7 @@ class CalculatedColumnTest {
     /** Excel calculates each of these: they need only the place of the column, or another value of it. */
     @ParameterizedTest
     @ValueSource(strings = {"[[#Headers],[Result]]", "COLUMNS([#Headers])", "[[#Totals],[VALUE]]", "ROW()-ROW(Mine[[#Headers],[Result]])", "ROWS([Result])", "ROW( [@Result])", "COLUMN([Result])",
-        "COLUMNS([[VALUE]:[Result]])", "ROWS(Mine)", "CELL(\"row\",[@Result])", "SUM(OFFSET([@Result],0,-1))", "IF([@VALUE]>0,1,[@Result])", "IFERROR(1,SUM([Result]))",
+        "COLUMNS([[VALUE]:[Result]])", "ROWS(Mine)", "CELL(\"row\",[@Result])", "SUM(OFFSET([@Result],0,-1))", "IF(([@VALUE]>0),1,[@Result])", "IFERROR(1,SUM([Result]))",
         "IF(ROW()=ROW(Mine[[#Headers],[Result]])+1,[@VALUE],INDEX([Result],ROW()-ROW(Mine[[#Headers],[Result]])-1)+[@VALUE])",
         "[@VALUE]&\"[@Result]\"", "ISREF([Result])"})
     void canReferToItsPlaceAndToOtherRows(String formula) {
@@ -404,7 +404,9 @@ class CalculatedColumnTest {
 
     @Test
     void canBeAsLongAsExcelReadsWithoutTheEqualsSign() {
-        assertThat(cell(generate(applied("=1" + "+1".repeat(4095) + " ")).getSheetAt(0), "B4").getCellFormula()).hasSize(8192);
+        String formula = "=" + ("\"" + "x".repeat(253) + "\"&").repeat(31) + "\"" + "x".repeat(254) + "\"";
+
+        assertThat(cell(generate(applied(formula)).getSheetAt(0), "B4").getCellFormula()).hasSize(8192);
     }
 
     @CalculatedColumn(header = "id", formula = "[@VALUE]*2")

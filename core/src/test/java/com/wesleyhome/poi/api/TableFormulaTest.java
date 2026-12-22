@@ -330,7 +330,10 @@ class TableFormulaTest {
     /** Excel does not open a file with a longer formula, not counting the equals sign. */
     @Test
     void canHaveAsManyCharactersAsExcelReads() {
-        Workbook workbook = WorkbookGenerator.createSheet("Orders").cell("B2").withFormula("=1" + "+1".repeat(4095) + " ").createWorkbook();
+        // Not thousands of small parts, for which POI needs a deep stack.
+        String formula = "=" + ("\"" + "x".repeat(253) + "\"&").repeat(31) + "\"" + "x".repeat(254) + "\"";
+
+        Workbook workbook = WorkbookGenerator.createSheet("Orders").cell("B2").withFormula(formula).createWorkbook();
 
         assertThat(cell(workbook, "Orders", "B2").getCellFormula()).hasSize(8192);
     }
