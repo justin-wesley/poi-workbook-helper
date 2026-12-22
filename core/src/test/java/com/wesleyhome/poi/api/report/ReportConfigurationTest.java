@@ -6,6 +6,7 @@ import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -241,7 +242,10 @@ class ReportConfigurationTest {
             arguments("x1", "X1"),
             arguments("öÄü", "ÖÄü"),
             arguments("naïveName", "NAïVE NAME"),
-            arguments("𐐨x", "𐐀X"));
+            arguments("𐐨x", "𐐀X"),
+            arguments("aZebra", "A ZEBRA"),
+            arguments("fizz", "FIZZ"),
+            arguments("zZz", "Z ZZ"));
     }
 
     /** The headers are those that Guava and Apache Commons made, which the library used before. */
@@ -259,5 +263,15 @@ class ReportConfigurationTest {
     void writesHeadersOfTrickyPropertyNames() {
         assertThat(headers(sheetOf(Tricky.class, new Tricky(1, 2, 3, 4))))
             .containsExactly("HOME U R L", "FIRST NAME", "M A X  V A L U E", "ISO8601 DATE");
+    }
+
+    @Report
+    record WithTotals(@ReportColumn String name, @ReportColumn(totalFunction = TotalsRowFunction.SUM) int count) {
+    }
+
+    @Test
+    void passesOnTheTotalFunctions() {
+        assertThat(new AnnotatedReportConfiguration<>(WithTotals.class).getTableConfiguration().getTotalRowFunctions())
+            .containsExactly(TotalsRowFunction.NONE, TotalsRowFunction.SUM);
     }
 }

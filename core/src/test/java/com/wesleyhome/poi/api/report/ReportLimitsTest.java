@@ -8,6 +8,7 @@ import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Iterator;
@@ -123,7 +124,43 @@ class ReportLimitsTest {
         assertThat(recordsReadBeforeFailing(generator)).isEqualTo(1_048_572);
     }
 
+    @ParameterizedTest
+    @CsvSource({"'', '', 1048576", "Title, '', 1048574", "'', Details, 1048574", "Title, Details, 1048573"})
+    void countsTheRowsOfTheHeading(String title, String description, int recordsRead) {
+        ReportConfiguration<String> report = new CodedReport(new CodedColumn("A", "one", ColumnType.INTEGER, record -> 1)) {
+            @Override
+            public String getReportTitle() {
+                return title;
+            }
+
+            @Override
+            public String getReportDescriptionDetail() {
+                return description;
+            }
+        };
+
+        assertThat(recordsReadBeforeFailing(ReportGenerator.createNewWorkbook(), report)).isEqualTo(recordsRead);
+    }
+
+    @Test
+    void writesTheLongestTitle() {
+        String title = "x".repeat(MAX_LENGTH);
+
+        XSSFSheet sheet = sheetOf(new AnnotatedReportConfiguration<>(Mixed.class) {
+            @Override
+            public String getReportTitle() {
+                return title;
+            }
+        }, List.of());
+
+        assertThat(text(sheet, "A1")).isEqualTo(title);
+    }
+
     private static int recordsReadBeforeFailing(ReportGenerator generator) {
+        return recordsReadBeforeFailing(generator, counting());
+    }
+
+    private static int recordsReadBeforeFailing(ReportGenerator generator, ReportConfiguration<String> report) {
         AtomicInteger count = new AtomicInteger();
         Iterable<String> endless = () -> new Iterator<>() {
             @Override
@@ -137,7 +174,7 @@ class ReportLimitsTest {
                 return "x";
             }
         };
-        assertThatThrownBy(() -> generator.applyReport(endless, counting()))
+        assertThatThrownBy(() -> generator.applyReport(endless, report))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("1048576").hasMessageContaining("Coded");
         return count.get();

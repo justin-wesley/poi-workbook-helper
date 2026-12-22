@@ -9,8 +9,10 @@ import org.apache.poi.ss.formula.FormulaType;
 import org.apache.poi.xssf.usermodel.XSSFEvaluationWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -65,13 +67,15 @@ final class RecordReader<T> {
                 return "is a link that " + problem;
             }
         }
-        switch (AbstractReportConfiguration.getColumnType(column, value)) {
-            case FORMULA:
-                return problemOfFormula(value.toString());
-            default:
-                String text = value.toString();
-                return text != null && text.length() > MAX_TEXT_LENGTH ? tooLong(text) : null;
+        if (AbstractReportConfiguration.getColumnType(column, value) == ColumnType.FORMULA) {
+            return problemOfFormula(value.toString());
         }
+        // These are never long, and their texts would take longer to make than the rest of the report.
+        if (value instanceof Number || value instanceof Boolean || value instanceof Temporal || value instanceof Date) {
+            return null;
+        }
+        String text = value.toString();
+        return text != null && text.length() > MAX_TEXT_LENGTH ? tooLong(text) : null;
     }
 
     private static String tooLong(String text) {
