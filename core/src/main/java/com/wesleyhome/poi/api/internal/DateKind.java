@@ -9,6 +9,8 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.GregorianCalendar;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /** What a type of value says about a day. Excel has a number for all of them. */
@@ -40,6 +42,50 @@ public enum DateKind {
 
     String defaultFormat() {
         return defaultFormat;
+    }
+
+    /**
+     * A value that stays as it is now: a copy of a {@code Date} or {@code Calendar}, which their owner can change, and any other
+     * value itself.
+     */
+    public static Object unchanging(Object value) {
+        if (value instanceof Date) {
+            return copyOf((Date) value);
+        }
+        return value instanceof Calendar ? copyOf((Calendar) value) : value;
+    }
+
+    private static Date copyOf(Date date) {
+        Object clone = cloneOrNull(date::clone);
+        if (clone instanceof Date && clone.getClass() == date.getClass()) {
+            return (Date) clone;
+        } else if (date instanceof Timestamp) {
+            Timestamp copy = new Timestamp(date.getTime());
+            copy.setNanos(((Timestamp) date).getNanos());
+            return copy;
+        } else if (date instanceof Time) {
+            return new Time(date.getTime());
+        }
+        return date instanceof java.sql.Date ? new java.sql.Date(date.getTime()) : new Date(date.getTime());
+    }
+
+    private static Calendar copyOf(Calendar calendar) {
+        Object clone = cloneOrNull(calendar::clone);
+        if (clone instanceof Calendar && clone.getClass() == calendar.getClass()) {
+            return (Calendar) clone;
+        }
+        Calendar copy = new GregorianCalendar(calendar.getTimeZone());
+        copy.setTimeInMillis(calendar.getTimeInMillis());
+        return copy;
+    }
+
+    /** Subclasses need not support it. */
+    private static Object cloneOrNull(Supplier<Object> clone) {
+        try {
+            return clone.get();
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** Returns null if values of this type are no dates or times. */

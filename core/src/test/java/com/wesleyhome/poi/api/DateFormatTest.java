@@ -11,7 +11,9 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -30,10 +32,12 @@ import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.TimeZone;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 /** Dates and times in cells whose styles say nothing about the number format. */
 class DateFormatTest {
@@ -248,6 +252,109 @@ class DateFormatTest {
         } finally {
             TimeZone.setDefault(original);
         }
+    }
+
+    @Test
+    void keepsTheMillisecondsOfAnOldStyleTime() {
+        LocalTime time = LocalTime.of(13, 45, 30, 123_000_000);
+
+        assertThat(firstRow(WorkbookGenerator.createSheet().nextCell().havingValue(new Time(Timestamp.valueOf(DAY.atTime(time)).getTime()))).getCell(0)
+            .getNumericCellValue()).isEqualTo(time.toNanoOfDay() / 86_400e9, within(1e-10));
+    }
+
+    static List<Arguments> changeable() {
+        long time = Timestamp.valueOf(MOMENT).getTime();
+        Timestamp exact = Timestamp.valueOf(MOMENT);
+        exact.setNanos(123_000_000);
+        Calendar tokyo = calendar(MOMENT, "Asia/Tokyo");
+        return List.of(
+            arguments(new Date(time)), arguments(new java.sql.Date(time)), arguments(new Time(time)), arguments(exact), arguments(tokyo),
+            arguments(new Date(time) {
+                @Override
+                public Object clone() {
+                    throw new UnsupportedOperationException();
+                }
+            }),
+            arguments(new Date(time) {
+                @Override
+                public Object clone() {
+                    return null;
+                }
+            }),
+            arguments(new java.sql.Date(time) {
+                @Override
+                public Object clone() {
+                    throw new UnsupportedOperationException();
+                }
+            }),
+            arguments(new Time(time) {
+                @Override
+                public Object clone() {
+                    throw new UnsupportedOperationException();
+                }
+            }),
+            arguments(new Timestamp(time) {
+                {
+                    setNanos(123_000_000);
+                }
+
+                @Override
+                public Object clone() {
+                    throw new UnsupportedOperationException();
+                }
+            }),
+            arguments(new GregorianCalendar(TimeZone.getTimeZone("Asia/Tokyo")) {
+                {
+                    setTimeInMillis(tokyo.getTimeInMillis());
+                }
+
+                @Override
+                public Object clone() {
+                    throw new UnsupportedOperationException();
+                }
+            }));
+    }
+
+    private static void change(Object value) {
+        if (value instanceof Calendar calendar) {
+            calendar.add(Calendar.DATE, 5);
+        } else {
+            ((Date) value).setTime(0);
+        }
+    }
+
+    /** The cells are written when the workbook is created. */
+    @ParameterizedTest
+    @MethodSource("changeable")
+    void keepsAValueThatIsChangedLater(Object value) {
+        Cell expected = firstRow(WorkbookGenerator.createSheet().nextCell().havingValue(value)).getCell(0);
+        CellGenerator cell = WorkbookGenerator.createSheet().nextCell().havingValue(value);
+
+        change(value);
+
+        Cell written = firstRow(cell).getCell(0);
+        assertThat(written.getNumericCellValue()).isEqualTo(expected.getNumericCellValue()).isPositive();
+        assertThat(format(written)).isEqualTo(format(expected));
+    }
+
+    record Changing(Object value) {
+    }
+
+    /** One object for all records, as a cursor over a database may do. */
+    @ParameterizedTest
+    @MethodSource("changeable")
+    void keepsAValueOfAReportThatIsChangedForTheNextRecord(Object value) {
+        double expected = firstRow(WorkbookGenerator.createSheet().nextCell().havingValue(value)).getCell(0).getNumericCellValue();
+        Iterable<Changing> records = () -> Stream.of(1, 2).peek(number -> {
+            if (number == 2) {
+                change(value);
+            }
+        }).map(number -> new Changing(value)).iterator();
+
+        Sheet sheet = saveAndReopen(ReportGenerator.createReport(records, Changing.class).createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getRow(3).getCell(0).getNumericCellValue()).isEqualTo(expected);
+        assertThat(sheet.getRow(4).getCell(0).getNumericCellValue()).isNotEqualTo(expected);
     }
 
     @Test

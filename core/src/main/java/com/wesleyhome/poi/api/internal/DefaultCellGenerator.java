@@ -99,7 +99,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator havingValue(Object cellValue) {
-        this.cellValue = cellValue;
+        this.cellValue = DateKind.unchanging(cellValue);
         this.cellType = typeOf(cellValue);
         return this;
     }
@@ -433,7 +433,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     private void setDateValue(Cell cell) {
         if (dateKindOf(cellValue) == DateKind.TIME) {
-            LocalTime time = cellValue instanceof Time ? ((Time) cellValue).toLocalTime() : (LocalTime) cellValue;
+            LocalTime time = cellValue instanceof Time ? LocalTime.from(localDate()) : (LocalTime) cellValue;
             cell.setCellValue((double) time.toNanoOfDay() / Duration.ofDays(1).toNanos());
             return;
         }
