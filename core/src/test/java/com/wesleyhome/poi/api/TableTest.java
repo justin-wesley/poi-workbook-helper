@@ -138,6 +138,32 @@ class TableTest {
     }
 
     @Test
+    void isNumberedAcrossSheetsInTheOrderItWasAdded() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        generator.sheet("One");
+        addTable(generator.sheet("Two"), "First");
+        addTable(generator.sheet("One"), "Second");
+        addTable(generator.sheet("Two").nextRow().sheet(), "Third");
+
+        for (int i = 0; i < 2; i++) {
+            XSSFWorkbook workbook = build(generator.sheet());
+            assertThat(workbook.getTable("Table1").getColumns().get(0).getName()).isEqualTo("First");
+            assertThat(workbook.getTable("Table2").getColumns().get(0).getName()).isEqualTo("Second");
+            assertThat(workbook.getTable("Table3").getColumns().get(0).getName()).isEqualTo("Third");
+        }
+    }
+
+    @Test
+    void hasTheStyleOfReportTablesUnlessAnotherIsChosen() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.nextCell().havingValue("Header").startTable()
+            .nextRow().nextCell().havingValue(1).endTable(DefaultTableConfiguration.builder().build());
+
+        assertThat(build(generator).getSheetAt(0).getTables().get(0).getStyle().getName())
+            .isEqualTo("TableStyleMedium6");
+    }
+
+    @Test
     void hasNoStyleNameWithoutAStyle() {
         SheetGenerator generator = WorkbookGenerator.createSheet();
         generator.nextCell().havingValue("Header").startTable()
@@ -149,6 +175,7 @@ class TableTest {
         assertThat(table.getArea().formatAsString()).isEqualTo("A1:A2");
         assertThat(table.getCTTable().getTableStyleInfo().isSetName()).isFalse();
     }
+
     @ParameterizedTest
     @EnumSource(value = WorkbookType.class, mode = EnumSource.Mode.EXCLUDE, names = "EXCEL_OPEN")
     void isLeftOutOfFormatsThatDoNotSupportTables(WorkbookType type) {

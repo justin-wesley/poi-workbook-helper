@@ -1,9 +1,13 @@
 package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.*;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellAddress;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFTable;
@@ -12,10 +16,11 @@ import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTTable;
 import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTTableStyleInfo;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class DefaultSheetGenerator implements SheetGenerator {
     private static final int MAX_COLUMN_WIDTH = 255 * 256;
+    /** The default of {@link com.wesleyhome.poi.api.report.annotations.Report#tableStyle()} as well. */
+    private static final TableStyle DEFAULT_TABLE_STYLE = TableStyle.TABLE_STYLE_MEDIUM_6;
     private final WorkbookGenerator workbookGenerator;
     private String sheetName;
     private RowGenerator workingRow;
@@ -161,7 +166,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
 
-    public void applySheet(Workbook workbook, Map<Table, TableConfiguration> tables, AtomicInteger tableCount) {
+    public void applySheet(Workbook workbook, Map<Table, TableConfiguration> tables) {
         Sheet sheet = workbook.createSheet(this.sheetName);
         if (sheet instanceof SXSSFSheet) {
             // A streamed sheet can only measure the rows that are written after this.
@@ -175,7 +180,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
             switch (getWorkbookType()) {
                 case EXCEL_OPEN:
                     XSSFSheet xssfSheet = (XSSFSheet) sheet;
-                    createTable(xssfSheet, tables, tableCount);
+                    createTable(xssfSheet, tables);
                     break;
                 case EXCEL_STREAM:
                 default:
@@ -192,15 +197,45 @@ public class DefaultSheetGenerator implements SheetGenerator {
         sheet.setColumnWidth(colNum, Math.min(width, MAX_COLUMN_WIDTH));
     }
 
-    private void createTable(XSSFSheet xssfSheet, Map<Table, TableConfiguration> tables, AtomicInteger tableCount) {
-        tables.forEach(((table1, tableConfiguration) -> {
-            if (!table1.hasRowsBelowHeader()) {
-                throw new IllegalArgumentException("The table on sheet '" + sheetName + "' needs at least one row below its header");
+    /** Excel refuses, or offers to repair, a file with a table that breaks one of these rules. */
+    private void checkTable(XSSFSheet sheet, Table table) {
+        if (!table.hasRowsBelowHeader()) {
+            throw invalidTable(table, "needs at least one row below its header");
+        }
+        CellRangeAddress range = table.getRange();
+        for (XSSFTable other : sheet.getTables()) {
+            CellRangeAddress otherRange = CellRangeAddress.valueOf(other.getArea().formatAsString());
+            if (range.intersects(otherRange)) {
+                throw invalidTable(table, "overlaps the table " + otherRange.formatAsString());
             }
-            TableStyle tableStyle = tableConfiguration.getTableStyle();
-            boolean hasTotalRow = tableConfiguration.getTotalRowFunctions()
-                .stream()
-                .anyMatch(f-> !TotalsRowFunction.F_NONE.equals(f));
+        }
+        for (CellRangeAddress merged : sheet.getMergedRegions()) {
+            if (range.intersects(merged)) {
+                throw invalidTable(table, "cannot contain the merged cells " + merged.formatAsString());
+            }
+        }
+        Set<String> headers = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Row headerRow = sheet.getRow(range.getFirstRow());
+        for (int columnNum = range.getFirstColumn(); columnNum <= range.getLastColumn(); columnNum++) {
+            Cell cell = headerRow.getCell(columnNum);
+            CellAddress address = new CellAddress(range.getFirstRow(), columnNum);
+            if (cell == null || cell.getCellType() != CellType.STRING || cell.getStringCellValue().isEmpty()) {
+                throw invalidTable(table, "needs a text as the header in " + address);
+            }
+            if (!headers.add(cell.getStringCellValue())) {
+                throw invalidTable(table, String.format("has two columns with the same header, ignoring case: %s is '%s'", address, cell.getStringCellValue()));
+            }
+        }
+    }
+
+    private IllegalArgumentException invalidTable(Table table, String problem) {
+        return new IllegalArgumentException(String.format("The table %s on sheet '%s' %s", table.getRange().formatAsString(), sheetName, problem));
+    }
+
+    private void createTable(XSSFSheet xssfSheet, Map<Table, TableConfiguration> tables) {
+        tables.forEach(((table1, tableConfiguration) -> {
+            checkTable(xssfSheet, table1);
+            TableStyle tableStyle = Objects.requireNonNullElse(tableConfiguration.getTableStyle(), DEFAULT_TABLE_STYLE);
             XSSFTable table = xssfSheet.createTable(table1.getAreaReference(false, xssfSheet.getWorkbook()));
             CTTable ctTable = table.getCTTable();
             ctTable.addNewAutoFilter();
@@ -220,7 +255,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 //                    }
 //                }
 //            }
-            table.setName("Table" + tableCount.getAndIncrement());
+            table.setName(table1.getName());
             table.setDisplayName(table.getName());
             CTTableStyleInfo tableStyleInfo = ctTable.addNewTableStyleInfo();
             // Excel itself writes a table without a style as a style info without a name.
@@ -232,7 +267,6 @@ public class DefaultSheetGenerator implements SheetGenerator {
             style.setShowRowStripes(true);
             style.setFirstColumn(false);
             style.setLastColumn(false);
-            style.setShowRowStripes(true);
         }));
 
     }

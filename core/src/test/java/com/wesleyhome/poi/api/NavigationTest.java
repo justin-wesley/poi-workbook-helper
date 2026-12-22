@@ -12,6 +12,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
 import java.util.List;
@@ -50,6 +51,16 @@ class NavigationTest {
         assertThat(onlySheet(WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN))).isEqualTo("Sheet1");
         assertThat(onlySheet(WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN, "Named"))).isEqualTo("Named");
         assertThat(onlySheet(WorkbookGenerator.createSheet().withSheetName("Renamed"))).isEqualTo("Renamed");
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void createsAnEmptySheetWhenThereIsNone(WorkbookType type) {
+        Workbook workbook = saveAndReopen(WorkbookGenerator.createNewWorkbook(type).createWorkbook());
+
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+        assertThat(workbook.getSheetName(0)).isEqualTo("Sheet1");
+        assertThat(workbook.getSheetAt(0).getPhysicalNumberOfRows()).isZero();
     }
 
     @Test
