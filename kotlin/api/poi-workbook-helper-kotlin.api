@@ -1,0 +1,173 @@
+public final class com/wesleyhome/poi/kotlin/CellRef {
+	public final fun getAbsolute ()Ljava/lang/String;
+	public final fun getColumn ()Ljava/lang/String;
+	public final fun getRow ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/wesleyhome/poi/kotlin/CellScope : com/wesleyhome/poi/kotlin/StyleScope {
+	public final fun getGenerator ()Lcom/wesleyhome/poi/api/CellGenerator;
+	public final fun span (I)V
+	public final fun width (Ljava/lang/Number;)V
+}
+
+public final class com/wesleyhome/poi/kotlin/PrintScope {
+	public final fun area (Ljava/lang/String;)V
+	public final fun fitToPages (II)V
+	public final fun fitToWidth ()V
+	public final fun footer (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun footer$default (Lcom/wesleyhome/poi/kotlin/PrintScope;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun gridlines ()V
+	public final fun header (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public static synthetic fun header$default (Lcom/wesleyhome/poi/kotlin/PrintScope;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
+	public final fun headerAndFooterMargins (DD)V
+	public final fun margins (DDDD)V
+	public final fun paper (Lorg/apache/poi/ss/usermodel/PaperSize;)V
+	public final fun repeatColumns (Ljava/lang/String;)V
+	public final fun repeatRows (Lkotlin/ranges/IntRange;)V
+	public final fun scale (I)V
+}
+
+public final class com/wesleyhome/poi/kotlin/ReportsScope {
+	public final fun getGenerator ()Lcom/wesleyhome/poi/api/report/ReportGenerator;
+	public final fun report (Ljava/lang/Iterable;Lcom/wesleyhome/poi/api/report/ReportConfiguration;)V
+	public final fun report (Ljava/lang/Iterable;Ljava/lang/Class;)V
+}
+
+public final class com/wesleyhome/poi/kotlin/ReportsScopeKt {
+	public static final fun reports (Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/api/report/ReportGenerator;
+}
+
+public final class com/wesleyhome/poi/kotlin/RowScope {
+	public final fun cell (Ljava/lang/Object;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public static synthetic fun cell$default (Lcom/wesleyhome/poi/kotlin/RowScope;Ljava/lang/Object;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public final fun cells (Ljava/lang/Iterable;Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
+	public final fun cells ([Ljava/lang/Object;Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun cells$default (Lcom/wesleyhome/poi/kotlin/RowScope;Ljava/lang/Iterable;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static synthetic fun cells$default (Lcom/wesleyhome/poi/kotlin/RowScope;[Ljava/lang/Object;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun formula (Ljava/lang/String;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public static synthetic fun formula$default (Lcom/wesleyhome/poi/kotlin/RowScope;Ljava/lang/String;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public final fun getGenerator ()Lcom/wesleyhome/poi/api/RowGenerator;
+	public final fun getNumber ()I
+	public final fun height (Ljava/lang/Number;)V
+	public final fun link (Ljava/lang/String;Ljava/lang/String;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public static synthetic fun link$default (Lcom/wesleyhome/poi/kotlin/RowScope;Ljava/lang/String;Ljava/lang/String;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public final fun skip (I)V
+	public static synthetic fun skip$default (Lcom/wesleyhome/poi/kotlin/RowScope;IILjava/lang/Object;)V
+}
+
+public final class com/wesleyhome/poi/kotlin/SheetScope {
+	public final fun autosize ([Ljava/lang/String;)V
+	public final fun banding (Ljava/lang/String;Lcom/wesleyhome/poi/api/Banding;)V
+	public final fun cell (Ljava/lang/String;Ljava/lang/Object;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public static synthetic fun cell$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Ljava/lang/String;Ljava/lang/Object;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public final fun formula (Ljava/lang/String;Ljava/lang/String;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public static synthetic fun formula$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Ljava/lang/String;Ljava/lang/String;[Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/kotlin/CellRef;
+	public final fun freeze (II)V
+	public static synthetic fun freeze$default (Lcom/wesleyhome/poi/kotlin/SheetScope;IIILjava/lang/Object;)V
+	public final fun getGenerator ()Lcom/wesleyhome/poi/api/SheetGenerator;
+	public final fun hide ([Ljava/lang/String;)V
+	public final fun print (ZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun print$default (Lcom/wesleyhome/poi/kotlin/SheetScope;ZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun ref (Ljava/lang/String;)Ljava/lang/String;
+	public final fun row (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun row$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun skipRows (I)V
+	public static synthetic fun skipRows$default (Lcom/wesleyhome/poi/kotlin/SheetScope;IILjava/lang/Object;)V
+	public final fun table (Ljava/lang/String;Lcom/wesleyhome/poi/api/TableStyle;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun table$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Ljava/lang/String;Lcom/wesleyhome/poi/api/TableStyle;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun validation (Ljava/lang/String;Lcom/wesleyhome/poi/api/Validation;)V
+}
+
+public final class com/wesleyhome/poi/kotlin/Style {
+	public final fun getName ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public class com/wesleyhome/poi/kotlin/StyleScope {
+	public final fun accounting ()V
+	public final fun align (Lorg/apache/poi/ss/usermodel/HorizontalAlignment;)V
+	public final fun background (Lcom/wesleyhome/poi/api/RgbColor;)V
+	public final fun background (Lorg/apache/poi/ss/usermodel/IndexedColors;)V
+	public final fun bold (Z)V
+	public static synthetic fun bold$default (Lcom/wesleyhome/poi/kotlin/StyleScope;ZILjava/lang/Object;)V
+	public final fun border (Lorg/apache/poi/ss/usermodel/BorderStyle;Lcom/wesleyhome/poi/api/RgbColor;)V
+	public final fun border (Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;)V
+	public static synthetic fun border$default (Lcom/wesleyhome/poi/kotlin/StyleScope;Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;ILjava/lang/Object;)V
+	public final fun borderBottom (Lorg/apache/poi/ss/usermodel/BorderStyle;Lcom/wesleyhome/poi/api/RgbColor;)V
+	public final fun borderBottom (Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;)V
+	public static synthetic fun borderBottom$default (Lcom/wesleyhome/poi/kotlin/StyleScope;Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;ILjava/lang/Object;)V
+	public final fun borderLeft (Lorg/apache/poi/ss/usermodel/BorderStyle;Lcom/wesleyhome/poi/api/RgbColor;)V
+	public final fun borderLeft (Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;)V
+	public static synthetic fun borderLeft$default (Lcom/wesleyhome/poi/kotlin/StyleScope;Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;ILjava/lang/Object;)V
+	public final fun borderRight (Lorg/apache/poi/ss/usermodel/BorderStyle;Lcom/wesleyhome/poi/api/RgbColor;)V
+	public final fun borderRight (Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;)V
+	public static synthetic fun borderRight$default (Lcom/wesleyhome/poi/kotlin/StyleScope;Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;ILjava/lang/Object;)V
+	public final fun borderTop (Lorg/apache/poi/ss/usermodel/BorderStyle;Lcom/wesleyhome/poi/api/RgbColor;)V
+	public final fun borderTop (Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;)V
+	public static synthetic fun borderTop$default (Lcom/wesleyhome/poi/kotlin/StyleScope;Lorg/apache/poi/ss/usermodel/BorderStyle;Lorg/apache/poi/ss/usermodel/IndexedColors;ILjava/lang/Object;)V
+	public final fun currency ()V
+	public final fun date ()V
+	public final fun dateTime ()V
+	public final fun fontColor (Lcom/wesleyhome/poi/api/RgbColor;)V
+	public final fun fontColor (Lorg/apache/poi/ss/usermodel/IndexedColors;)V
+	public final fun fontSize (I)V
+	public final fun format (Ljava/lang/String;)V
+	public final fun fraction ()V
+	public final fun integer ()V
+	public final fun italic (Z)V
+	public static synthetic fun italic$default (Lcom/wesleyhome/poi/kotlin/StyleScope;ZILjava/lang/Object;)V
+	public final fun noBackground ()V
+	public final fun numeric ()V
+	public final fun scientific ()V
+	public final fun underline (Z)V
+	public static synthetic fun underline$default (Lcom/wesleyhome/poi/kotlin/StyleScope;ZILjava/lang/Object;)V
+	public final fun wrap (Z)V
+	public static synthetic fun wrap$default (Lcom/wesleyhome/poi/kotlin/StyleScope;ZILjava/lang/Object;)V
+	public final fun zipCode ()V
+}
+
+public final class com/wesleyhome/poi/kotlin/StyleScopeKt {
+	public static final fun rgb (Ljava/lang/String;)Lcom/wesleyhome/poi/api/RgbColor;
+}
+
+public final class com/wesleyhome/poi/kotlin/TableScope {
+	public final fun header ([Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun header$default (Lcom/wesleyhome/poi/kotlin/TableScope;[Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public final fun row (Lkotlin/jvm/functions/Function1;)V
+	public final fun totals (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
+	public static synthetic fun totals$default (Lcom/wesleyhome/poi/kotlin/TableScope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+}
+
+public final class com/wesleyhome/poi/kotlin/TotalsScope {
+	public final fun average (Ljava/lang/String;)V
+	public final fun count (Ljava/lang/String;)V
+	public final fun formula (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun label (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun max (Ljava/lang/String;)V
+	public final fun min (Ljava/lang/String;)V
+	public final fun sum (Ljava/lang/String;)V
+	public final fun total (Ljava/lang/String;Lcom/wesleyhome/poi/api/TotalsRowFunction;)V
+}
+
+public abstract interface annotation class com/wesleyhome/poi/kotlin/WorkbookDsl : java/lang/annotation/Annotation {
+}
+
+public final class com/wesleyhome/poi/kotlin/WorkbookScope {
+	public final fun getGenerator ()Lcom/wesleyhome/poi/api/WorkbookGenerator;
+	public final fun sheet (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/WorkbookSheet;
+	public final fun style (Ljava/lang/String;Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/Style;
+	public static synthetic fun style$default (Lcom/wesleyhome/poi/kotlin/WorkbookScope;Ljava/lang/String;Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/kotlin/Style;
+}
+
+public final class com/wesleyhome/poi/kotlin/WorkbookScopeKt {
+	public static final fun workbook (Lcom/wesleyhome/poi/api/WorkbookType;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/api/WorkbookGenerator;
+	public static synthetic fun workbook$default (Lcom/wesleyhome/poi/api/WorkbookType;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/api/WorkbookGenerator;
+}
+
+public final class com/wesleyhome/poi/kotlin/WorkbookSheet {
+	public final fun getName ()Ljava/lang/String;
+	public final fun ref (Ljava/lang/String;)Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+

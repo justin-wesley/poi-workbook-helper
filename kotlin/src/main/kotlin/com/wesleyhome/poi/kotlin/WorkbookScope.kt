@@ -5,8 +5,6 @@ package com.wesleyhome.poi.kotlin
 import com.wesleyhome.poi.api.SheetGenerator
 import com.wesleyhome.poi.api.WorkbookGenerator
 import com.wesleyhome.poi.api.WorkbookType
-import com.wesleyhome.poi.api.report.ReportConfiguration
-import com.wesleyhome.poi.api.report.ReportGenerator
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind.EXACTLY_ONCE
 import kotlin.contracts.contract
@@ -16,7 +14,18 @@ import kotlin.contracts.contract
 public annotation class WorkbookDsl
 
 /**
- * Describes a workbook. Nothing is written before `writeTo` or `createWorkbook` of the result.
+ * Describes a workbook. Call `writeTo(path)` on the result to save it, or `createWorkbook()` for the workbook of Apache POI.
+ *
+ * ```
+ * workbook {
+ *     sheet("Sales") {
+ *         row { cell("Region") { bold() }; cell("Amount") { bold() } }
+ *         row { cell("North"); cell(1200) { currency() } }
+ *     }
+ * }.writeTo(Path.of("sales.xlsx"))
+ * ```
+ *
+ * Positions are those that Excel shows: rows count from 1, and columns have letters.
  */
 public fun workbook(type: WorkbookType = WorkbookType.EXCEL_OPEN, block: WorkbookScope.() -> Unit): WorkbookGenerator {
     contract { callsInPlace(block, EXACTLY_ONCE) }
@@ -32,50 +41,48 @@ public fun workbook(type: WorkbookType = WorkbookType.EXCEL_OPEN, block: Workboo
  */
 @WorkbookDsl
 public class WorkbookScope internal constructor(public val generator: WorkbookGenerator) {
+    private val styleNames = HashSet<String>()
     private val sheets = HashMap<SheetGenerator, SheetScope>()
 
-    /** Defines a named style, which can build on another one. */
+    /** The one whose block is running, or null. */
+    internal var currentSheet: SheetScope? = null
+        private set
+
+    /**
+     * Defines a named style for cells of this workbook.
+     *
+     * @param basedOn a style whose look this one starts from
+     * @throws IllegalArgumentException if there is one with this name already
+     */
     public fun style(name: String, basedOn: Style? = null, block: StyleScope.() -> Unit): Style {
-        val styler = generator.cellStyler().let { if (basedOn == null) it else it.usingStyle(basedOn.name) }
+        require(styleNames.add(name)) { "The workbook already has a style '$name'" }
+        val styler = generator.cellStyler().let { if (basedOn == null) it else it.usingStyle(nameOf(basedOn)) }
         StyleScope(styler).block()
         styler.`as`(name)
-        return Style(name)
+        return Style(name, this)
     }
 
-    /** Adds a sheet, or goes on with the one of this name. The result is for formulas on other sheets. */
+    /**
+     * Adds a sheet, or goes on below what the sheet with this name has. The result is for formulas on other sheets.
+     *
+     * @throws IllegalArgumentException if Excel would take the name for that of another sheet, for example because it ignores case
+     */
     public fun sheet(name: String, block: SheetScope.() -> Unit): WorkbookSheet {
         contract { callsInPlace(block, EXACTLY_ONCE) }
-        val sheet = WorkbookSheet(name)
         val generator = generator.sheet(name)
-        sheets.getOrPut(generator) { SheetScope(generator, sheet) }.block()
-        return sheet
-    }
-}
-
-/**
- * Puts one or more reports into a workbook of their own.
- */
-public fun reports(block: ReportsScope.() -> Unit): ReportGenerator {
-    val generator = ReportGenerator.createNewWorkbook()
-    ReportsScope(generator).block()
-    return generator
-}
-
-/**
- * The reports of a workbook.
- *
- * @property generator the Java API, for what this one does not cover
- */
-@WorkbookDsl
-public class ReportsScope internal constructor(public val generator: ReportGenerator) {
-
-    /** Adds a report on a class with annotations, or on a [JvmRecord]. */
-    public inline fun <reified T : Any> report(records: Iterable<T>) {
-        generator.applyReport(records, T::class.java)
+        val scope = sheets.getOrPut(generator) { SheetScope(this, generator, WorkbookSheet(name)) }
+        val outer = currentSheet
+        currentSheet = scope
+        try {
+            scope.block()
+        } finally {
+            currentSheet = outer
+        }
+        return scope.sheet
     }
 
-    /** Adds a report. */
-    public fun <T : Any> report(records: Iterable<T>, configuration: ReportConfiguration<T>) {
-        generator.applyReport(records, configuration)
+    internal fun nameOf(style: Style): String {
+        require(style.workbook === this) { "The style '${style.name}' belongs to another workbook" }
+        return style.name
     }
 }

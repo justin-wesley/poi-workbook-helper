@@ -6,7 +6,6 @@ plugins {
 }
 
 kotlin {
-    explicitApi()
     // A compiler reads classes of at most one version after its own, so these work from Kotlin 2.2 on.
     coreLibrariesVersion = "2.3.21"
     compilerOptions {
