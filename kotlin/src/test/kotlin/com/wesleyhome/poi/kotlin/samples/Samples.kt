@@ -1,0 +1,219 @@
+package com.wesleyhome.poi.kotlin.samples
+
+import com.wesleyhome.poi.api.Banding
+import com.wesleyhome.poi.api.PrintSetup
+import com.wesleyhome.poi.api.TableStyle
+import com.wesleyhome.poi.api.TotalsRowFunction
+import com.wesleyhome.poi.api.Validation
+import com.wesleyhome.poi.api.WorkbookGenerator
+import com.wesleyhome.poi.api.report.ColumnType
+import com.wesleyhome.poi.api.report.ReportGenerator
+import com.wesleyhome.poi.api.report.annotations.CalculatedColumn
+import com.wesleyhome.poi.api.report.annotations.Report
+import com.wesleyhome.poi.api.report.annotations.ReportColumn
+import com.wesleyhome.poi.kotlin.CellRef
+import com.wesleyhome.poi.kotlin.reports
+import com.wesleyhome.poi.kotlin.rgb
+import com.wesleyhome.poi.kotlin.workbook
+import org.apache.poi.ss.usermodel.BorderStyle
+import org.apache.poi.ss.usermodel.HorizontalAlignment
+import org.apache.poi.ss.usermodel.IndexedColors
+import org.apache.poi.ss.usermodel.PaperSize
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+
+// 1. An invoice: merged cells, and formulas that use the cells before them.
+data class Item(val name: String, val quantity: Int, val price: Double)
+
+fun invoice(items: List<Item>, discount: Double?): WorkbookGenerator = workbook {
+    val title = style("title") { bold(); fontSize(20); fontColor(rgb("#1F4E79")) }
+    val head = style("head") { bold(); background(rgb("#DDEBF7")) }
+    val sum = style("sum") { bold(); format("#,##0.00"); borderTop(BorderStyle.THIN) }
+
+    sheet("Invoice") {
+        row { height(30); cell("Invoice 2026-017", title) { span(4) } }
+        row { cell(LocalDate.of(2026, 12, 22)) { date(); align(HorizontalAlignment.LEFT) } }
+        skipRows()
+        row { cells("Item", "Quantity", "Price", "Amount", styles = listOf(head)) }
+
+        val amounts = mutableListOf<CellRef>()
+        for (item in items) {
+            row {
+                cell(item.name) { width(30) }
+                val quantity = cell(item.quantity)
+                val price = cell(item.price) { format("#,##0.00") }
+                amounts += formula("$quantity*$price") { format("#,##0.00") }
+            }
+        }
+
+        val net: CellRef
+        row(from = "C") {
+            cell("Net", sum)
+            net = formula("SUM(${amounts.first()}:${amounts.last()})", sum)
+        }
+        if (discount != null) {
+            row(from = "C") {
+                cell("After discount")
+                formula("$net*(1-$discount)") { format("#,##0.00") }
+            }
+        }
+    }
+}
+
+// 2. A styled table with totals and a formula in every row.
+data class Sale(val region: String, val date: LocalDate, val units: Int, val price: Double)
+
+fun sales(sales: List<Sale>): WorkbookGenerator = workbook {
+    sheet("Sales") {
+        row { cell("January sales") { bold(); fontSize(16) } }
+        skipRows()
+        table("Sales", TableStyle.TABLE_STYLE_MEDIUM_2) {
+            header("Region", "Date", "Units", "Price", "Amount")
+            for (sale in sales) {
+                row {
+                    cell(sale.region)
+                    cell(sale.date) { date() }
+                    cell(sale.units)
+                    cell(sale.price) { currency() }
+                    formula("[@Units]*[@Price]") { currency() }
+                }
+            }
+            totals("Total") {
+                sum("Units")
+                sum("Amount")
+                formula("Price", "SUM([Amount])/SUM([Units])")
+            }
+        }
+        row { cell("Prices without tax") { italic() } }
+        cell("H1", "Best sale")
+        autosize()
+    }
+}
+
+// 3. Records as reports, with annotations.
+@Report(sheetName = "Orders", title = "Open orders", tableName = "Orders", freezeHeader = true)
+@CalculatedColumn(
+    header = "AMOUNT", formula = "[@QUANTITY]*[@[UNIT PRICE]]",
+    columnType = ColumnType.CURRENCY, totalFunction = TotalsRowFunction.SUM,
+)
+@CalculatedColumn(header = "TAX", formula = "[@AMOUNT]*0.07", columnType = ColumnType.CURRENCY)
+data class Order(
+    @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/orders/${ReportColumn.THIS}")
+    val id: String,
+    @ReportColumn val customer: String?,
+    @ReportColumn val quantity: Int,
+    @ReportColumn(columnType = ColumnType.CURRENCY) val unitPrice: Double,
+    val internalNote: String = "",
+)
+
+@JvmRecord
+data class Customer(val name: String, val city: String?)
+
+fun orders(orders: List<Order>, customers: List<Customer>): ReportGenerator = reports {
+    report(orders)
+    report(customers)
+}
+
+// 4. A form: dropdowns, rules for what can be entered, and how it prints.
+fun timesheet(people: List<String>): WorkbookGenerator = workbook {
+    val head = style("head") { bold(); wrap(); background(IndexedColors.PALE_BLUE) }
+
+    val lists = sheet("Lists") {
+        people.forEach { row { cell(it) } }
+    }
+    sheet("Hours") {
+        row { cells("Person", "Day", "Hours", "Kind of work", styles = listOf(head)) { width(18) } }
+        freeze(rows = 1)
+        validation("A2:A200", Validation.listFrom(lists.ref("\$A\$1:\$A$${people.size}")))
+        validation("B2:B200", Validation.date().atLeast(LocalDate.of(2026, 1, 1)))
+        validation("C2:C200", Validation.decimal().between(0.25, 12).withError("Hours", "Enter 0.25 to 12 hours."))
+        validation("D2:D200", Validation.list("Project", "Support", "Vacation").refusingBlanks())
+        banding("A1:D200", Banding.rows(rgb("#F2F2F2")).skippingHeaderRows(1))
+        print(landscape = true) {
+            paper(PaperSize.A4_PAPER)
+            fitToWidth()
+            repeatRows(1..1)
+            footer(left = "Timesheet", right = "Page &P of &N")
+        }
+    }
+}
+
+// 5. Sheets that refer to each other, also to one that comes later.
+fun budget(months: Map<String, List<Pair<String, Int>>>, rate: Double): WorkbookGenerator = workbook {
+    val spent = LinkedHashMap<String, String>()
+    for ((month, costs) in months) {
+        sheet("Costs $month") {
+            table(month.uppercase()) {
+                header("What", "Dollars")
+                for ((what, dollars) in costs) row { cells(what, dollars) }
+                totals("Total") { sum("Dollars") }
+            }
+        }
+        spent[month] = "SUM(${month.uppercase()}[Dollars])"
+    }
+    val euros: CellRef
+    val settings = sheet("Settings") {
+        row { cell("Euros for a dollar"); euros = cell(rate) }
+    }
+    sheet("Summary") {
+        row { cells("Month", "Dollars", "Euros") { bold() } }
+        for ((month, formula) in spent) {
+            row {
+                cell(month)
+                val dollars = formula(formula)
+                formula("$dollars*${settings.ref(euros)}") { format("[$€] #,##0") }
+            }
+        }
+    }
+}
+
+// 6. Named styles that build on each other, and what counts when they meet.
+fun status(services: Map<String, Boolean?>): WorkbookGenerator = workbook {
+    val base = style("base") { fontSize(12); align(HorizontalAlignment.CENTER) }
+    val ok = style("ok", basedOn = base) { background(rgb("#C6EFCE")) }
+    val down = style("down", basedOn = base) { background(rgb("#FFC7CE")); bold() }
+    val note = style("note") { italic() }
+
+    sheet("Status") {
+        for ((service, up) in services) {
+            row {
+                cell(service)
+                when (up) {
+                    true -> cell("up", ok)
+                    false -> cell("down", down)
+                    null -> cell("unknown", base, note)
+                }
+            }
+        }
+    }
+}
+
+// 7. Loops over data in both directions.
+fun calendar(month: YearMonth): WorkbookGenerator = workbook {
+    val weekend = style("weekend") { background(IndexedColors.GREY_25_PERCENT) }
+
+    sheet(month.toString()) {
+        row { cells(*DayOfWeek.entries.map { it.name.take(3) }.toTypedArray()) { bold(); width(12) } }
+        val days = (1..month.lengthOfMonth()).map(month::atDay)
+        for (week in days.groupBy { it.minusDays(it.dayOfWeek.value - 1L) }.values) {
+            row {
+                height(45)
+                skip(week.first().dayOfWeek.value - 1)
+                for (day in week) {
+                    if (day.dayOfWeek >= DayOfWeek.SATURDAY) cell(day.dayOfMonth, weekend) else cell(day.dayOfMonth)
+                }
+            }
+        }
+    }
+}
+
+// 8. The Java API for what the DSL does not have.
+fun mixed(): WorkbookGenerator = workbook {
+    sheet("Mixed") {
+        row {
+            cell("strange border") { generator.withLeftBorder(BorderStyle.DOUBLE, IndexedColors.RED) }
+        }
+        generator.withPrintSetup(PrintSetup.portrait().withScale(80))
+    }
+}

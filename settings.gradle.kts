@@ -5,6 +5,7 @@ plugins {
 
 rootProject.name = "poi-workbook-helper-parent"
 
-include("core", "examples")
+include("core", "kotlin", "examples")
 // The published artifact keeps the name it has always had.
 project(":core").name = "poi-workbook-helper"
+project(":kotlin").name = "poi-workbook-helper-kotlin"
