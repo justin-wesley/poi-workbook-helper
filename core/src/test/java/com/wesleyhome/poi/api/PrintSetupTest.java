@@ -128,6 +128,16 @@ class PrintSetupTest {
             List.of(" a ", "a\nb", "&P+1", "&L a &Ca\nb&R&P+1"));
     }
 
+    /** An .xlsx file takes _x0041_ for the letter A. */
+    @ParameterizedTest
+    @CsvSource({"EXCEL_BIN, &L_x0041_&R&P, &C_x0041_", "EXCEL_OPEN, &L_x005F_x0041_&R&P, &C_x005F_x0041_", "EXCEL_STREAM, &L_x005F_x0041_&R&P, &C_x005F_x0041_"})
+    void writesNoCodesOfCharacters(WorkbookType type, String header, String footer) {
+        Sheet sheet = written(type, SETUP.withHeader("_x0041_", null, "&P").withFooter(null, "_x0041_", null));
+
+        assertThat(textInFile(sheet, true)).isEqualTo(header);
+        assertThat(textInFile(sheet, false)).isEqualTo(footer);
+    }
+
     @ParameterizedTest
     @EnumSource(WorkbookType.class)
     void writesNoEmptyTexts(WorkbookType type) {

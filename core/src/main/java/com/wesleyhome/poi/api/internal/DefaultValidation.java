@@ -31,6 +31,8 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
     private static final int MAX_LIST_LENGTH = 255;
     private static final int MAX_TITLE_LENGTH = 32;
     private static final int MAX_MESSAGE_LENGTH = 255;
+    /** Excel makes a smaller number 0, or does not open the file. */
+    private static final BigDecimal MIN_NUMBER = new BigDecimal("2.2251E-308");
     private static final BigDecimal MAX_NUMBER = new BigDecimal("9.99999999999999E307");
     private static final LocalDate FIRST_DATE = LocalDate.of(1900, 1, 1);
     private static final LocalDate LAST_DATE = LocalDate.of(9999, 12, 31);
@@ -55,8 +57,9 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
         }
 
         private static void checkLength(String what, String text, int max) {
-            if (text.length() > max) {
-                throw new IllegalArgumentException(String.format("The %s of a validation can have up to %d characters, not %d: '%s'", what, max, text.length(), text));
+            int length = lengthInFile(text);
+            if (length > max) {
+                throw new IllegalArgumentException(String.format("The %s of a validation can have up to %d characters, not %d: '%s'", what, max, length, text));
             }
         }
     }
@@ -67,7 +70,7 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
             DataValidationHelper helper = sheet.getDataValidationHelper();
             return sheet instanceof HSSFSheet ? helper.createExplicitListConstraint(texts.toArray(String[]::new))
                 // POI does not double quotes, and Excel cannot open the file then.
-                : helper.createFormulaListConstraint('"' + String.join(",", texts).replace("\"", "\"\"") + '"');
+                : helper.createFormulaListConstraint('"' + EscapedText.escape(joined(texts)) + '"');
         }
     }
 
@@ -173,7 +176,7 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
                 throw new IllegalArgumentException(String.format("Excel would make two texts of '%s' in a list, because of the comma. Write the texts to cells and use listFrom", text));
             }
         }
-        int length = String.join(",", texts).replace("\"", "\"\"").length();
+        int length = lengthInFile(joined(texts));
         if (length > MAX_LIST_LENGTH) {
             throw new IllegalArgumentException(String.format("A list can have up to %d characters with its commas, not %d. Write the texts to cells and use listFrom",
                 MAX_LIST_LENGTH, length));
@@ -181,11 +184,21 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
         return new DefaultValidation(new Texts(List.copyOf(texts)));
     }
 
+    private static String joined(List<String> texts) {
+        return String.join(",", texts).replace("\"", "\"\"");
+    }
+
+    /** That of an .xlsx file, which can be longer than the text. POI takes no more characters than Excel does without codes. */
+    private static int lengthInFile(String text) {
+        return EscapedText.escape(text).length();
+    }
+
     public static Validation listFrom(String formula) {
         String withoutEqualsSign = withoutEqualsSign(formula);
-        if (withoutEqualsSign.length() > MAX_LIST_LENGTH) {
+        int length = lengthInFile(withoutEqualsSign);
+        if (length > MAX_LIST_LENGTH) {
             throw new IllegalArgumentException(String.format("The formula of a list can have up to %d characters, not %d: '%s'",
-                MAX_LIST_LENGTH, withoutEqualsSign.length(), LinkAddressRules.abbreviate(formula)));
+                MAX_LIST_LENGTH, length, LinkAddressRules.abbreviate(formula)));
         }
         return new DefaultValidation(new Formula(withoutEqualsSign, true));
     }
@@ -237,7 +250,11 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
     private static BigDecimal toDecimal(Number value) {
         try {
             BigDecimal number = new BigDecimal(value.toString());
-            if (number.abs().compareTo(MAX_NUMBER) <= 0) {
+            if (number.signum() == 0) {
+                // Excel does not open a file with 0E-400.
+                return BigDecimal.ZERO;
+            }
+            if (number.abs().compareTo(MIN_NUMBER) >= 0 && number.abs().compareTo(MAX_NUMBER) <= 0) {
                 return number;
             }
         } catch (NumberFormatException e) {
@@ -278,11 +295,11 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
         validation.setErrorStyle(warning ? ErrorStyle.WARNING : ErrorStyle.STOP);
         validation.setEmptyCellAllowed(blanksAllowed);
         if (error != null) {
-            validation.createErrorBox(error.title(), error.text());
+            validation.createErrorBox(EscapedText.in(sheet.getWorkbook(), error.title()), EscapedText.in(sheet.getWorkbook(), error.text()));
         }
         validation.setShowPromptBox(prompt != null);
         if (prompt != null) {
-            validation.createPromptBox(prompt.title(), prompt.text());
+            validation.createPromptBox(EscapedText.in(sheet.getWorkbook(), prompt.title()), EscapedText.in(sheet.getWorkbook(), prompt.text()));
         }
         sheet.addValidationData(validation);
     }

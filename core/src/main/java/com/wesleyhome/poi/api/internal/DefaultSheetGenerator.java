@@ -263,7 +263,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
         Objects.requireNonNull(range, "range");
         DefaultValidation given = (DefaultValidation) Objects.requireNonNull(validation, "validation");
         CellRangeAddress cells = parseRangeOfSheet(range);
-        validations.keySet().stream().filter(cells::intersects).findFirst().ifPresent(other -> {
+        validations.keySet().stream().filter(other -> cells.intersects(other) && !cells.equals(other)).findFirst().ifPresent(other -> {
             throw new IllegalArgumentException(String.format("The range %s overlaps %s, which has a validation already", range, other.formatAsString()));
         });
         validations.put(cells, given);

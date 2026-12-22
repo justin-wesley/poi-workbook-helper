@@ -5,7 +5,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.regex.Pattern;
 
-/** A text as an .xlsx file has it, where _x0041_ stands for the letter A. POI does this for cells only. */
+/** A text as an .xlsx file has it, where _x0041_ stands for the letter A. POI writes it unchanged. */
 final class EscapedText {
     /** The underscore that would start the code of a character. */
     private static final Pattern START_OF_CODE = Pattern.compile("_(?=x[0-9A-Fa-f]{4}_)");

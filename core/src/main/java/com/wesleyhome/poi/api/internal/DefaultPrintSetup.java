@@ -232,10 +232,10 @@ public record DefaultPrintSetup(boolean inLandscape, PaperSize paperSize, Size s
         XSSFWorkbook file = workbook instanceof SXSSFWorkbook ? ((SXSSFWorkbook) workbook).getXSSFWorkbook() : (XSSFWorkbook) workbook;
         CTHeaderFooter texts = file.getSheetAt(workbook.getSheetIndex(sheet)).getCTWorksheet().addNewHeaderFooter();
         if (!header.isEmpty()) {
-            texts.setOddHeader(header);
+            texts.setOddHeader(EscapedText.escape(header));
         }
         if (!footer.isEmpty()) {
-            texts.setOddFooter(footer);
+            texts.setOddFooter(EscapedText.escape(footer));
         }
     }
 

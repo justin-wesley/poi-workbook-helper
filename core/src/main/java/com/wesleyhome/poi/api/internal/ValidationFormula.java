@@ -37,8 +37,9 @@ record ValidationFormula(String formula, Sheet sheet, CellRangeAddress range) {
     /** Returns the text for an .xlsx file, which POI writes without reading it, or throws an exception if Excel would not take it. */
     String toWrite() {
         parse(FormulaType.CELL);
-        refuse(FormulaLength.problemOf(formula));
-        return formula;
+        String written = EscapedText.escape(formula);
+        refuse(FormulaLength.problemOf(written));
+        return written;
     }
 
     /**

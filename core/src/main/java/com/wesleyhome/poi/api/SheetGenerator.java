@@ -68,9 +68,10 @@ public interface SheetGenerator extends WorkbookCreator {
 
     /**
      * Restricts what a user can enter in a range such as "B2:B100". A cell can have only one validation, so ranges cannot overlap.
+     * Another one for the same range replaces the first.
      * "B:B" is refused: a whole column is "B1:B1048576", or "B1:B65536" in an {@code .xls} file.
      *
-     * @throws IllegalArgumentException if this is no range of the sheet, or overlaps that of another validation
+     * @throws IllegalArgumentException if this is no range of the sheet, or overlaps the different range of another validation
      */
     SheetGenerator withValidation(String range, Validation validation);
 

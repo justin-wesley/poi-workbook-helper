@@ -36,7 +36,8 @@ public interface Validation {
     }
 
     /**
-     * Offers these texts in a list, and allows nothing else.
+     * Offers these texts in a list, and allows nothing else. Excel does not keep blanks at the start or the end of
+     * a text, and may not accept that text then.
      *
      * @throws IllegalArgumentException if there are none, if one is empty or has a comma, or if they have more than 255 characters
      *                                  together, with a comma between them and with every quote counted twice. {@link #listFrom(String)} can offer such texts.

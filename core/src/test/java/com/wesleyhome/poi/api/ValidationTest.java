@@ -162,6 +162,9 @@ class ValidationTest {
             refused("number NaN", () -> Validation.decimal().equalTo(Double.NaN)),
             refused("number Infinity", () -> Validation.decimal().equalTo(Double.POSITIVE_INFINITY)),
             refused("number -1.0E308", () -> Validation.decimal().equalTo(-1.0E308)),
+            refused("number 4.9E-324", () -> Validation.decimal().equalTo(Double.MIN_VALUE)),
+            refused("number -2.225E-308", () -> Validation.decimal().equalTo(-2.225E-308)),
+            refused("number 1E-400", () -> Validation.wholeNumber().between(0, new BigDecimal("1E-400"))),
             refused("from 1900-01-01 to 9999-12-31, not 1899-12-31", () -> Validation.date().equalTo(LocalDate.of(1899, 12, 31))),
             refused("from 1900-01-01 to 9999-12-31, not +10000-01-01", () -> Validation.date().equalTo(LocalDate.of(10000, 1, 1))),
             refused("cannot have -1 characters", () -> Validation.textLength().equalTo(-1)),
@@ -181,8 +184,65 @@ class ValidationTest {
     }
 
     @Test
-    void takesTheLargestNumber() {
+    void takesTheLargestAndTheSmallestNumber() {
         assertThat(constraint(Validation.decimal().atMost(9.99999999999999E307)).getFormula1()).isEqualTo("9.99999999999999E+307");
+        assertThat(constraint(Validation.decimal().between(-2.2251E-308, 2.2251E-308)).getFormula1()).isEqualTo("-2.2251E-308");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "0E+400", "0E-400", "0.0"})
+    void writesAnyZeroAsZero(String zero) {
+        assertThat(constraint(Validation.decimal().atMost(new BigDecimal(zero))).getFormula1()).isEqualTo("0");
+        assertThat(constraint(Validation.wholeNumber().atMost(new BigDecimal(zero))).getFormula1()).isEqualTo("0");
+    }
+
+    /** An .xlsx file takes _x0041_ for the letter A. */
+    @ParameterizedTest
+    @CsvSource({"EXCEL_BIN, _x0041_x0042_", "EXCEL_OPEN, _x005F_x0041_x005F_x0042_", "EXCEL_STREAM, _x005F_x0041_x005F_x0042_"})
+    void writesNoCodesOfCharacters(WorkbookType type, String inFile) {
+        String text = "_x0041_x0042_";
+        DataValidation list = written(type, Validation.list(text, "_x", "x0041_").withError(text, "e " + text).withPrompt(text, "p " + text));
+
+        assertThat(list.getValidationConstraint().getExplicitListValues()).containsExactly(inFile, "_x", "x0041_");
+        assertThat(list.getErrorBoxTitle()).isEqualTo(inFile);
+        assertThat(list.getErrorBoxText()).isEqualTo("e " + inFile);
+        assertThat(list.getPromptBoxTitle()).isEqualTo(inFile);
+        assertThat(list.getPromptBoxText()).isEqualTo("p " + inFile);
+        assertThat(written(type, Validation.listFrom("INDIRECT(\"" + text + "\")")).getValidationConstraint().getFormula1()).isEqualTo("INDIRECT(\"" + inFile + "\")");
+    }
+
+    /** An .xlsx file has six characters more for each code, and POI writes no more than this. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void countsTheLengthInTheFile(WorkbookType type) {
+        String code = "_x0041_";
+        written(type, Validation.list(code + "x".repeat(242)).withError(code + "t".repeat(19), code + "m".repeat(242)));
+        written(type, Validation.listFrom("\"" + code + "x".repeat(240) + "\""));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> Validation.list(code + "x".repeat(243))).withMessageContaining("not 256");
+        assertThatIllegalArgumentException().isThrownBy(() -> Validation.listFrom("\"" + code + "x".repeat(241) + "\"")).withMessageContaining("not 256");
+        assertThatIllegalArgumentException().isThrownBy(() -> Validation.list("a").withError(code + "t".repeat(20), "m")).withMessageContaining("not 33");
+        assertThatIllegalArgumentException().isThrownBy(() -> Validation.list("a").withPrompt(null, code + "m".repeat(243))).withMessageContaining("not 256");
+    }
+
+    @Test
+    void countsTheLengthOfAFormulaInTheFile() {
+        // 7,855 characters, and 6 more for each code.
+        String formula = "D2=\"" + "x".repeat(200) + "\"" + "&\"_x0041_\"".repeat(765);
+        assertThat(formula).hasSizeLessThan(8192);
+        SheetGenerator sheet = WorkbookGenerator.createSheet().withValidation("D2", Validation.formula(formula));
+
+        assertThatIllegalArgumentException().isThrownBy(sheet::createWorkbook).withMessageContaining("but Excel can read only 8192");
+    }
+
+    @Test
+    void replacesThatOfTheSameRange() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet().withValidation("B2:C10", Validation.list("a")).withValidation("D1", Validation.list("d"))
+            .withValidation("C10:B2", Validation.list("b"));
+
+        assertThat(validationsOf(sheet, "Sheet1")).extracting(validation -> validation.getValidationConstraint().getExplicitListValues()[0]).containsExactly("b", "d");
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.withValidation("B2:C9", Validation.list("c")))
+            .withMessage("The range B2:C9 overlaps B2:C10, which has a validation already");
     }
 
     @Test
