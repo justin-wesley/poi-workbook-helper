@@ -32,6 +32,25 @@ dependencies {
 }
 ```
 
+With Maven:
+
+```xml
+<repositories>
+    <repository>
+        <id>central-snapshots</id>
+        <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+        <releases><enabled>false</enabled></releases>
+        <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+</repositories>
+
+<dependency>
+    <groupId>com.wesleyhome.poi</groupId>
+    <artifactId>poi-workbook-helper</artifactId>
+    <version>2.0.0-SNAPSHOT</version>
+</dependency>
+```
+
 The API still changes between snapshots.
 
 ## Quick start: a sheet cell by cell
@@ -100,6 +119,8 @@ public class SalesQuickStart {
 
 ![A sheet with the title "January sales" in large blue letters, and below it a blue striped table with the columns Region, Date and Amount and three rows.](docs/images/sales.png)
 
+For totals, `sumOfPreviousXRows(3)` sums the three cells above, and `withFormula("AVERAGE(C4:C6)")` takes any formula.
+
 ## Quick start: a report from a record
 
 Each annotated record component becomes a column. Annotated fields and methods of a class work as well.
@@ -155,7 +176,10 @@ public class OrdersQuickStart {
 
 ![A sheet with the title "January orders", the smaller line "Orders", and a purple striped table with the columns NUMBER, PRODUCT, Ordered on and PRICE. The three product names are links.](docs/images/orders.png)
 
-The small line is the description, which is the sheet name unless `@Report` has a `description`.
+`ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
+
+The small line is the description, which is the sheet name unless `@Report` has a `description`. It is left out when it
+would repeat the title. To put several reports into one workbook, call `applyReport` for each before `create()`.
 
 ## File formats
 
@@ -165,18 +189,24 @@ The small line is the description, which is the sheet name unless `@Report` has 
 | `EXCEL_STREAM` | `.xlsx` | POI keeps only the latest rows in memory. Tables are left out. |
 | `EXCEL_BIN` | `.xls` | The format of Excel 97 to 2003. Tables are left out. |
 
-Pass the type to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotated reports always use `EXCEL_OPEN`.
+The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotated reports always use `EXCEL_OPEN`.
 
 ## Good to know
 
 - **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` then
   names the result `urgent_note`. Call `reset()` first to start a style from nothing.
+- **A style name that does not exist is ignored**, without an error. So `usingStyle("urgent")` does nothing in the case
+  above.
+- **Currency shows whole dollars.** `withCurrencyFormat()` and `ColumnType.CURRENCY` show 12.75 as `$13`. To show cents,
+  use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
 - **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.
   They return a styler and not the cell, so set the value first.
 - **Tables need proper headers.** The top row of a table must hold different texts, ignoring case, of at most 255
-  characters each, and there must be at least one row below it. `createWorkbook()` fails otherwise.
-- **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow:
-  first fields and record components in the order of the source, then methods by name.
+  characters each, and there must be at least one row below it. A table cannot contain merged cells.
+  `createWorkbook()` fails otherwise.
+- **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow
+  after the last of these, and do not fill gaps before it: first fields and record components in the order of the
+  source, then methods by name.
 - **Links escape their values.** In `urlFormattingText`, a value is escaped unless it is at the very start of the
   address. Write `${raw:property}` or `${raw:this}` for a value that contains a path, and always for a host or a port.
 - **`.xls` and streaming leave tables out** without an error: the cells are written, but no filter buttons or stripes.

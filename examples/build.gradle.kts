@@ -41,15 +41,19 @@ abstract class CheckReadmeSamples : DefaultTask() {
     @TaskAction
     fun check() {
         val lines = readme.get().asFile.readLines()
-        val samples = lines.indices.filter { lines[it].trim() == "```java" }
-        if (samples.isEmpty()) throw GradleException("README.md has no Java samples")
+        // Any spelling of a Java block, such as ~~~java or ```Java title="x".
+        val samples = lines.indices.filter { Regex("\\s*(`{3,}|~{3,})\\s*java\\b.*", RegexOption.IGNORE_CASE).matches(lines[it]) }
+        val shown = lines.mapNotNull { Regex("<!-- sample: (\\S+) -->").matchEntire(it)?.groupValues?.get(1) }
+        sources.files.filter { "// readme:start" in it.readLines() && it.name !in shown }.forEach {
+            throw GradleException("README.md does not show the sample in ${it.name}")
+        }
         for (fence in samples) {
             val name = Regex("<!-- sample: (\\S+) -->").matchEntire(lines.getOrElse(fence - 1) { "" })?.groupValues?.get(1)
                 ?: throw GradleException("README.md line ${fence + 1}: write <!-- sample: Source.java --> above the Java sample")
             val source = sources.files.singleOrNull { it.name == name }
                 ?: throw GradleException("README.md line $fence: there is no example $name")
             val expected = source.readLines().dropWhile { it != "// readme:start" }.drop(1).takeWhile { it != "// readme:end" }
-            val actual = lines.drop(fence + 1).takeWhile { it.trim() != "```" }
+            val actual = lines.drop(fence + 1).takeWhile { !it.trim().startsWith(lines[fence].trim().take(3)) }
             if (expected != actual) {
                 val at = (0..maxOf(expected.size, actual.size)).first { expected.getOrNull(it) != actual.getOrNull(it) }
                 throw GradleException(
