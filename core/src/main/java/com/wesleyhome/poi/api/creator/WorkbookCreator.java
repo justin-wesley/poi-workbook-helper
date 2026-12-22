@@ -110,6 +110,18 @@ public interface WorkbookCreator {
     }
 
     /**
+     * Ends the open table like {@link #endTable(TableConfiguration)}, with these colors, and with a totals row below this
+     * cell. The headers must have been written before. The next row that is created goes below the totals row, whose cells
+     * can be reached by their address, for example to style them. File formats without tables get the row as well.
+     *
+     * @throws IllegalArgumentException if the table has no such column, or no row below its header
+     * @throws IllegalStateException if there are values already where the totals row goes
+     */
+    default CellGenerator endTable(TableStyle tableStyle, TableTotals totals) {
+        return endTable(new DefaultTableConfiguration(tableStyle, totals));
+    }
+
+    /**
      * Goes to the cell with a name like "B3", and creates it if necessary.
      *
      * @throws IllegalArgumentException if this is not the name of a cell between A1 and XFD1048576

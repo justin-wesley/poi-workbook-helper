@@ -3,7 +3,9 @@ package com.wesleyhome.poi.examples;
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableStyle;
+import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.List;
@@ -36,6 +38,23 @@ final class TableExamples {
         sheet.nextRow().nextRow().nextCell().startTable().havingValue("Vegetable")
             .nextRow().nextCell().havingValue("Carrot")
             .endTable(TableStyle.TABLE_STYLE_DARK_3);
+        return sheet.createWorkbook();
+    }
+
+    /** The totals row is written below the table, and changes with its filters. */
+    static Workbook tableWithTotals() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Totals");
+        sheet.startTable().generateCells(List.of("Product", "Quantity", "Price"), CellGenerator::havingValue);
+        sheet.nextRow().nextCell().havingValue("Keyboard").nextCell().havingValue(3).nextCell().havingValue(79.99).withNumericFormat();
+        sheet.nextRow().nextCell().havingValue("Monitor").nextCell().havingValue(2).nextCell().havingValue(249).withNumericFormat();
+        sheet.endTable(TableStyle.TABLE_STYLE_MEDIUM_2, TableTotals.labeled("Total")
+            .with("Quantity", TotalsRowFunction.SUM)
+            .with("Price", TotalsRowFunction.AVERAGE));
+        // Like any other formula, one of your own can refer to cells by address.
+        sheet.nextRow().nextRow().startTable().generateCells(List.of("Hours", "Rate"), CellGenerator::havingValue)
+            .nextRow().generateCells(List.of(8, 95), CellGenerator::havingValue)
+            .nextRow().generateCells(List.of(5, 120), CellGenerator::havingValue)
+            .endTable(TableStyle.TABLE_STYLE_LIGHT_9, TableTotals.labeled("Amount").withFormula("Rate", "SUMPRODUCT(A7:A8,B7:B8)"));
         return sheet.createWorkbook();
     }
 

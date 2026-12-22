@@ -278,7 +278,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
         checkTableCanEndOn(cell.sheet());
-        ((DefaultSheetGenerator) cell.sheet()).addTable(Table.between(tableStart, cell, ++tableCount, tableConfiguration));
+        ((DefaultSheetGenerator) cell.sheet()).addTable(Table.between(tableStart, cell, tableCount + 1, tableConfiguration));
+        tableCount++;
         tableStart = null;
         return cell;
     }

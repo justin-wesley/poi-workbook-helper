@@ -2,9 +2,12 @@ package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.SheetGenerator;
+import com.wesleyhome.poi.api.TableStyle;
+import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.WorkbookType;
 import com.wesleyhome.poi.api.internal.ColumnSizer.TextWidths;
+import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
@@ -15,6 +18,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.awt.Font;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.function.Consumer;
 
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
@@ -60,6 +64,14 @@ class ColumnSizerTest {
         }),
         LINKS(sheet -> sheet.nextRow().nextCell().havingValue(new Link("https://example.com", "the text of a link"))),
         FORMULA(sheet -> sheet.nextRow().nextCell().withFormula("SUM(1,2,3,4,5,6,7,8)").withAccountingFormat()),
+        TOTAL(sheet -> {
+            texts(sheet, "a");
+            sheet.row().cell(0).startTable();
+            for (int i = 0; i < 20; i++) {
+                sheet.nextRow().nextCell().havingValue(99_999_999).withAccountingFormat();
+            }
+            sheet.endTable(TableStyle.TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(TotalsRowFunction.SUM)));
+        }),
         COMBINING_CHARACTERS(sheet -> texts(sheet, "e\u0301".repeat(20), "x".repeat(21))),
         JOINED_LETTERS(sheet -> texts(sheet, "\u0644\u0627".repeat(12), "x".repeat(12))),
         CHINESE(sheet -> texts(sheet, "\u6f22\u5b57".repeat(6), "x".repeat(16))),

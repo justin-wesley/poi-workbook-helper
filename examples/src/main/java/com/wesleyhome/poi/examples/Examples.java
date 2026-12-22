@@ -34,6 +34,7 @@ public final class Examples {
         save(StyleExamples.namedStyles(), directory.resolve("named-styles.xlsx"));
         save(StyleExamples.combinedStyles(), directory.resolve("combined-styles.xlsx"));
         save(StyleExamples.inlineStyles(), directory.resolve("inline-styles.xlsx"));
+        save(StyleExamples.rgbColors(), directory.resolve("rgb-colors.xlsx"));
         save(StyleExamples.styleFromACell(), directory.resolve("style-from-a-cell.xlsx"));
         save(StyleExamples.bordersAndMergedCells(), directory.resolve("borders-and-merged-cells.xlsx"));
         save(StyleExamples.stylesFromData(), directory.resolve("styles-from-data.xlsx"));
@@ -43,6 +44,7 @@ public final class Examples {
         save(LayoutExamples.sheetsAndRowsFromData(), directory.resolve("sheets-and-rows-from-data.xlsx"));
         save(TableExamples.table(), directory.resolve("table.xlsx"));
         save(TableExamples.twoTables(), directory.resolve("two-tables.xlsx"));
+        save(TableExamples.tableWithTotals(), directory.resolve("table-with-totals.xlsx"));
         save(TableExamples.tableWithoutStyle(), directory.resolve("table-without-style.xlsx"));
         save(FormatExamples.xls(), directory.resolve("old-format.xls"));
         save(FormatExamples.streaming(), directory.resolve("streaming.xlsx"));

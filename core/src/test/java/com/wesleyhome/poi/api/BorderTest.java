@@ -118,7 +118,7 @@ class BorderTest {
             .withBottomBorder(BorderStyle.THICK, IndexedColors.BLUE)
             .withLeftBorder(BorderStyle.DASHED, IndexedColors.GREEN)
             .withRightBorder(BorderStyle.DOUBLE, IndexedColors.ORANGE).as("box")
-            .reset().withTopBorder(BorderStyle.THIN, null).as("line");
+            .reset().withTopBorder(BorderStyle.THIN, (IndexedColors) null).as("line");
         try (Workbook workbook = generator.createWorkbook()) {
             Sheet sheet = workbook.getSheetAt(0);
             generator.cellStyler().applyCellStyle(CellRangeAddress.valueOf("B2:D4"), sheet, "box");

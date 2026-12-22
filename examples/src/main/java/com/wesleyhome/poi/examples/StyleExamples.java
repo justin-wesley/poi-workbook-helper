@@ -1,6 +1,7 @@
 package com.wesleyhome.poi.examples;
 
 import com.wesleyhome.poi.api.BuiltInStyles;
+import com.wesleyhome.poi.api.RgbColor;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import org.apache.poi.ss.usermodel.BorderStyle;
@@ -57,6 +58,22 @@ final class StyleExamples {
             .nextRow().nextCell().havingValue("Urgent").usingStyle("urgent")
             .nextRow().nextCell().havingValue("Urgent note").usingStyle("urgentNote")
             .createWorkbook();
+    }
+
+    /** Any color can take the place of an IndexedColors. In an .xls file it would become the nearest of 56 colors. */
+    static Workbook rgbColors() {
+        RgbColor navy = RgbColor.of("#1F4E79");
+        SheetGenerator sheet = WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styles -> styles.withBackgroundColor(navy).withFontColor(RgbColor.of(0xFFF2CC)).withBoldFont().as("brand"))
+            .sheet("RGB colors");
+        sheet.nextCell().havingValue("In the colors of a brand").usingStyle("brand").autosize();
+        // A color can also be calculated, here from green to red.
+        for (int percent = 0; percent <= 100; percent += 20) {
+            sheet.nextRow().nextCell().havingValue(percent)
+                .withBackgroundColor(new RgbColor(255 * percent / 100, 255 - 255 * percent / 100, 80))
+                .withBottomBorder(BorderStyle.THICK, navy);
+        }
+        return sheet.createWorkbook();
     }
 
     /** Styling set on a cell changes that cell only, on top of its named style. */
