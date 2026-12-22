@@ -96,6 +96,8 @@ covers these with examples, for code written for 1.6.
 - Javadoc for the public types and methods (#7).
 - `withFractionFormat()` and `withScientificFormat()` on `CellStyler`, and the built-in styles
   `FRACTION` and `SCI_NOTATION` (#2).
+- A Kotlin DSL in a module of its own, `poi-workbook-helper-kotlin`: `workbook { sheet("Sales") { row { cell(42) { bold() } } } }`.
+  It covers styles, tables, formulas, printing and reports, and needs Kotlin 2.2 or newer (#16).
 - Cells up to column XFD by name, such as `cell("AAA1")`, and `CellNameHelper.parse` (#2).
 - Report columns from record components, from getters that are not public, and from any other method
   without parameters (#2).

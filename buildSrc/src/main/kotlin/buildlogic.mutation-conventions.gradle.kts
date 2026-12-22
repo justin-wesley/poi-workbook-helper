@@ -13,6 +13,9 @@ fun globs(property: String): Provider<Set<String>> = providers.gradleProperty(pr
     value.split(',').map(String::trim).filter(String::isNotEmpty).toSet()
 }.filter(Set<String>::isNotEmpty)
 
+// The threshold of a module only means something for all of its classes and tests.
+val isWholeModule = listOf("pitTargets", "pitTests").none { providers.gradleProperty(it).isPresent }
+
 pitest {
     pitestVersion = libs.findVersion("pitest").get().requiredVersion
     // The modules declare the launcher themselves.
@@ -26,14 +29,12 @@ pitest {
     timestampedReports = false
     // Half the cores, so that the computer stays usable. A CI runner has nothing else to do.
     threads = Runtime.getRuntime().availableProcessors().let { if (providers.environmentVariable("CI").isPresent) it else maxOf(2, it / 2) }
-    // The score when this was added, rounded down. Raise it as tests are added. It only means something for the whole
-    // library, so a run over some classes or tests has no threshold.
-    if (listOf("pitTargets", "pitTests").none { providers.gradleProperty(it).isPresent }) {
-        mutationThreshold = 97
-    } else {
-        // An annotation or a plain interface has nothing to mutate.
-        failWhenNoMutations = false
-    }
+    // An annotation or a plain interface has nothing to mutate.
+    failWhenNoMutations = isWholeModule
     // Through provider, not tasks.test.map, which would make the pitest task run the tests first.
     jvmArgs = provider { tasks.test.get().systemProperties.map { (key, value) -> "-D$key=$value" } }
+}
+
+afterEvaluate {
+    if (!isWholeModule) pitest.mutationThreshold = null as Int?
 }

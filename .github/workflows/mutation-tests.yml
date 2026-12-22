@@ -28,7 +28,7 @@ jobs:
           distribution: 'corretto'
           cache: 'gradle'
       - name: Run PIT with Gradle Wrapper
-        run: ./gradlew pitest --no-daemon
+        run: ./gradlew pitest --continue --no-daemon
       - name: Summarize surviving mutants
         if: always()
         run: |
@@ -42,5 +42,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: pitest-report
-          path: core/build/reports/pitest
+          path: '*/build/reports/pitest'
           retention-days: 7

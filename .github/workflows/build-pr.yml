@@ -38,6 +38,7 @@ jobs:
           name: build-output
           path: |
             core/build/reports
+            kotlin/build/reports
             examples/build/workbooks
           retention-days: 7
 
@@ -70,7 +71,7 @@ jobs:
         run: ./gradlew pitest --no-daemon
       - name: Summarize surviving mutants
         # There is no report if the classes have nothing to mutate, such as annotations.
-        if: always() && hashFiles('core/build/reports/pitest/mutations.xml') != ''
+        if: always() && hashFiles('*/build/reports/pitest/mutations.xml') != ''
         run: |
           {
             echo '```'
@@ -82,5 +83,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: pitest-report
-          path: core/build/reports/pitest
+          path: '*/build/reports/pitest'
           retention-days: 7

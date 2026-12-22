@@ -1,10 +1,11 @@
 plugins {
     application
-    id("buildlogic.java-conventions")
+    id("buildlogic.kotlin-conventions")
 }
 
 dependencies {
     implementation(project(":poi-workbook-helper"))
+    implementation(project(":poi-workbook-helper-kotlin"))
 }
 
 application {
@@ -24,7 +25,7 @@ tasks.check {
     dependsOn(tasks.named("run"))
 }
 
-/** Fails unless every Java sample in the README is the code between the readme markers of the source it names. */
+/** Fails unless every Java and Kotlin sample in the README is the code between the readme markers of the source it names. */
 abstract class CheckReadmeSamples : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -41,15 +42,15 @@ abstract class CheckReadmeSamples : DefaultTask() {
     @TaskAction
     fun check() {
         val lines = readme.get().asFile.readLines()
-        // Any spelling of a Java block, such as ~~~java or ```Java title="x".
-        val samples = lines.indices.filter { Regex("\\s*(`{3,}|~{3,})\\s*java\\b.*", RegexOption.IGNORE_CASE).matches(lines[it]) }
+        // Any spelling of such a block, as ~~~java or ```Java title="x". Gradle scripts are marked as kts.
+        val samples = lines.indices.filter { Regex("\\s*(`{3,}|~{3,})\\s*(java|kotlin)\\b.*", RegexOption.IGNORE_CASE).matches(lines[it]) }
         val shown = lines.mapNotNull { Regex("<!-- sample: (\\S+) -->").matchEntire(it)?.groupValues?.get(1) }
         sources.files.filter { "// readme:start" in it.readLines() && it.name !in shown }.forEach {
             throw GradleException("README.md does not show the sample in ${it.name}")
         }
         for (fence in samples) {
             val name = Regex("<!-- sample: (\\S+) -->").matchEntire(lines.getOrElse(fence - 1) { "" })?.groupValues?.get(1)
-                ?: throw GradleException("README.md line ${fence + 1}: write <!-- sample: Source.java --> above the Java sample")
+                ?: throw GradleException("README.md line ${fence + 1}: write <!-- sample: Source.java --> above the sample")
             val source = sources.files.singleOrNull { it.name == name }
                 ?: throw GradleException("README.md line $fence: there is no example $name")
             val expected = source.readLines().dropWhile { it != "// readme:start" }.drop(1).takeWhile { it != "// readme:end" }
@@ -68,9 +69,9 @@ abstract class CheckReadmeSamples : DefaultTask() {
 
 val checkReadmeSamples = tasks.register<CheckReadmeSamples>("checkReadmeSamples") {
     group = "verification"
-    description = "Checks that the Java samples in the README are the same as the examples that run."
+    description = "Checks that the samples in the README are the same as the examples that run."
     readme = rootProject.layout.projectDirectory.file("README.md")
-    sources.from(sourceSets.main.map { it.java })
+    sources.from(layout.projectDirectory.dir("src/main").asFileTree)
     marker = layout.buildDirectory.file("checkReadmeSamples/ok")
 }
 

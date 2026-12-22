@@ -73,4 +73,40 @@ commit 'on main'
 git merge -q --no-edit feature
 expect 'merge commit of a pull request' 'com.example.First,com.example.First$*'
 
+kotlin=kotlin/src/main/kotlin/com/example
+mkdir -p "${kotlin}" kotlin/src/test/kotlin/com/example
+cat > "${kotlin}/Scopes.kt" <<'EOF'
+package com.example
+
+/** A class of its own, although this comment has the word class. */
+@Marker("a b")
+public class First internal constructor() {
+    private class Nested
+}
+internal data class Second(val value: Int)
+@JvmInline value class Third(val value: Int)
+fun interface Fourth { fun run() }
+private object Fifth
+internal fun classOf(value: Any) = value.javaClass
+EOF
+echo test > kotlin/src/test/kotlin/com/example/ScopesTest.kt
+commit 'a Kotlin file'
+expected=
+for class in ScopesKt First Second Third Fourth Fifth; do
+  expected+="${expected:+,}com.example.${class},com.example.${class}\$*"
+done
+expect 'every class of a Kotlin file' "${expected}"
+
+echo 'fun one() = 1' > "${kotlin}/Functions.kt"
+echo more > "${main}/First.java"
+commit 'both languages'
+expect 'Java and Kotlin' 'com.example.First,com.example.First$*,com.example.FunctionsKt,com.example.FunctionsKt$*'
+
+echo 'class Uncommitted' > "${kotlin}/Functions.kt"
+expect 'the file as it is in the commit' 'com.example.First,com.example.First$*,com.example.FunctionsKt,com.example.FunctionsKt$*'
+
+git rm -qf "${kotlin}/Functions.kt"
+commit 'removed Kotlin file'
+expect 'removed Kotlin file' ''
+
 echo "changed-classes: all ${cases} cases passed."

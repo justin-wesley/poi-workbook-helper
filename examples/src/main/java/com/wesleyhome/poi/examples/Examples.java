@@ -5,6 +5,7 @@ import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.poi.examples.kotlin.KotlinExamplesKt;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Workbook;
 
@@ -75,6 +76,7 @@ public final class Examples {
         save(ReportLayoutExamples.severalClasses(), directory.resolve("reports-of-several-classes.xlsx"));
         save(ReportLayoutExamples.nextToOtherSheets(), directory.resolve("report-next-to-other-sheets.xlsx"));
         save(ReportLayoutExamples.emptyReport(), directory.resolve("report-empty.xlsx"));
+        KotlinExamplesKt.writeKotlinExamples(directory);
     }
 
     /** Builds a sheet cell by cell, with a named style for the header. */
