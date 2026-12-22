@@ -176,6 +176,14 @@ class TableTotalsTest {
     }
 
     @Test
+    void showADeviationOfAmountsAsAnAmount() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
+        sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with("Amount", TotalsRowFunction.STD_DEV));
+
+        assertThat(convertToCell(reopened(sheet), "C5").getCellStyle().getDataFormatString()).startsWith("\"$\"#,##0");
+    }
+
+    @Test
     void canHaveAStyleOfTheirOwn() {
         SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
         sheet.endTable(TABLE_STYLE_MEDIUM_2, AMOUNTS);
