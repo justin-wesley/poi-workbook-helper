@@ -35,8 +35,8 @@ covers these with examples, for code written for 1.6.
 - **A style name that does not exist throws**, in `createWorkbook()` for a cell and right away on `CellStyler` (#7).
 - **Styling a cell returns the cell** and not a `CellStyler`, so that a value or `nextCell()` can follow (#7).
 - **`isBold()` is `withBoldFont()`, and `withNumericStyle()` is `withNumericFormat()`** on cells (#7).
-- **`TableConfiguration` and `DefaultTableConfiguration` moved** to `com.wesleyhome.poi.api`, and `Hyperlink` is the
-  record `Link` there. `DefaultTableConfiguration` is a record without a builder (#7).
+- **`TableConfiguration`, `DefaultTableConfiguration` and `TotalsRowFunction` moved** to `com.wesleyhome.poi.api`, and
+  `Hyperlink` is the record `Link` there. `DefaultTableConfiguration` is a record without a builder (#7).
 - **`CellStyler` lost `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`**, and `ExtendedCellStyle` is gone (#7).
 - **Functions in a `DefaultTableConfiguration` add a totals row** below the table. They had no effect, and neither has
   an overridden `getTotalRowFunctions()`, which `getTotals()` replaces.

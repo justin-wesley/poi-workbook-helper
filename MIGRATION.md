@@ -72,16 +72,15 @@ Most calls compile unchanged. These do not:
 - **The totals functions of a table are written.** In 1.6, a list of functions in `DefaultTableConfiguration` had no
   effect. In 2.0 it adds a totals row below the table, so the next row is one further down, and it throws if there is
   something below the table already or if there are more functions than columns. Leave the list out for no totals row.
-- **`getTotals()` replaces `getTotalRowFunctions()`** in a `TableConfiguration` of your own. Overriding the old one has
-  no effect, as in 1.6. Return `TableTotals.of(functions)` for a function per column.
 - **`null` as a color** is ambiguous, because colors can also be an `RgbColor`. Leave the call out if it did nothing, or
   write for example `withTopBorder(BorderStyle.THIN, (IndexedColors) null)` for a line in the default color.
 
-- **Moved out of the `internal` package**, to `com.wesleyhome.poi.api`:
+- **Moved to `com.wesleyhome.poi.api`**, out of the `internal` package unless another one is named:
 
   | 1.6.4 | 2.0 |
   | --- | --- |
   | `TableConfiguration`, `DefaultTableConfiguration` | the same names |
+  | `TotalsRowFunction`, from `com.wesleyhome.poi.api.report.annotations` | the same name |
   | `Hyperlink` with `getUrl()` and `getLinkText()` | the record `Link` with `address()` and `text()` |
   | `DefaultWorkbookGenerator.BuiltinStyles` | `BuiltInStyles`, where `alignName` is `alignment` |
 
@@ -115,7 +114,8 @@ Most calls compile unchanged. These do not:
 - **`hasReportDescriptionDetails()` is gone.** Return null from `getReportDescriptionDetail()` for a report without a
   description.
 - **`TotalsRowFunction` constants have no prefix**: `F_SUM` is `SUM`. `getFunctionEnum()` is gone.
-- **`getTotalRowFunctions()` of `TableConfiguration` is gone.** Return the totals of a table from `getTotals()`.
+- **`getTotalRowFunctions()` of `TableConfiguration` is gone.** It had no effect. Return the totals of a table from
+  `getTotals()`, such as `TableTotals.of(functions)` for a function per column.
 - **`createReportTitleStyle()` of `DefaultReportStyler` is gone.** Override `createStyles` instead.
 - **After `super.createStyles(styler)` of `DefaultReportStyler`, the styler holds no styling.** In 1.6 it held the
   title's, and `styler.withBackgroundColor(YELLOW).as("DATE")` had no effect. Now it replaces `DATE`, with its format,
