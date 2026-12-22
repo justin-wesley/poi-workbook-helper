@@ -4,9 +4,11 @@ import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ooxml.POIXMLDocumentPart;
 import org.apache.poi.ooxml.POIXMLRelation;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.streaming.SXSSFCell;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFFactory;
 import org.apache.poi.xssf.usermodel.XSSFName;
 import org.apache.poi.xssf.usermodel.XSSFRelation;
@@ -92,8 +94,12 @@ final class EscapedText {
             XSSFRow row = getXSSFSheet().getRow(getStartRowIndex());
             int column = getStartColIndex();
             for (CTTableColumn description : getCTTable().getTableColumns().getTableColumnArray()) {
-                String header = row.getCell(column++).getStringCellValue();
-                description.setName(escape(header).replace("\n", "_x000a_").replace("\r", "_x000d_"));
+                XSSFCell header = row == null ? null : row.getCell(column);
+                // A table that a user adds with POI can get its cells later. POI refuses or converts other types.
+                if (header != null && header.getCellType() == CellType.STRING) {
+                    description.setName(escape(header.getStringCellValue()).replace("\n", "_x000a_").replace("\r", "_x000d_"));
+                }
+                column++;
             }
         }
     }

@@ -4,9 +4,11 @@ import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import com.wesleyhome.test.jupiter.annotations.StringSource;
+import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.AreaReference;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFTable;
@@ -22,6 +24,7 @@ import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** An .xlsx file takes _x0041_ for the letter A, in every text and name, unless its first underscore is written as _x005F_. */
 class EscapedTextsTest {
@@ -151,5 +154,39 @@ class EscapedTextsTest {
         sheet.nextCell().havingValue(header).startTable().nextRow().nextCell().havingValue(1).endTable(TableStyle.NONE);
 
         assertThat(text(saveAndReopen(sheet.createWorkbook()).getSheetAt(0), 0, 0)).isEqualTo(header);
+    }
+
+    /** Excel counts the characters that it shows, here 8192 in both cells. */
+    @Test
+    void canBeInFormulasAsLongAsOthers() {
+        String longText = "+LEN(\"" + CODE.repeat(36) + "\")";
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
+        sheet.nextCell().havingValue("Number").startTable().nextRow().nextCell().havingValue(1);
+        sheet.endTable(new DefaultTableConfiguration(TableStyle.NONE).withName("T"));
+        for (String start : List.of("1", "SUM(T[Number])")) {
+            String formula = start + longText.repeat((8192 - start.length()) / longText.length());
+            formula += " ".repeat(8192 - formula.length());
+            sheet.cell("C1").withFormula(formula);
+            XSSFCell cell = (XSSFCell) sheet.createWorkbook().getSheetAt(0).getRow(0).getCell(2);
+            assertThat(cell.getCTCell().getF().getStringValue()).startsWith(start).contains(IN_FILE).hasSizeGreaterThan(8192);
+
+            sheet.cell("C1").withFormula(formula + " ");
+            assertThatThrownBy(sheet::createWorkbook).hasMessageContaining("has 8193 characters");
+        }
+    }
+
+    /** POI allows the cells of a table to be created after it. */
+    @Test
+    void doNotGetInTheWayOfTablesThatAreAddedWithPoi() {
+        XSSFWorkbook workbook = (XSSFWorkbook) WorkbookGenerator.createSheet("Data").createWorkbook();
+        XSSFSheet sheet = workbook.getSheet("Data");
+        XSSFTable table = sheet.createTable(new AreaReference("B3:C4", SpreadsheetVersion.EXCEL2007));
+        table.updateHeaders();
+        sheet.createRow(2).createCell(1).setCellValue(CODE);
+        table.updateHeaders();
+        sheet.getRow(2).createCell(2).setCellValue(5);
+        table.updateHeaders();
+
+        assertThat(table.getCTTable().getTableColumns().getTableColumnList()).extracting(CTTableColumn::getName).containsExactly(IN_FILE, "5");
     }
 }

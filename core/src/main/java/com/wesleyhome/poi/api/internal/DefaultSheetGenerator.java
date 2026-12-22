@@ -419,7 +419,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
         Optional<TableFormula> tableFormula = TableFormula.of(generator.text(), generator, writtenTables);
         String text = EscapedText.in(cell.getSheet().getWorkbook(), generator.text());
         if (getWorkbookType() != WorkbookType.EXCEL_BIN) {
-            refuse(generator, tableFormula.map(FormulaLength::problemOf).orElseGet(() -> FormulaLength.problemOf(text)));
+            refuse(generator, tableFormula.map(FormulaLength::problemOf).orElseGet(() -> FormulaLength.problemOf(generator.text())));
         }
         try {
             cell.setCellFormula(tableFormula.map(TableFormula::withoutRefs).orElseGet(generator::text));
@@ -433,7 +433,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
             refuse(generator, FormulaLength.problemOf(generator.text(), (HSSFSheet) cell.getSheet()));
         }
         if (tableFormula.isPresent()) {
-            setFormula((XSSFCell) cell, tableFormula.get().written());
+            setFormula((XSSFCell) cell, EscapedText.escape(tableFormula.get().written()));
         } else if (!text.equals(generator.text())) {
             // Not before, because POI would not find a sheet with an escaped name.
             if (cell instanceof XSSFCell) {
@@ -563,7 +563,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
             Optional<TableFormula> formula = TableFormula.of(first.text(), first, writtenTables);
             if (formula.isPresent() && !formula.get().relative() && hasFormulaInEveryRow(table, column, first.text())) {
                 written.getCTTable().getTableColumns().getTableColumnArray(column - range.getFirstColumn())
-                    .addNewCalculatedColumnFormula().setStringValue(formula.get().written());
+                    .addNewCalculatedColumnFormula().setStringValue(EscapedText.escape(formula.get().written()));
             }
         }
     }

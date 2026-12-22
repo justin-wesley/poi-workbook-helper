@@ -384,7 +384,8 @@ same name for different looks, and a report cannot use a name of another one.
 - **`withSheetName`** renames the sheet: `sheet("Data")` then finds it by its new name, and its old name starts another
   sheet. In 1.6 it was the other way round.
 - **Codes such as `_x0041_` in texts** show as they are in `.xlsx` files, also in headers. 1.6 let Excel show `A`. If you wrote a
-  code on purpose, such as `_x000a_` for a line break, use the character itself, as in `"\n"`.
+  code on purpose, such as `_x000a_` for a line break, use the character itself, as in `"\n"`. POI does not read such codes in names, so for
+  a sheet `_x0041_` the created workbook has `getSheet("_x005F_x0041_")`.
 - **Autosized columns** are a little wider, because Excel showed some values as `#####`.
 - **Table names** follow the order in which the tables were added. In 1.6 they were numbered sheet by sheet, and in
   no fixed order within a sheet, so check formulas that use table names.

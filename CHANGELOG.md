@@ -135,7 +135,7 @@ covers these with examples, for code written for 1.6.
 - Texts such as `_x0041_` show in `.xlsx` files as they were given, in cells, links, reports, formulas, headers and names of tables, and
   names of sheets. Excel showed `A`, because the file format takes them for the code of a character. The
   [migration guide](https://github.com/wesleyhome-com/poi-workbook-helper/blob/main/MIGRATION.md) says what to do if you wrote
-  such codes on purpose (#13).
+  such codes on purpose. Control characters keep their code in cells, too, where `?` was written (#13).
 - Formulas in `.xls` files can refer to sheets that are added later. They showed `#REF!` (#11).
 - Many formulas with array constants, such as `SUM({1,2,3})`, show their results in `.xls` files. They showed `#N/A` or a
   wrong number, such as 7 instead of 21 for `SUM(A9*{1,2})`. This is for formulas with only `IF`, `AND`, `OR`, `SUM`,
