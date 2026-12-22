@@ -6,6 +6,7 @@ guava = "33.8.0-jre"
 lombok = "1.18.48"
 junit = "6.1.3"
 assertj = "3.27.7"
+junit-params-generated = "4.1.3"
 jacoco = "0.8.16"
 
 [libraries]
@@ -19,3 +20,4 @@ junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
+junit-params-generated = { module = "com.wesleyhome.test:junit-jupiter-params-generated", version.ref = "junit-params-generated" }
