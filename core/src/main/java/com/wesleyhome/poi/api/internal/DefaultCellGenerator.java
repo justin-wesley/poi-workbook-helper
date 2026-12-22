@@ -409,8 +409,10 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         return content.equals(cellValue) && formula == (cellType == GeneratorCellType.FORMULA);
     }
 
+    /** Returns what the cell shows, or the formula. Never null. */
     String text() {
-        return Objects.toString(cellValue, "");
+        // A link without a text is not the only object that can return null here.
+        return cellValue == null ? "" : Objects.requireNonNullElse(cellValue.toString(), "");
     }
 
     String numberFormat() {

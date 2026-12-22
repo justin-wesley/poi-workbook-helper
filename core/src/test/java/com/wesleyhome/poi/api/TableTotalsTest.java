@@ -213,6 +213,14 @@ class TableTotalsTest {
     }
 
     @Test
+    void doNotTakeTheNumberFormatOfTheHeader() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet();
+        sheet.startTable().havingValue("Amount").withNumericFormat().nextRow().nextCell().endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with(0, SUM));
+
+        assertThat(convertToCell(reopened(sheet), "A3").getCellStyle().getDataFormatString()).isEqualTo("General");
+    }
+
+    @Test
     void canHaveAStyleOfTheirOwn() {
         SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
         sheet.endTable(TABLE_STYLE_MEDIUM_2, AMOUNTS);

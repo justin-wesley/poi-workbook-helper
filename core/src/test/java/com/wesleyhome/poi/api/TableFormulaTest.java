@@ -109,6 +109,8 @@ class TableFormulaTest {
         "ROWS(Sales[ #all ])                         | ROWS(Sales[#All])                          | 4",
         "ROWS(Sales[[#Headers],[#Data]])             | ROWS(Sales[[#Headers],[#Data]])            | 3",
         "ROWS(Sales[[#Data],[#Totals]])              | ROWS(Sales[[#Data],[#Totals]])             | 3",
+        "ROWS(Sales[[#Data],[#Headers]])             | ROWS(Sales[[#Headers],[#Data]])            | 3",
+        "SUM(Sales[[#Totals],[#Data],[Quantity]])    | SUM(Sales[[#Data],[#Totals],[Quantity]])   | 10",
         "COUNTA(Sales[#Headers])                     | COUNTA(Sales[#Headers])                    | 4",
         "SUM(Sales[[Quantity]:[Unit price]])         | SUM(Sales[[Quantity]:[Unit price]])        | 335",
         "SUM(Sales[[#Data] , [Quantity] : [Unit price]]) | SUM(Sales[[#Data],[Quantity]:[Unit price]]) | 335",
@@ -167,6 +169,15 @@ class TableFormulaTest {
     }
 
     @Test
+    void referToATableWhoseNameHasCombiningMarks() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
+        sheet.startTable().havingValue("Amount").nextRow().nextCell().havingValue(7).endTable(SALES.withName("\u092C\u093F\u0915\u094D\u0930\u0940"));
+        sheet.cell("C1").withFormula("SUM(\u092C\u093F\u0915\u094D\u0930\u0940[Amount])");
+
+        assertThat(cell(saveAndReopen(sheet.createWorkbook()), "Data", "C1").getCellFormula()).isEqualTo("SUM(\u092C\u093F\u0915\u094D\u0930\u0940[Amount])");
+    }
+
+    @Test
     void meanTheTableThatTheyAreIn() {
         SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN, "[@Quantity]", null);
         sheet.cell("B8").startTable().havingValue("Weight").nextCell().havingValue("Twice");
@@ -219,7 +230,8 @@ class TableFormulaTest {
         "Sales[@Quantity]          | refers to its own row of Sales, which has no data there",
         "Sales[#Rows]              | refers to #Rows, which is not a part of a table. Write '# for a header with a #",
         "Sales[[#All],[#Data]]     | cannot combine #All and #Data",
-        "Sales[[#Data],[#Headers]] | cannot combine #Data and #Headers",
+        "Sales[[#Totals],[#Headers]] | cannot combine #Totals and #Headers",
+        "Sales[[#Data],[#Data]]    | cannot combine #Data and #Data",
         "Sales[Quantity            | has a bracket that is not closed",
         "Sales[[Quantity],[Unit price]] | has a reference that cannot be read: [[Quantity],[Unit price]]",
         "Sales[[Product]:[Quantity]:[Unit price]] | has a reference that cannot be read: [[Product]:[Quantity]:[Unit price]]",

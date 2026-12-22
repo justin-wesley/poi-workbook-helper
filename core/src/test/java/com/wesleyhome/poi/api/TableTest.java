@@ -260,4 +260,50 @@ class TableTest {
     private static XSSFWorkbook build(SheetGenerator generator) {
         return (XSSFWorkbook) saveAndReopen(generator.createWorkbook());
     }
+
+    @Test
+    void sayWhichPartsOfTheirStyleTheyShow() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet();
+        sheet.startTable().havingValue("Amount").nextRow().nextCell().havingValue(1).endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+
+        // Excel writes all of them as well, and does not leave out those that are false.
+        assertThat(((XSSFSheet) saveAndReopen(sheet.createWorkbook()).getSheetAt(0)).getTables().get(0).getCTTable().getTableStyleInfo().xmlText())
+            .contains("showFirstColumn=\"false\"", "showLastColumn=\"false\"", "showRowStripes=\"true\"", "showColumnStripes=\"false\"");
+    }
+
+    /** Neither has a text, so the first cell stays empty and only the address of the link is known. */
+    private static List<Object> valuesWithoutText() {
+        return List.of(new Link("https://example.com", null), new Object() {
+            @Override
+            public String toString() {
+                return null;
+            }
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void canContainValuesWithoutText(WorkbookType type) {
+        for (Object value : valuesWithoutText()) {
+            SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+            sheet.startTable().havingValue("Page").nextRow().nextCell().havingValue(value).endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+
+            assertThat(saveAndReopen(sheet.createWorkbook()).getSheetAt(0).getRow(1).getCell(0).getStringCellValue()).isEmpty();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void needsHeadersWithATextOnlyWhereItIsWritten(WorkbookType type) {
+        for (Object value : valuesWithoutText()) {
+            SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+            sheet.startTable().havingValue(value).nextRow().nextCell().havingValue(1).endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+
+            if (type == WorkbookType.EXCEL_OPEN) {
+                assertThatIllegalArgumentException().isThrownBy(sheet::createWorkbook).withMessageContaining("needs a text as the header in A1");
+            } else {
+                assertThat(sheet.createWorkbook()).isNotNull();
+            }
+        }
+    }
 }
