@@ -36,7 +36,7 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
     }
 
     /**
-     * The annotated properties of the class, or all components of a record without any.
+     * The annotated properties of the class, or all components of a record or Kotlin data class without any.
      *
      * <p>One property per name, fields before methods and inherited members before the class's own. Fields are in
      * declaration order, but the JVM lists methods in no fixed order, so those are sorted by property name.
@@ -59,19 +59,29 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
         }
         List<AnnotatedProperty> properties = new ArrayList<>(fields.values());
         properties.addAll(methods.values());
-        return properties.isEmpty() && reportClass.isRecord() ? componentsOf(reportClass) : properties;
+        if (!properties.isEmpty()) {
+            return properties;
+        }
+        return reportClass.isRecord() ? componentsOf(reportClass)
+            : KotlinDataClass.propertiesOf(reportClass).stream().map(field -> withDefaults(field.getName(), field)).toList();
+    }
+
+    static boolean hasComponents(Class<?> reportClass) {
+        return reportClass.isRecord() || KotlinDataClass.isDataClass(reportClass);
     }
 
     private static List<AnnotatedProperty> componentsOf(Class<?> recordClass) {
         return Stream.of(recordClass.getRecordComponents())
-            .map(component -> {
-                component.getAccessor().setAccessible(true);
-                return new AnnotatedProperty(component.getName(), DEFAULTS, component.getAccessor());
-            })
-            .collect(Collectors.toList());
+            .map(component -> withDefaults(component.getName(), component.getAccessor()))
+            .toList();
     }
 
-    /** Whether this is a component of a record without any annotated members. */
+    private static AnnotatedProperty withDefaults(String name, AccessibleObject member) {
+        member.setAccessible(true);
+        return new AnnotatedProperty(name, DEFAULTS, member);
+    }
+
+    /** Whether this is a component of a record or data class without any annotated members. */
     boolean isWithoutAnnotation() {
         return annotation == DEFAULTS;
     }

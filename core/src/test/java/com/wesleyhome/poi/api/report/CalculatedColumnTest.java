@@ -98,16 +98,6 @@ class CalculatedColumnTest {
         assertThat(headers(sheetOf(Derived.class, new Derived()))).containsExactly("VALUE", "First", "Second");
     }
 
-    @Report(title = "")
-    @CalculatedColumn(header = "Now", formula = "NOW()")
-    static class OnlyCalculated {
-    }
-
-    @Test
-    void canBeTheOnlyColumn() {
-        assertThat(cell(sheetOf(OnlyCalculated.class, new OnlyCalculated()), "A2").getCellFormula()).isEqualTo("NOW()");
-    }
-
     @Test
     void isBlankInAnEmptyReport() {
         XSSFSheet sheet = sheetOf(Order.class);

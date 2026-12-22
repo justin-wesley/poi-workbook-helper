@@ -3,6 +3,7 @@ poi = "6.0.1"
 junit = "6.1.3"
 assertj = "3.27.7"
 junit-params-generated = "4.1.3"
+kotlin = "2.5.0"
 jacoco = "0.8.16"
 pitest = "1.30.2"
 pitest-junit5-plugin = "1.2.3"
@@ -16,6 +17,7 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 assertj-core = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 junit-params-generated = { module = "com.wesleyhome.test:junit-jupiter-params-generated", version.ref = "junit-params-generated" }
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest-gradle-plugin" }
 maven-publish-gradle-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "maven-publish-gradle-plugin" }
 pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref = "pitest-junit5-plugin" }

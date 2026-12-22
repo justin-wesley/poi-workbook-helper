@@ -1,10 +1,13 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.report.annotations.CalculatedColumn;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -137,7 +140,26 @@ class PlainRecordTest {
     void refusesAClassWithoutAnnotations() {
         assertThatThrownBy(() -> ReportGenerator.createReport(List.of(new PlainClass()), PlainClass.class))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage(PlainClass.class.getName() + " needs a @Report annotation, because it is not a record");
+            .hasMessage(PlainClass.class.getName() + " needs a @Report annotation, because it is not a record or a Kotlin data class");
+    }
+
+    @Report
+    @CalculatedColumn(header = "DOUBLE", formula = "[@NAME]&[@NAME]")
+    static class OnlyCalculated {
+        String name = "a";
+    }
+
+    @CalculatedColumn(header = "ROW", formula = "ROW()")
+    record EmptyCalculated() {
+    }
+
+    /** Without this, the fields that somebody forgot to annotate would be missing without a word. */
+    @ParameterizedTest
+    @ValueSource(classes = {OnlyCalculated.class, EmptyCalculated.class})
+    void refusesAClassWithOnlyCalculatedColumns(Class<?> reportClass) {
+        assertThatThrownBy(() -> ReportGenerator.createReport(List.of(), reportClass))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(reportClass.getName() + " has only calculated columns. Add @ReportColumn to the fields and methods that are columns");
     }
 
     @Report

@@ -20,7 +20,8 @@ import java.lang.annotation.Target;
  * }</pre>
  *
  * Such columns come after all others, in the order of these annotations. Those of superclasses come first. This changes
- * nothing about the other columns: the components of a record do not need a {@link ReportColumn} because of it.
+ * nothing about the other columns: the components of a record do not need a {@link ReportColumn} because of it. Any other
+ * class needs one, because a report with only calculated columns is refused.
  * <p>
  * {@code getColumnConfiguration} finds the column by its header if no property has that name, but links cannot refer to it,
  * because only Excel knows its values. A report that overrides {@code applyStyleAndValueToCell} gets the formula as the

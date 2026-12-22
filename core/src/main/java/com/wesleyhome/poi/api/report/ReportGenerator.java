@@ -19,10 +19,10 @@ import java.nio.file.Path;
 public interface ReportGenerator {
 
     /**
-     * Writes a report on an annotated class or on any record into a new workbook. More reports can follow.
+     * Writes a report on an annotated class, or on any record or Kotlin data class, into a new workbook. More reports can follow.
      *
      * @param data        the records, one for each row
-     * @param reportClass a record, or a class with a {@link Report} annotation
+     * @param reportClass a record, a Kotlin data class, or a class with a {@link Report} annotation
      */
     static <T> ReportGenerator createReport(Iterable<? extends T> data, Class<T> reportClass) {
         return createNewWorkbook().applyReport(data, reportClass);
@@ -65,10 +65,10 @@ public interface ReportGenerator {
     }
 
     /**
-     * Adds a report on an annotated class or on any record.
+     * Adds a report on an annotated class, or on any record or Kotlin data class.
      *
      * @param data        the records, one for each row
-     * @param reportClass a record, or a class with a {@link Report} annotation
+     * @param reportClass a record, a Kotlin data class, or a class with a {@link Report} annotation
      * @throws IllegalArgumentException if Excel could not open the report, or an annotation is wrong. Nothing of the report
      *                                  is written then, and the generator can still be used.
      * @throws IllegalStateException if a table of the workbook is still open

@@ -25,6 +25,11 @@ import java.util.stream.Stream;
  * {@link ReportColumn} all its components are columns. Override a method to replace what the annotations say, for example for
  * a title that is only known at runtime.
  *
+ * <p>A Kotlin data class works like a record. Its components are the properties in its primary constructor, also private ones, but
+ * not inherited ones or those in its body. Unsigned numbers and other value classes, such as {@code Duration}, are
+ * refused, because Java only sees the number or object inside. One that has a {@link ReportColumn} itself is written as that
+ * inner value, so annotate a function that returns it as another type.
+ *
  * @param <T> the report class
  */
 public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration<T> {
@@ -36,13 +41,13 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
     /**
      * Reads the {@link Report} annotation of the class.
      *
-     * @throws IllegalArgumentException if the class has none and is not a record
+     * @throws IllegalArgumentException if the class has none and is neither a record nor a Kotlin data class
      */
     public AnnotatedReportConfiguration(Class<T> reportClass) {
         this.reportClass = reportClass;
         Report report = reportClass.getAnnotation(Report.class);
-        if (report == null && !reportClass.isRecord()) {
-            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation, because it is not a record");
+        if (report == null && !AnnotatedProperty.hasComponents(reportClass)) {
+            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation, because it is not a record or a Kotlin data class");
         }
         this.annotation = report == null ? DEFAULTS : report;
     }
@@ -139,7 +144,11 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
     protected SortedSet<ColumnConfiguration<T>> initializeColumns() {
         List<AnnotationColumn<T>> columns = new ArrayList<>();
         AnnotatedProperty.of(reportClass).forEach(property -> columns.add(new AnnotatedColumn<>(property, this)));
-        calculatedColumns().forEach(annotation -> columns.add(new FormulaColumn<>(annotation)));
+        List<CalculatedColumn> calculated = calculatedColumns();
+        if (columns.isEmpty() && !calculated.isEmpty()) {
+            throw new IllegalArgumentException(reportClass.getName() + " has only calculated columns. Add @ReportColumn to the fields and methods that are columns");
+        }
+        calculated.forEach(annotation -> columns.add(new FormulaColumn<>(annotation)));
         // Hidden columns take no space, but their identifiers must be valid and unique as well.
         ColumnPlacement.place(columns.stream().filter(ColumnPlacement::hasIdentifier).collect(Collectors.toList()));
         ColumnPlacement.place(columns.stream().filter(ColumnConfiguration::isDisplayed).collect(Collectors.toList()))
