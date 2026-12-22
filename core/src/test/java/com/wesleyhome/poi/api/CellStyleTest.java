@@ -3,6 +3,10 @@ package com.wesleyhome.poi.api;
 import org.apache.poi.ss.usermodel.*;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,12 +54,30 @@ class CellStyleTest {
             .nextCell().havingValue(1).withNumericStyle()
             .nextCell().havingValue(1).withCurrencyFormat()
             .nextCell().havingValue(1).withAccountingFormat()
+            .nextCell().havingValue(LocalDate.of(2026, 1, 15)).withDateFormat()
+            .nextCell().havingValue(LocalDateTime.of(2026, 1, 15, 13, 45)).withDateTimeFormat()
             .createWorkbook()).getSheetAt(0);
 
         assertThat(formatOf(sheet, "A1")).isEqualTo("0");
         assertThat(formatOf(sheet, "B1")).isEqualTo("#,##0.00");
         assertThat(formatOf(sheet, "C1")).isEqualTo("\"$\"#,##0_);(\"$\"#,##0)");
         assertThat(formatOf(sheet, "D1")).startsWith("_(\"$\"* #,##0.00_)");
+        assertThat(formatOf(sheet, "E1")).isEqualTo("m/d/yy");
+        assertThat(formatOf(sheet, "F1")).isEqualTo("m/d/yy h:mm AM/PM");
+    }
+
+    @Test
+    void combinesSeveralNamedStyles() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .nextCell().havingValue(1).usingStyles("CURRENCY", "WRAPPED_TEXT", "CENTER_H_ALIGN")
+            .nextCell().havingValue(1).usingStyle("CURRENCY").usingStyles(List.of())
+            .createWorkbook()).getSheetAt(0);
+
+        CellStyle style = convertToCell(sheet, "A1").getCellStyle();
+        assertThat(style.getDataFormatString()).contains("$");
+        assertThat(style.getWrapText()).isTrue();
+        assertThat(style.getAlignment()).isEqualTo(HorizontalAlignment.CENTER);
+        assertThat(formatOf(sheet, "B1")).isEqualTo("General");
     }
 
     @Test

@@ -82,6 +82,12 @@ class TableTest {
     }
 
     @ParameterizedTest
+    @EnumSource(value = TableStyle.class, mode = EnumSource.Mode.EXCLUDE, names = "NONE")
+    void usesTheNameThatExcelGivesTheStyle(TableStyle style) {
+        assertThat(style.toString()).matches("TableStyle(Light([1-9]|1[0-9]|2[01])|Medium([1-9]|1[0-9]|2[0-8])|Dark([1-9]|1[01]))");
+    }
+
+    @ParameterizedTest
     @EnumSource(WorkbookType.class)
     void cannotEndBeforeItStarts(WorkbookType type) {
         CellGenerator cell = WorkbookGenerator.createSheet(type).nextCell();

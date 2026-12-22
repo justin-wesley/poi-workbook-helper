@@ -38,9 +38,10 @@ class LayoutTest {
         assertThatIllegalArgumentException().isThrownBy(() -> row.withStartColumn(5));
     }
 
-    @Test
-    void continuesAfterMergedCells() {
-        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void continuesAfterMergedCells(WorkbookType type) {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet(type)
             .nextCell().havingValue("wide").mergeWithNextXCells(2)
             .nextCell().havingValue("after")
             .createWorkbook()).getSheetAt(0);

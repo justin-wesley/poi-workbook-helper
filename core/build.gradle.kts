@@ -28,15 +28,15 @@ dependencies {
 
 tasks.jacocoTestCoverageVerification {
     violationRules {
-        // Coverage when the gate was added, rounded down to the percent. Raise it as tests are added.
+        // Current coverage, rounded down to the percent. Raise it as tests are added.
         rule {
             limit {
                 counter = "LINE"
-                minimum = "0.80".toBigDecimal()
+                minimum = "0.93".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
-                minimum = "0.68".toBigDecimal()
+                minimum = "0.84".toBigDecimal()
             }
         }
     }

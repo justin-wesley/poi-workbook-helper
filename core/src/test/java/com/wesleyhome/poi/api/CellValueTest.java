@@ -6,17 +6,21 @@ import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.TimeZone;
+import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 class CellValueTest {
 
@@ -63,11 +67,22 @@ class CellValueTest {
         assertThat(convertToCell(sheet, "A4").getCellFormula()).isEqualTo("SUM(A1:A3)");
     }
 
-    @Test
-    void rejectsAValueThatDoesNotFitTheCellsType() {
-        CellGenerator cell = WorkbookGenerator.createSheet().nextCell().havingValue(LocalDate.of(2026, 1, 15));
+    static Stream<Arguments> valuesThatDoNotFit() {
+        return Stream.of(
+            arguments(1, 1.5),
+            arguments(1.5, "text"),
+            arguments(true, 1),
+            arguments(LocalDate.of(2026, 1, 15), "not a date"),
+            arguments(LocalDateTime.of(2026, 1, 15, 13, 45), LocalDate.of(2026, 1, 15)),
+            arguments(new Hyperlink("https://example.com", "a link"), "https://example.com"));
+    }
 
-        assertThatIllegalArgumentException().isThrownBy(() -> cell.havingValue("not a date"));
+    @ParameterizedTest
+    @MethodSource("valuesThatDoNotFit")
+    void rejectsAValueThatDoesNotFitTheCellsType(Object first, Object second) {
+        CellGenerator cell = WorkbookGenerator.createSheet().nextCell().havingValue(first);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> cell.havingValue(second));
     }
 
     @Test
