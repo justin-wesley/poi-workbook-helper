@@ -40,6 +40,9 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public int columnNum() {
+        if (this.workingCell == null) {
+            throw new IllegalStateException("There is no current cell in row " + (rowNum + 1) + " yet");
+        }
         return this.workingCell.columnNum();
     }
 

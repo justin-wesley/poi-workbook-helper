@@ -3,6 +3,7 @@ package com.wesleyhome.poi.api;
 import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
 import com.wesleyhome.poi.api.internal.TableConfiguration;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFTable;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -103,6 +104,43 @@ class TableTest {
         assertThatIllegalStateException().isThrownBy(cell::startTable).withMessageContaining("endTable");
     }
 
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void mustEndBeforeTheWorkbookIsCreated(WorkbookType type) {
+        CellGenerator cell = WorkbookGenerator.createSheet(type, "Data").cell("B2").startTable();
+
+        assertThatIllegalStateException().isThrownBy(cell::createWorkbook)
+            .withMessageContaining("Data").withMessageContaining("endTable");
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void mustEndOnTheSheetItStartedOn(WorkbookType type) {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook(type);
+        workbook.sheet("One").nextCell().havingValue("Header").startTable();
+        SheetGenerator other = workbook.sheet("Two");
+
+        assertThatIllegalStateException().isThrownBy(() -> other.endTable(BLUE))
+            .withMessageContaining("One").withMessageContaining("Two");
+
+        // It can still be ended where it belongs.
+        workbook.sheet("One").nextRow().nextCell().havingValue(1).endTable(BLUE);
+        Workbook result = saveAndReopen(workbook.createWorkbook());
+        assertThat(result.getSheet("Two").getPhysicalNumberOfRows()).isZero();
+    }
+
+    @Test
+    void hasNoStyleNameWithoutAStyle() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.nextCell().havingValue("Header").startTable()
+            .nextRow().nextCell().havingValue(1)
+            .endTable(DefaultTableConfiguration.builder().tableStyle(TableStyle.NONE).build());
+
+        XSSFTable table = build(generator).getSheetAt(0).getTables().get(0);
+
+        assertThat(table.getArea().formatAsString()).isEqualTo("A1:A2");
+        assertThat(table.getCTTable().getTableStyleInfo().isSetName()).isFalse();
+    }
     @ParameterizedTest
     @EnumSource(value = WorkbookType.class, mode = EnumSource.Mode.EXCLUDE, names = "EXCEL_OPEN")
     void isLeftOutOfFormatsThatDoNotSupportTables(WorkbookType type) {

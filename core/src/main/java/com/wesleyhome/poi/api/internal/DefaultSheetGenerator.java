@@ -128,11 +128,17 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public int rowNum() {
+        if (workingRow == null) {
+            throw new IllegalStateException("There is no current row on sheet '" + sheetName + "' yet");
+        }
         return workingRow.rowNum();
     }
 
     @Override
     public int columnNum() {
+        if (workingRow == null) {
+            throw new IllegalStateException("There is no current cell on sheet '" + sheetName + "' yet");
+        }
         return workingRow.columnNum();
     }
 
@@ -183,7 +189,6 @@ public class DefaultSheetGenerator implements SheetGenerator {
                 .stream()
                 .anyMatch(f-> !TotalsRowFunction.F_NONE.equals(f));
             XSSFTable table = xssfSheet.createTable(table1.getAreaReference(false, xssfSheet.getWorkbook()));
-            String tableStyleString = tableStyle.toString();
             CTTable ctTable = table.getCTTable();
             ctTable.addNewAutoFilter();
 //            if (hasTotalRow) {
@@ -205,7 +210,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
             table.setName("Table" + tableCount.getAndIncrement());
             table.setDisplayName(table.getName());
             CTTableStyleInfo tableStyleInfo = ctTable.addNewTableStyleInfo();
-            tableStyleInfo.setName(tableStyleString);
+            // Excel itself writes a table without a style as a style info without a name.
+            if (tableStyle != TableStyle.NONE) {
+                tableStyleInfo.setName(tableStyle.toString());
+            }
             XSSFTableStyleInfo style = (XSSFTableStyleInfo) table.getStyle();
             style.setShowColumnStripes(false);
             style.setShowRowStripes(true);

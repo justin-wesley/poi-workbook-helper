@@ -7,10 +7,6 @@ import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 
 import java.util.function.Consumer;
-import java.util.regex.Matcher;
-
-import static java.lang.String.format;
-import static org.apache.poi.ss.util.CellReference.convertColStringToIndex;
 
 public interface WorkbookCreator {
 
@@ -43,14 +39,8 @@ public interface WorkbookCreator {
     CellGenerator endTable(TableConfiguration tableConfiguration);
 
     default CellGenerator cell(String cellName){
-        Matcher matcher = CellNameHelper.CELL_PATTERN.matcher(cellName);
-        if(matcher.matches()) {
-            String columnName = matcher.group(1);
-            int rowNum = Integer.parseInt(matcher.group(2)) - 1;
-            int colNum = convertColStringToIndex(columnName);
-            return cell(rowNum, colNum);
-        }
-        throw new IllegalArgumentException(format("%s is not a valid Cell Reference Name", cellName));
+        CellAddress address = CellNameHelper.parse(cellName);
+        return cell(address.getRow(), address.getColumn());
     }
 
     CellStyler cellStyler();

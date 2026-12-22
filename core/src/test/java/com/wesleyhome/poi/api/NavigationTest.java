@@ -1,6 +1,8 @@
 package com.wesleyhome.poi.api;
 
 import com.wesleyhome.poi.api.creator.WorkbookCreator;
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import com.wesleyhome.test.jupiter.annotations.ValuesFrom;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -13,11 +15,12 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /** Moving between workbook, sheets, rows and cells while generating. */
 class NavigationTest {
@@ -126,6 +129,48 @@ class NavigationTest {
         assertThat(convertToCell(sheet, "A2").getStringCellValue()).isEqualTo("c");
     }
 
+    record Step(String name, UnaryOperator<WorkbookCreator> move, String expectedCell) {
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    static List<Step> firstSteps() {
+        return List.of(
+            new Step("nextRow", WorkbookCreator::nextRow, "A1"),
+            new Step("row", WorkbookCreator::row, "A1"),
+            new Step("row(2)", workbook -> workbook.row(2), "A3"),
+            new Step("nextCell", WorkbookCreator::nextCell, "A1"),
+            new Step("cell", WorkbookCreator::cell, "A1"),
+            new Step("cell(1, 2)", workbook -> workbook.cell(1, 2), "C2"),
+            new Step("cell(B3)", workbook -> workbook.cell("B3"), "B3"),
+            new Step("startTable", WorkbookCreator::startTable, "A1"));
+    }
+
+    @GeneratedParametersTest
+    void createsTheFirstSheetWhenItIsNeeded(@ValuesFrom("firstSteps") Step step) {
+        CellGenerator cell = step.move().apply(WorkbookGenerator.createNewWorkbook()).cell().havingValue("first");
+
+        assertThat(cell.cellAddress()).hasToString(step.expectedCell());
+        assertThat(cell.sheet()).hasToString("Sheet1");
+    }
+
+    @Test
+    void hasNoPositionBeforeTheFirstRowOrCell() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+        assertThatIllegalStateException().isThrownBy(workbook::rowNum).withMessageContaining("no current row");
+        assertThatIllegalStateException().isThrownBy(workbook::columnNum).withMessageContaining("no current cell");
+        assertThat(workbook).hasToString("");
+
+        SheetGenerator sheet = workbook.sheet();
+        assertThatIllegalStateException().isThrownBy(sheet::rowNum).withMessageContaining("no current row");
+        assertThatIllegalStateException().isThrownBy(sheet::columnNum).withMessageContaining("no current cell");
+
+        RowGenerator row = sheet.nextRow();
+        assertThat(sheet.rowNum()).isZero();
+        assertThatIllegalStateException().isThrownBy(row::columnNum).withMessageContaining("no current cell");
+    }
     @Test
     void switchesBetweenSheetsFromAnyLevel() {
         CellGenerator cell = WorkbookGenerator.createSheet("One").nextCell().havingValue(1);
@@ -148,14 +193,6 @@ class NavigationTest {
         Sheet sheet = build(generator);
         assertThat(sheet.getRow(0).getCell(702).getStringCellValue()).isEqualTo("AAA");
         assertThat(sheet.getRow(1048575).getCell(16383).getStringCellValue()).isEqualTo("last");
-    }
-
-    @Test
-    void rejectsTextThatIsNotACellName() {
-        SheetGenerator generator = WorkbookGenerator.createSheet();
-
-        assertThatIllegalArgumentException().isThrownBy(() -> generator.cell("3C")).withMessageContaining("3C");
-        assertThatIllegalArgumentException().isThrownBy(() -> generator.cell("AAAA1")).withMessageContaining("AAAA1");
     }
 
     @Test

@@ -48,6 +48,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     private final CellStyleManager cellStyleManager = new CellStyleManager();
     private CellStyler cellStyler;
     private Table currentTable;
+    private SheetGenerator currentTableSheet;
     private Map<DefaultSheetGenerator, Map<Table, TableConfiguration>> tables;
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
@@ -130,6 +131,9 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public Workbook createWorkbook() {
+        if (currentTable != null) {
+            throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", currentTableSheet));
+        }
         Workbook workbook = createNewWorkbook();
 
         try {
@@ -160,41 +164,47 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public RowGenerator nextRow() {
-        return workingSheet.nextRow();
+        return sheet().nextRow();
     }
 
     @Override
     public RowGenerator row() {
-        return this.workingSheet.row();
+        return sheet().row();
     }
 
     @Override
     public RowGenerator row(int rowNum) {
-        return workingSheet.row(rowNum);
+        return sheet().row(rowNum);
     }
 
     @Override
     public CellGenerator nextCell() {
-        return workingSheet.nextCell();
+        return sheet().nextCell();
     }
 
     @Override
     public CellGenerator cell() {
-        return workingSheet.cell();
+        return sheet().cell();
     }
 
     @Override
     public CellGenerator cell(int rowNumber, int columnNumber) {
-        return workingSheet.cell(rowNumber, columnNumber);
+        return sheet().cell(rowNumber, columnNumber);
     }
 
     @Override
     public int rowNum() {
+        if (workingSheet == null) {
+            throw new IllegalStateException("There is no current row: the workbook has no sheet yet");
+        }
         return workingSheet.rowNum();
     }
 
     @Override
     public int columnNum() {
+        if (workingSheet == null) {
+            throw new IllegalStateException("There is no current cell: the workbook has no sheet yet");
+        }
         return workingSheet.columnNum();
     }
 
@@ -211,6 +221,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         }
         CellGenerator currentCell = this.cell();
         currentTable = new Table(currentCell);
+        currentTableSheet = currentCell.sheet();
         return currentCell;
     }
 
@@ -219,11 +230,15 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         if (currentTable == null) {
             throw new IllegalStateException("There is no open table: call startTable before endTable");
         }
+        if (sheet() != currentTableSheet) {
+            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", currentTableSheet, sheet()));
+        }
         CellGenerator currentCell = this.cell();
         currentTable.setEndCell(currentCell);
         tables.computeIfAbsent((DefaultSheetGenerator) currentCell.sheet(), s -> new LinkedHashMap<>())
             .put(currentTable, tableConfiguration);
         currentTable = null;
+        currentTableSheet = null;
         return currentCell;
     }
 }
