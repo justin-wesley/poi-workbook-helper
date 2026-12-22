@@ -84,7 +84,7 @@ public class SalesQuickStart {
             new Sale("West", LocalDate.of(2026, 1, 12), 1475));
 
         SheetGenerator sheet = WorkbookGenerator.createNewWorkbook()
-            .generateStyles(styles -> styles.reset()
+            .generateStyles(styles -> styles
                 .withBoldFont()
                 .withFontSize(16)
                 .withFontColor(IndexedColors.DARK_BLUE)
@@ -187,7 +187,7 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 ## Good to know
 
 - **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` saves
-  the result as a style of its own. Call `reset()` first to start a style from nothing.
+  the result as a style of its own. Call `reset()` in between to start the next style from nothing.
 - **A style name must exist** when the workbook is created, or `createWorkbook()` throws and names the cell. The style may
   be defined after the cell that uses it. `BuiltInStyles` has the names of those that every workbook has.
 - **Currency shows whole dollars.** `withCurrencyFormat()` and `ColumnType.CURRENCY` show 12.75 as `$13`. To show cents,

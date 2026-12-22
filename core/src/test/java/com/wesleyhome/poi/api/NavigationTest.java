@@ -118,9 +118,11 @@ class NavigationTest {
     void sharesOneStylerInTheWholeWorkbook() {
         CellGenerator cell = WorkbookGenerator.createSheet().cell("B2");
 
-        assertThat(cell.cellStyler()).isNotNull().isSameAs(cell.workbook().cellStyler());
-        assertThat(cell.row().cellStyler()).isSameAs(cell.workbook().cellStyler());
-        assertThat(cell.sheet().cellStyler()).isSameAs(cell.workbook().cellStyler());
+        for (WorkbookCreator generator : List.of(cell, cell.row(), cell.sheet(), cell.workbook())) {
+            generator.cellStyler().withBoldFont().as("shared");
+            assertThat(cell.workbook().cellStyler().usingStyle("shared").getCellStyle().font().bold()).isTrue();
+            generator.cellStyler().as("shared");
+        }
     }
 
     @Test

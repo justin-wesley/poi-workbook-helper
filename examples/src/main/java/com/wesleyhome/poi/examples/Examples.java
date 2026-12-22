@@ -66,7 +66,7 @@ public final class Examples {
     /** Builds a sheet cell by cell, with a named style for the header. */
     static Workbook fluentWorkbook() {
         return WorkbookGenerator.createNewWorkbook()
-            .generateStyles(styles -> styles.reset()
+            .generateStyles(styles -> styles
                 .withBackgroundColor(IndexedColors.DARK_BLUE)
                 .withFontColor(IndexedColors.WHITE)
                 .withBoldFont()

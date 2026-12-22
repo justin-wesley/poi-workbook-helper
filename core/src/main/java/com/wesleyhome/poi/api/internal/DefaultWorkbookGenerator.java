@@ -31,19 +31,18 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     private final Map<String, DefaultSheetGenerator> sheetsByName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private DefaultSheetGenerator workingSheet;
     private final CellStyleManager cellStyleManager = new CellStyleManager();
-    private CellStyler cellStyler;
     /** The cell where the open table was started, or null if no table is open. */
     private CellGenerator tableStart;
     private int tableCount;
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
         this.workbookType = workbookType;
-        this.cellStyler = createBuiltinStyles(new DefaultCellStyler(cellStyleManager));
+        createBuiltinStyles(cellStyler());
     }
 
     /** Creates the {@link BuiltInStyles}, in place of any styles with these names. */
-    public static CellStyler createBuiltinStyles(CellStyler cellStyler) {
-        return cellStyler.reset()
+    public static void createBuiltinStyles(CellStyler cellStyler) {
+        cellStyler.reset()
             .withAccountingFormat()
             .as(BuiltInStyles.ACCOUNTING)
             .reset()
@@ -95,7 +94,11 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public CellStyler cellStyler() {
-        return this.cellStyler;
+        return new DefaultCellStyler(cellStyleManager);
+    }
+
+    CellStyleManager cellStyleManager() {
+        return cellStyleManager;
     }
 
     @Override

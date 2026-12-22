@@ -397,6 +397,34 @@ class NamedStyleTest {
     }
 
     @Test
+    void hasNothingFromAStyleOfAnEarlierStyler() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styles -> styles.withBackgroundColor(IndexedColors.RED).as("red"))
+            .generateStyles(styles -> styles.withBoldFont().as("bold"));
+        workbook.cellStyler().withItalicFont();
+        workbook.cellStyler().withUnderline().as("underlined");
+        SheetGenerator generator = workbook.sheet();
+
+        assertThat(style(generator, "bold").getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+        assertThat(font(style(generator, "bold")).getBold()).isTrue();
+        assertThat(font(style(generator, "underlined")).getItalic()).isFalse();
+        assertThat(font(style(generator, "underlined")).getBold()).isFalse();
+    }
+
+    @Test
+    void addsUpWithinOneStyler() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.workbook().generateStyles(styles -> {
+            styles.withBoldFont();
+            styles.withItalicFont();
+            styles.as("both");
+        });
+
+        assertThat(font(style(generator, "both")).getBold()).isTrue();
+        assertThat(font(style(generator, "both")).getItalic()).isTrue();
+    }
+
+    @Test
     void replacesAnEarlierStyleWithTheSameName() {
         SheetGenerator generator = sheetWith(styles -> styles
             .withBoldFont().as("style").withItalicFont().as("style"));

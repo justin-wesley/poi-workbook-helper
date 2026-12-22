@@ -25,6 +25,8 @@ covers these with examples, for code written for 1.6.
   and `withNoBackgroundColor`.
 - **Named styles belong to one workbook** (#2). They were shared by all workbooks of the program.
 - **`as(name)` saves exactly that name** (#2), without the name of the style that the cell or styler had before.
+- **`cellStyler()` returns a new styler every time**, so nothing carries over from one `generateStyles` to the next. Keep
+  it in a variable to define a style in several steps.
 - **A style name that does not exist throws**, in `createWorkbook()` for a cell and right away on `CellStyler`.
 - **Styling a cell returns the cell** and not a `CellStyler`, so that a value or `nextCell()` can follow.
 - **`isBold()` is `withBoldFont()`, and `withNumericStyle()` is `withNumericFormat()`** on cells.
@@ -48,6 +50,7 @@ covers these with examples, for code written for 1.6.
 ### Added
 
 - `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows and cells, which create, save and close the workbook.
+  A file that is already there is only replaced by a complete one.
 - `endTable(tableStyle)`, `autosize()` for all columns of a sheet, and `autosize(0, 2)` for several.
 - Font size, italic, underline and the fraction, scientific and ZIP code formats on cells.
 - The names of the built-in styles as constants of `BuiltInStyles`.

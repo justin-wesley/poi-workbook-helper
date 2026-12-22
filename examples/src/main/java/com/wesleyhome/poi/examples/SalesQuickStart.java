@@ -28,7 +28,7 @@ public class SalesQuickStart {
             new Sale("West", LocalDate.of(2026, 1, 12), 1475));
 
         SheetGenerator sheet = WorkbookGenerator.createNewWorkbook()
-            .generateStyles(styles -> styles.reset()
+            .generateStyles(styles -> styles
                 .withBoldFont()
                 .withFontSize(16)
                 .withFontColor(IndexedColors.DARK_BLUE)

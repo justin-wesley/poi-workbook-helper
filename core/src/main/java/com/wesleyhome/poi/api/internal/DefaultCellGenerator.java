@@ -53,7 +53,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
     }
 
     private CellStyleManager cellStyleManager() {
-        return ((DefaultCellStyler) rowGenerator.cellStyler()).cellStyleManager;
+        return ((DefaultWorkbookGenerator) workbook()).cellStyleManager();
     }
 
     @Override

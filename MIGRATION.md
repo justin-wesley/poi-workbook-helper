@@ -74,7 +74,7 @@ Most calls compile unchanged. These do not:
   // 1.6
   CellStyler styler = new DefaultCellStyler();
   // 2.0
-  CellStyler styler = workbook.cellStyler().reset();
+  CellStyler styler = workbook.cellStyler();
   ```
 
 - **Your own implementation of `CellStyler`, `CellGenerator` or another generator** needs the new methods as well.
@@ -212,9 +212,22 @@ it unless it had them too. Now it only does so if it says so, for example with `
 search for style names with an underscore.
 
 ```java
-styles.reset().withBoldFont().as("total").withItalicFont().as("mine");
+styles.withBoldFont().as("total").withItalicFont().as("mine");
 other.usingStyle("mine_total"); // 1.6
 other.usingStyle("mine");       // 2.0
+```
+
+**`cellStyler()` returns a new styler every time**, and so does `generateStyles`. In 1.6 the workbook had only one, so what
+was not yet saved with `as`, or came before the first `reset()`, ended up in the next style as well. A `reset()` at the
+start does no harm, but is not needed any more. Keep the styler in a variable to define a style in several steps.
+
+```java
+workbook.cellStyler().withBoldFont();
+workbook.cellStyler().as("total"); // 1.6: bold. 2.0: a style without any styling
+
+CellStyler styler = workbook.cellStyler();
+styler.withBoldFont();
+styler.as("total");                // bold in both
 ```
 
 **Combined styles have no name.** 1.6 also saved `usingStyles(List.of("BOLD", "DATE"))` on the workbook's styler as
@@ -227,7 +240,7 @@ workbook starts with only the built-in styles.
 
 ```java
 void defineStyles(WorkbookGenerator workbook) {
-    workbook.cellStyler().reset().withBoldFont().as("total");
+    workbook.cellStyler().withBoldFont().as("total");
 }
 ```
 
@@ -278,5 +291,5 @@ These failed in 1.6 and work now:
 - Calling `as(...)` on a cell only to make its styling show.
 - `withSheetName` with characters that Excel does not allow.
 - Opening a file and closing the workbook around `createWorkbook()`, only to save it. `writeTo(path)` does all of it, and
-  leaves no incomplete file behind.
+  keeps a file that is already there until the new one is complete.
 - One `autosize(0)` for each column. `sheet.autosize()` sizes them all.

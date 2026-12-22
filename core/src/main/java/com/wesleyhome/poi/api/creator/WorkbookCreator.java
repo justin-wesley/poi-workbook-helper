@@ -24,8 +24,10 @@ public interface WorkbookCreator {
     Workbook createWorkbook();
 
     /**
-     * Creates the workbook and saves it, in place of any file that is there. If the workbook cannot be created, the
-     * file stays as it was, and if it cannot be written completely, it is deleted.
+     * Creates the workbook and saves it, in place of any file that is there. If anything fails, that file stays as it
+     * was. Until the new one is complete, it has a temporary name in the same directory.
+     *
+     * @throws IOException if the directory does not exist, or the file is open in a program that locks it, such as Excel
      */
     default void writeTo(Path file) throws IOException {
         WorkbookWriter.write(createWorkbook(), file);
@@ -108,8 +110,8 @@ public interface WorkbookCreator {
     }
 
     /**
-     * Returns the styler for the named styles, which the whole workbook shares. It does not style this cell or row. Call
-     * {@link CellStyler#reset()} on it to define a style that has nothing from the one before.
+     * Returns a new styler without any styling, to define named styles for the whole workbook. It does not style this
+     * cell or row.
      */
     CellStyler cellStyler();
 

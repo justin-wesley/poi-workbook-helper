@@ -12,7 +12,7 @@ import java.util.stream.StreamSupport;
  * Defines named styles, which cells use with {@link CellGenerator#usingStyle(String)}. Get one from
  * {@link WorkbookGenerator#generateStyles} or {@code cellStyler()}.
  *
- * <pre>{@code styles.reset().withBoldFont().withFontSize(16).as("title");}</pre>
+ * <pre>{@code styles.withBoldFont().withFontSize(16).as("title");}</pre>
  */
 public interface CellStyler extends Styleable<CellStyler> {
 
@@ -54,7 +54,7 @@ public interface CellStyler extends Styleable<CellStyler> {
         return this;
     }
 
-    /** Returns a styler without any styling, to define another style with. */
+    /** Returns a styler without any styling, to define another style with that has nothing from the last one. */
     CellStyler reset();
 
     /** Returns the styling so far. */

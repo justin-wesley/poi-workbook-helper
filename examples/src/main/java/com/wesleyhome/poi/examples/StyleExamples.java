@@ -20,14 +20,13 @@ final class StyleExamples {
     static Workbook namedStyles() {
         return WorkbookGenerator.createNewWorkbook()
             .generateStyles(styles -> styles
-                // reset() starts a new style that has nothing from the one before.
-                .reset()
                 .withBackgroundColor(IndexedColors.DARK_BLUE)
                 .withFontColor(IndexedColors.WHITE)
                 .withFontSize(14)
                 .withBoldFont()
                 .withHorizontalAlignment(HorizontalAlignment.CENTER)
                 .as("heading")
+                // reset() starts a new style that has nothing from the one before.
                 .reset()
                 .withBackgroundColor(IndexedColors.LIGHT_YELLOW)
                 .withItalicFont()
@@ -49,7 +48,7 @@ final class StyleExamples {
     static Workbook combinedStyles() {
         return WorkbookGenerator.createNewWorkbook()
             .generateStyles(styles -> {
-                styles.reset().withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note");
+                styles.withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note");
                 styles.reset().withFontColor(IndexedColors.RED).withBoldFont().as("urgent");
                 styles.usingStyles(List.of("note", "urgent")).withUnderline().as("urgentNote");
             })
@@ -63,7 +62,7 @@ final class StyleExamples {
     /** Styling set on a cell changes that cell only, on top of its named style. */
     static Workbook inlineStyles() {
         return WorkbookGenerator.createNewWorkbook()
-            .generateStyles(styles -> styles.reset().withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note"))
+            .generateStyles(styles -> styles.withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note"))
             .sheet("Inline styles")
             .nextCell().havingValue("Red and bold").withFontColor(IndexedColors.RED).withBoldFont()
             .nextCell().havingValue("Large and italic").withFontSize(18).withItalicFont()

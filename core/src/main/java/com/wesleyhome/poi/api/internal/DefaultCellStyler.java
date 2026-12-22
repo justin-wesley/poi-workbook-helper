@@ -11,7 +11,7 @@ import java.util.stream.StreamSupport;
 
 public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> {
 
-    final CellStyleManager cellStyleManager;
+    private final CellStyleManager cellStyleManager;
     private CellStyleSpec currentCellStyle;
     /** Whether the current style has a name. Changes then go to a new styler, so that others can start from this one. */
     private boolean saved;
