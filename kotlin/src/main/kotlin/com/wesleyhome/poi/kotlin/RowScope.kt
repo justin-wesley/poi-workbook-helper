@@ -42,6 +42,11 @@ public class RowScope internal constructor(
      *
      * Numbers, dates, booleans and links stay what they are, and most other objects become their text.
      *
+     * Unless a style has a number format, dates look like 1/15/26, 1/15/26 13:45 or 13:45, depending on the type of the value.
+     * An `Instant` of Java or Kotlin becomes a text such as 2026-01-15T13:45:00Z, because its date depends on the time zone.
+     * Use `instant.atZone(zone)`, for one of Kotlin after `toJavaInstant()`. A Kotlin `Duration` is an object of a value class, so
+     * pass for example `duration.toDouble(DurationUnit.HOURS)`.
+     *
      * @throws IllegalArgumentException for a list or array, which needs [cells], for an object of a value class, where you
      * can pass what is in it, and for an object without a text of its own
      */
@@ -136,9 +141,9 @@ internal fun toCellValue(value: Any?): Any? = when (value) {
     is UByte -> value.toInt()
     is CellRef -> throw IllegalArgumentException("A cell cannot have the cell $value as its value. Use formula(\"$value\")")
     is CellRange -> throw IllegalArgumentException("A cell cannot have the cells $value as its value. Use a formula such as SUM($value)")
-    // A path is an Iterable of its directories.
-    is Path -> value
-    is Iterable<*>, is Map<*, *>, is Sequence<*> -> throw IllegalArgumentException("A cell has one value, not an object of ${value.javaClass.simpleName}. Use cells(...) with a list")
+    // These are iterable, but have a text.
+    is Path, is Throwable -> value
+    is Iterable<*>, is Map<*, *>, is Sequence<*> -> throw IllegalArgumentException("A cell has one value, not those of ${value.javaClass.name}. Use cells(...) with a list")
     else -> {
         require(!value.javaClass.isArray) { "A cell has one value, not an array. Use cells(*array)" }
         require(value != Unit && value !is Function<*> && value.javaClass.getMethod("toString").declaringClass != Any::class.java) {

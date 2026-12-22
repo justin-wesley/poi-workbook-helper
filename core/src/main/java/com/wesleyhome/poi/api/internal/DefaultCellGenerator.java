@@ -160,6 +160,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
     @Override
     public CellGenerator mergeWithNextXCells(int numberOfCellsToMerge) {
         this.cellsToMerge = numberOfCellsToMerge;
+        rowGenerator.noteMergedCells();
         return this;
     }
 

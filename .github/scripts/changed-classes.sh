@@ -27,7 +27,7 @@ while IFS= read -r file; do
       name="${file#"${KOTLIN}"}"
       echo "${name%.kt}Kt"
       git show "${head}:${file}" |
-        sed -nE 's/^(@?[A-Za-z]+(\([^)]*\))? +)*(class|interface|object) +([A-Za-z0-9_]+).*/\4/p' |
+        sed -nE 's/^(@[^ (]+(\(.*\))? +|[a-z]+ +)*(class|interface|object) +(`([^`]+)`|([^` <({:]+)).*/\5\6/p' |
         while IFS= read -r class; do echo "$(dirname "${name}")/${class}"; done
       ;;
   esac

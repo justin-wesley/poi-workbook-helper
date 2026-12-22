@@ -1,11 +1,13 @@
 package com.wesleyhome.poi.examples.kotlin
 
 import com.wesleyhome.poi.api.Banding
+import com.wesleyhome.poi.api.DefaultTableConfiguration
 import com.wesleyhome.poi.api.PrintSetup
 import com.wesleyhome.poi.api.TableStyle
 import com.wesleyhome.poi.api.TotalsRowFunction
 import com.wesleyhome.poi.api.Validation
 import com.wesleyhome.poi.api.WorkbookGenerator
+import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration
 import com.wesleyhome.poi.api.report.ColumnType
 import com.wesleyhome.poi.api.report.annotations.CalculatedColumn
 import com.wesleyhome.poi.api.report.annotations.Report
@@ -50,7 +52,7 @@ fun invoice(items: List<Item>, discount: Double?): WorkbookGenerator = workbook 
 
     sheet("Invoice") {
         row { height(30); cell("Invoice 2026-017", title) { span(4) } }
-        row { cell(LocalDate.of(2026, 12, 22)) { date(); align(HorizontalAlignment.LEFT) } }
+        row { cell(LocalDate.of(2026, 12, 22)) { align(HorizontalAlignment.LEFT) } }
         skipRows()
         row { cells("Item", "Quantity", "Price", "Amount", styles = listOf(head)) }
 
@@ -90,7 +92,7 @@ fun sales(sales: List<Sale>): WorkbookGenerator = workbook {
             for (sale in sales) {
                 row {
                     cell(sale.region)
-                    cell(sale.date) { date() }
+                    cell(sale.date)
                     cell(sale.units)
                     cell(sale.price) { currency() }
                     formula("[@Units]*[@Price]") { currency() }
@@ -128,13 +130,17 @@ data class Customer(val name: String, val city: String?)
 /** Reports on data classes, one with annotations and one without, next to a sheet that uses them. */
 fun orders(orders: List<Order>, customers: List<Customer>): WorkbookGenerator = workbook {
     report(orders)
-    report(customers)
+    // Formulas need the name of the table. An annotation such as the one of Order is simpler, if you can change the class.
+    report(customers, object : AnnotatedReportConfiguration<Customer>(Customer::class.java) {
+        override fun getTableConfiguration() = DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2).withName("Customers")
+    })
     sheet("Orders") {
         skipRows()
         row { cell("Prices without shipping") { italic() } }
     }
     sheet("Summary") {
         row { cell("Orders"); formula("ROWS(Orders)") }
+        row { cell("Customers"); formula("ROWS(Customers)") }
         row { cell("Dollars"); formula("SUM(Orders[AMOUNT])") { currency() } }
     }
 }

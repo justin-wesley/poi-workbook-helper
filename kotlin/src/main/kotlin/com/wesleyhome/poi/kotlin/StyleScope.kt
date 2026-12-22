@@ -118,7 +118,7 @@ public open class StyleScope internal constructor(private val styleable: Styleab
         styleable.withRightBorder(style, color)
     }
 
-    /** Shows a date in the short format of the reader's region, such as 1/15/26. */
+    /** Shows a date without its time in the short format of the reader's region, such as 1/15/26. A `LocalDate` does not need this. */
     public fun date() {
         styleable.withDateFormat()
     }

@@ -63,7 +63,7 @@ public class SheetScope internal constructor(
     /**
      * Writes a cell at an address such as `F1`, for example next to a table. The next row goes where it would go without it.
      *
-     * @throws IllegalStateException if there is something already
+     * @throws IllegalStateException if the cell has a value, is one of several merged ones, or is in a table, also a blank one
      */
     public fun cell(address: String, value: Any?, vararg styles: Style, block: CellScope.() -> Unit = {}): CellRef {
         val content = toCellValue(value)
@@ -166,8 +166,9 @@ public class SheetScope internal constructor(
         checkFits(row, column, width)
         lastOwnRow = maxOf(lastOwnRow, row)
         val columns = takenColumns.getOrPut(row, ::BitSet)
-        val occupied = columns.nextSetBit(column)
-        check(occupied < 0 || occupied >= column + width) { taken(row, occupied) }
+        for (taken in column until column + width) {
+            check(!columns[taken] && !generator.isTaken(row, taken)) { taken(row, taken) }
+        }
         columns.set(column, column + width)
     }
 
