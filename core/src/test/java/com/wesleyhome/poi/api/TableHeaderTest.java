@@ -70,6 +70,33 @@ class TableHeaderTest {
             .satisfies(table -> assertThat(table.getArea().formatAsString()).isEqualTo("A1:C2"));
     }
 
+    /** The file format reads _x0041_ as the letter A, once. */
+    @ParameterizedTest
+    @ValueSource(strings = {"_x0001_", "_xD83D_", "a_xDE00_", "\uD83D_xDE00_", "_xFFFF_", "_x005F_x0041_", "_x005f_x005F_", "a\uD83Db", "a\uDE00b"})
+    void cannotHaveEscapesOrSurrogatesThatExcelRefuses(String header) {
+        assertThatIllegalArgumentException().isThrownBy(() -> tableOf("A", header)).withMessageContaining("B1");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"_x0041_", "_x000A_", "_xD83D__xDE00_", "_x005F_", "_x005F_abc", "_x0041_x0042_"})
+    void canHaveOtherEscapes(String header) {
+        assertThat(tableOf(header, "B").getTables()).hasSize(1);
+    }
+
+    @Test
+    void endsATableWithoutRowsInTheLastColumnOfItsHeader() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.nextRow().nextCell().havingValue("Only a title");
+        generator.nextRow().startTable().havingValue("Name").nextCell().havingValue("Score");
+
+        CellGenerator last = generator.nextRow().endTable(BLUE);
+
+        assertThat(last.cellAddress()).hasToString("B3");
+        XSSFSheet sheet = ((XSSFWorkbook) saveAndReopen(generator.createWorkbook())).getSheetAt(0);
+        assertThat(sheet.getTables()).singleElement()
+            .satisfies(table -> assertThat(table.getArea().formatAsString()).isEqualTo("A2:B3"));
+    }
+
     private static XSSFSheet tableOf(String first, String second) {
         SheetGenerator generator = WorkbookGenerator.createSheet("Report");
         generator.nextCell().havingValue(first).startTable().nextCell().havingValue(second);

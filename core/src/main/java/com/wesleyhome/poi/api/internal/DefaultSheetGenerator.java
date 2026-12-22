@@ -9,6 +9,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFTable;
 import org.apache.poi.xssf.usermodel.XSSFTableStyleInfo;
@@ -235,7 +236,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
             if (cell == null || cell.getCellType() != CellType.STRING || cell.getStringCellValue().isEmpty()) {
                 throw invalidTable(table, "needs a text as the header in " + address);
             }
-            String header = cell.getStringCellValue();
+            // Not getStringCellValue, which decodes escape sequences that the file will contain.
+            String header = ((XSSFCell) cell).getRichStringCellValue().getCTRst().getT();
             TableHeaderRules.problemOf(header).ifPresent(problem -> {
                 throw invalidTable(table, String.format("cannot have the header in %s, which %s", address, problem));
             });

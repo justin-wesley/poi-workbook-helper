@@ -43,6 +43,7 @@ class ReportHeadersTest {
     static Stream<Arguments> differentHeaders() {
         return Stream.of(
             arguments("a", "a "),
+            arguments("\u0130l", "il"),
             arguments("resume", "résumé"),
             arguments("\uff21", "A"),
             arguments("first\nline", "first\tline"),
@@ -59,7 +60,7 @@ class ReportHeadersTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"a\u0000b", "a\u0001b", "a\u001fb", "a\uffffb"})
+    @ValueSource(strings = {"a\u0000b", "a\u0001b", "a\u001fb", "a\uffffb", "_x0001_", "a\ud83db"})
     void rejectsAHeaderWithACharacterThatExcelRefuses(String header) {
         assertThatThrownBy(() -> sheetWithHeaders("fine", header))
             .isInstanceOf(IllegalArgumentException.class)
