@@ -26,9 +26,12 @@ public enum ColumnType {
     ACCOUNTING,
     /** A blue, underlined link. See {@link com.wesleyhome.poi.api.report.annotations.ReportColumn#urlFormattingText()}. */
     URL,
-    /** {@code m/d/yy}, which Excel shows as its user's short date. */
+    /**
+     * {@code m/d/yy}, which Excel shows as its user's short date. A {@code LocalTime} has no date, and shows as 1/0/1900: use
+     * {@link #DERIVED} or a {@link com.wesleyhome.poi.api.report.annotations.ReportColumn#numberFormat()} for it.
+     */
     DATE,
-    /** {@code m/d/yy h:mm AM/PM}. */
+    /** {@code m/d/yy h:mm AM/PM}. Not for a {@code LocalTime}, for the same reason as {@link #DATE}. */
     TIMESTAMP,
     /** {@code # ?/?}, as in 1 1/2. */
     FRACTION,

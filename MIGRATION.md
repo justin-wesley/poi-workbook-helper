@@ -133,7 +133,8 @@ Unless noted, the exception comes from `createWorkbook()` and names the sheet an
 
 **Table headers must be different texts.** 1.6 wrote tables with other headers, but Excel does not open such a
 file without repairing it. Blank headers, numbers, dates, formulas, and headers that differ only in case or in an invisible
-character are refused, and so is a header with more than 255 characters.
+character are refused, and so is a header with more than 255 characters. `LocalTime`, `ZonedDateTime`, `OffsetDateTime` and
+`Calendar` count as dates now, so use their `toString()` for a header.
 
 ```java
 // 1.6
@@ -382,7 +383,8 @@ same name for different looks, and a report cannot use a name of another one.
   `withNumberFormat("General")`.
 - **`LocalTime`, `ZonedDateTime`, `OffsetDateTime` and `Calendar`** are written as times and dates. 1.6 wrote their
   `toString()`. Excel knows no time zones, so the cell has the time of the value's own zone, and the zone is lost. Call
-  `havingValue(value.toString())` to keep it.
+  `havingValue(value.toString())` to keep it. An `Instant` and an `OffsetTime` are still text: Excel has a date for
+  `instant.atZone(zone)`, and a time for `offsetTime.toLocalTime()`.
 - **Dates before 1900 and after 9999** are text such as `1850-01-01`. 1.6 wrote -1 for the early ones, and for the late ones, such as
   `LocalDate.MAX`, a number that Excel shows as `####`. Functions such as `MAX` skip them.
 - **`nextCell()` after `cell("D1")`** goes to E1. In 1.6, `cell(...)` did not change where the row went on.

@@ -61,6 +61,9 @@ covers these with examples, for code written for 1.6.
   report configurations override getters such as `getReportTitle` rather than `initializeReportTitle` (#7).
 - **A report without a description has no row for it.** It repeated the sheet name (#7).
 - **`TotalsRowFunction` constants lost their prefix**: `SUM`, not `F_SUM` (#7).
+- **`LocalTime`, `ZonedDateTime`, `OffsetDateTime` and `Calendar` are written as times and dates** that Excel can calculate with,
+  by `havingValue` and reports (#15). They were text. Pass `value.toString()` to keep the text, which is also needed where
+  such a value is a table header.
 
 ### Added
 
@@ -113,8 +116,7 @@ covers these with examples, for code written for 1.6.
 
 - Dates look like dates without a call to `withDateFormat()`: `1/15/26`, or `1/15/26 13:45` with a time. They showed as numbers
   such as `46037`. Any number format in a style of the cell still wins (#15).
-- `havingValue` and reports write `LocalTime`, `ZonedDateTime`, `OffsetDateTime` and `Calendar` as times and dates that Excel can
-  calculate with. They were text. A `java.sql.Time` shows as `13:45`, and is no longer on a day in 1970 (#15).
+- A `java.sql.Time` shows as `13:45`, and is no longer on a day in 1970 (#15).
 - A `Date` or `Calendar` that is changed after `havingValue`, or for the next record of a report, does not change cells that already
   have it (#15).
 - A formula that POI cannot read fails with an `IllegalArgumentException` that names the formula, cell and sheet (#8).
