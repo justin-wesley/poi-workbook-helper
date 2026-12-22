@@ -26,6 +26,16 @@ public final class Examples {
         Path directory = Files.createDirectories(Path.of(args.length > 0 ? args[0] : "."));
         save(fluentWorkbook(), directory.resolve("fluent.xlsx"));
         save(annotatedReport(), directory.resolve("report.xlsx"));
+        save(ReportColumnExamples.columnTypes(), directory.resolve("report-column-types.xlsx"));
+        save(ReportColumnExamples.formatter(), directory.resolve("report-formatter.xlsx"));
+        save(ReportColumnExamples.links(), directory.resolve("report-links.xlsx"));
+        save(ReportColumnExamples.columnPlacement(), directory.resolve("report-column-placement.xlsx"));
+        save(ReportColumnExamples.getters(), directory.resolve("report-getters.xlsx"));
+        save(ReportColumnExamples.records(), directory.resolve("report-records.xlsx"));
+        save(ReportLayoutExamples.customStyle(), directory.resolve("report-custom-style.xlsx"));
+        save(ReportLayoutExamples.oneSheet(), directory.resolve("reports-on-one-sheet.xlsx"));
+        save(ReportLayoutExamples.severalSheets(), directory.resolve("reports-on-several-sheets.xlsx"));
+        save(ReportLayoutExamples.emptyReport(), directory.resolve("report-empty.xlsx"));
     }
 
     /** Builds a sheet cell by cell, with a named style for the header. */
