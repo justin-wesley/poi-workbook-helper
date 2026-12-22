@@ -9,6 +9,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
@@ -23,7 +24,9 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private static final int MAX_HYPERLINKS = 65_530;
     /** The default of {@link com.wesleyhome.poi.api.report.annotations.Report#tableStyle()} as well. */
     private static final TableStyle DEFAULT_TABLE_STYLE = TableStyle.TABLE_STYLE_MEDIUM_6;
-    private final WorkbookGenerator workbookGenerator;
+    private final DefaultWorkbookGenerator workbookGenerator;
+    private String givenName;
+    /** The given name without anything that Excel does not allow. */
     private String sheetName;
     private RowGenerator workingRow;
     private int startRowNum = 0;
@@ -33,9 +36,9 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final List<Table> tables = new ArrayList<>();
     private int hyperlinkCount;
 
-    public DefaultSheetGenerator(WorkbookGenerator workbookGenerator, String sheetName) {
+    DefaultSheetGenerator(DefaultWorkbookGenerator workbookGenerator, String givenName) {
         this.workbookGenerator = workbookGenerator;
-        this.sheetName = sheetName;
+        setName(givenName);
         this.rows = new TreeMap<>();
         this.autosizeColumns = new TreeSet<>();
         this.hiddenColumns = new TreeSet<>();
@@ -43,8 +46,18 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator withSheetName(String sheetName) {
-        this.sheetName = sheetName;
+        workbookGenerator.moveToName(this, sheetName);
+        setName(sheetName);
         return this;
+    }
+
+    private void setName(String givenName) {
+        this.givenName = givenName;
+        this.sheetName = WorkbookUtil.createSafeSheetName(givenName);
+    }
+
+    String givenName() {
+        return givenName;
     }
 
     @Override
@@ -167,7 +180,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        ((DefaultWorkbookGenerator) workbookGenerator).checkTableCanEndOn(this);
+        workbookGenerator.checkTableCanEndOn(this);
         return row().endTable(tableConfiguration);
     }
 

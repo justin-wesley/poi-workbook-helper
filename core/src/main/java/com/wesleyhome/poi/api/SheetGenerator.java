@@ -9,7 +9,12 @@ import java.util.function.Function;
 
 public interface SheetGenerator extends WorkbookCreator {
 
-    SheetGenerator withSheetName(String test_sheet);
+    /**
+     * Renames the sheet, with the same rules as {@link #sheet(String)}. Its old name is free for another sheet.
+     *
+     * @throws IllegalArgumentException if another sheet has this name, ignoring case
+     */
+    SheetGenerator withSheetName(String sheetName);
 
     /**
      * @param rowNum (0-based)

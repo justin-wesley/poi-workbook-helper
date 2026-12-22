@@ -20,7 +20,7 @@ public interface WorkbookCreator {
      * Goes to the sheet with this name, and creates it if necessary. Characters that Excel does not allow become spaces,
      * and names are cut off after 31 characters.
      *
-     * @throws IllegalArgumentException if a sheet with a different name would then get the same one
+     * @throws IllegalArgumentException if a sheet with a different name would then get the same one, ignoring case
      */
     SheetGenerator sheet(String sheetName);
 

@@ -132,14 +132,56 @@ class LayoutTest {
     @CsvSource({
         "Revenue by region and month 2025, Revenue by region and month 2026",
         "a/b, a b",
-        "a b, a/b"})
+        "a b, a/b",
+        "Data, data",
+        "Data/2026, DATA 2026"})
     void refusesTwoNamesThatBecomeTheSame(String first, String second) {
         WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
         SheetGenerator sheet = generator.sheet(first);
 
         assertThatIllegalArgumentException().isThrownBy(() -> generator.sheet(second))
             .withMessageContaining("'" + first + "'").withMessageContaining("'" + second + "'");
+        SheetGenerator other = generator.sheet("Other");
+        assertThatIllegalArgumentException().isThrownBy(() -> other.withSheetName(second))
+            .withMessageContaining("'" + first + "'").withMessageContaining("'" + second + "'");
         assertThat(generator.sheet(first)).isSameAs(sheet);
+        assertThat(generator.sheet("Other")).isSameAs(other);
+        assertThat(generator.createWorkbook().getNumberOfSheets()).isEqualTo(2);
+    }
+
+    @Test
+    void refusesToRenameASheetToTheNameOfAnother() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        generator.sheet("One");
+        SheetGenerator two = generator.sheet("Two");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> two.withSheetName("One")).withMessageContaining("'One'");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Second/Quarter, Second Quarter",
+        "Revenue by region and month 2025, Revenue by region and month 202",
+        "FIRST, FIRST"})
+    void renamesASheetToASafeName(String name, String written) {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        SheetGenerator sheet = generator.sheet("First");
+        generator.sheet("Last");
+
+        assertThat(sheet.withSheetName(name)).isSameAs(sheet);
+
+        assertThat(sheet).hasToString(written);
+        assertThat(generator.sheet(name)).isSameAs(sheet);
+        assertThat(saveAndReopen(generator.createWorkbook())).extracting(Sheet::getSheetName).containsExactly(written, "Last");
+    }
+
+    @Test
+    void freesTheOldNameOfARenamedSheet() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        SheetGenerator sheet = generator.sheet("First").withSheetName("Second");
+
+        assertThat(generator.sheet("First")).isNotSameAs(sheet);
+        assertThat(saveAndReopen(generator.createWorkbook())).extracting(Sheet::getSheetName).containsExactly("Second", "First");
     }
 
     @ParameterizedTest

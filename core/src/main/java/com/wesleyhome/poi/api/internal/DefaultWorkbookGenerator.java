@@ -14,11 +14,10 @@ import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.IOException;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -27,9 +26,9 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     private static final String DEFAULT_SHEET_NAME = "Sheet1";
 
     private final WorkbookType workbookType;
-    private Map<String, DefaultSheetGenerator> sheets;
-    /** The names as they were given, by the names that Excel allows. */
-    private final Map<String, String> givenSheetNames = new HashMap<>();
+    private final List<DefaultSheetGenerator> sheets = new ArrayList<>();
+    /** By any name that Excel would take for the same one. */
+    private final Map<String, DefaultSheetGenerator> sheetsByName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private DefaultSheetGenerator workingSheet;
     private final CellStyleManager cellStyleManager = new CellStyleManager();
     private CellStyler cellStyler;
@@ -39,7 +38,6 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
         this.workbookType = workbookType;
-        sheets = new LinkedHashMap<>();
         this.cellStyler = createBuiltinStyles(new DefaultCellStyler(cellStyleManager));
     }
 
@@ -108,12 +106,31 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public SheetGenerator sheet(String sheetName) {
-        String safeSheetName = WorkbookUtil.createSafeSheetName(sheetName);
-        String usedName = givenSheetNames.putIfAbsent(safeSheetName, sheetName);
-        if (usedName != null && !usedName.equals(sheetName)) {
-            throw new IllegalArgumentException(String.format("The sheets '%s' and '%s' would both be named '%s' in Excel", usedName, sheetName, safeSheetName));
+        DefaultSheetGenerator sheet = sheetsByName.get(WorkbookUtil.createSafeSheetName(sheetName));
+        if (sheet == null) {
+            sheet = new DefaultSheetGenerator(this, sheetName);
+            sheets.add(sheet);
+            sheetsByName.put(sheet.toString(), sheet);
+        } else if (!sheet.givenName().equals(sheetName)) {
+            throw sameName(sheet, sheetName);
         }
-        return workingSheet = sheets.computeIfAbsent(safeSheetName, name->new DefaultSheetGenerator(this, name));
+        return workingSheet = sheet;
+    }
+
+    /** Checks the name before the sheet takes it, so that a refused name changes nothing. */
+    void moveToName(DefaultSheetGenerator sheet, String givenName) {
+        String newName = WorkbookUtil.createSafeSheetName(givenName);
+        DefaultSheetGenerator other = sheetsByName.get(newName);
+        if (other != null && other != sheet) {
+            throw sameName(other, givenName);
+        }
+        sheetsByName.remove(sheet.toString());
+        sheetsByName.put(newName, sheet);
+    }
+
+    private static IllegalArgumentException sameName(DefaultSheetGenerator sheet, String givenName) {
+        return new IllegalArgumentException(String.format(
+            "The sheets '%s' and '%s' would have the same name in Excel, which ignores case: '%s'", sheet.givenName(), givenName, sheet));
     }
 
     @Override
@@ -130,7 +147,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", tableStart.sheet()));
         }
         // Excel cannot open a file without a sheet. The generator must not keep this one, or it would join later sheets.
-        Collection<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets.values();
+        List<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets;
         Workbook workbook = createNewWorkbook();
 
         try {
@@ -214,7 +231,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public String toString() {
-        return this.sheets.values().stream().map(Object::toString).collect(Collectors.joining(","));
+        return this.sheets.stream().map(Object::toString).collect(Collectors.joining(","));
     }
 
     @Override
