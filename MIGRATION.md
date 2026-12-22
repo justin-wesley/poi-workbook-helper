@@ -310,6 +310,9 @@ void defineStyles(WorkbookGenerator workbook) {
 Call such a method for every workbook. In reports, the same goes for a `ReportStyler` that changes a built-in style such
 as `DATE`: it affects only the reports that use the styler, not the ones after it.
 
+The names that a `ReportStyler` defines are only known in the reports that use it. Two reports in one workbook can use the
+same name for different looks, and a report cannot use a name of another one.
+
 ### Links
 
 - Spaces in addresses become `%20`. 1.6 wrote `+`.
