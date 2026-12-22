@@ -11,29 +11,23 @@ import java.util.stream.StreamSupport;
 
 public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> {
 
-    public static final String DEFAULT_STYLE_NAME = "DEFAULT_STYLE_NAME";
-
     final CellStyleManager cellStyleManager;
     private CellStyleSpec currentCellStyle;
-    String styleName;
     /** Whether the current style has a name. Changes then go to a new styler, so that others can start from this one. */
-    private boolean named;
+    private boolean saved;
 
     DefaultCellStyler(CellStyleManager cellStyleManager) {
-        this(cellStyleManager, DEFAULT_STYLE_NAME, CellStyleSpec.EMPTY);
-        this.named = false;
+        this(cellStyleManager, CellStyleSpec.EMPTY, false);
     }
 
-    DefaultCellStyler(CellStyleManager cellStyleManager, String styleName, CellStyleSpec cellStyle) {
+    private DefaultCellStyler(CellStyleManager cellStyleManager, CellStyleSpec cellStyle, boolean saved) {
         this.cellStyleManager = cellStyleManager;
-        this.styleName = styleName;
         this.currentCellStyle = cellStyle;
-        this.named = true;
+        this.saved = saved;
     }
 
-    @Override
-    public String name() {
-        return this.styleName;
+    static CellStyler ofSavedStyle(CellStyleManager cellStyleManager, CellStyleSpec cellStyle) {
+        return new DefaultCellStyler(cellStyleManager, cellStyle, true);
     }
 
     @Override
@@ -43,10 +37,8 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
 
     @Override
     public CellStyler change(UnaryOperator<CellStyleSpec> change) {
-        if (named) {
-            DefaultCellStyler next = new DefaultCellStyler(cellStyleManager, styleName, change.apply(currentCellStyle));
-            next.named = false;
-            return next;
+        if (saved) {
+            return new DefaultCellStyler(cellStyleManager, change.apply(currentCellStyle), false);
         }
         this.currentCellStyle = change.apply(this.currentCellStyle);
         return this;
@@ -59,16 +51,9 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
 
     @Override
     public CellStyler as(String cellStyleName) {
-        this.styleName = getNewName(cellStyleName);
-        this.named = true;
-        cellStyleManager.saveStyle(this.styleName, this.currentCellStyle);
+        cellStyleManager.saveStyle(cellStyleName, this.currentCellStyle);
+        this.saved = true;
         return this;
-    }
-
-    public String getNewName(String cellStyleName) {
-        return DEFAULT_STYLE_NAME.equals(this.styleName) ?
-            cellStyleName :
-            cellStyleName + "_" + this.styleName;
     }
 
     @Override
@@ -96,8 +81,6 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
 
     @Override
     public CellStyler mergeWith(CellStyler that) {
-        DefaultCellStyler merged = new DefaultCellStyler(cellStyleManager);
-        merged.currentCellStyle = this.getCellStyle().merge(that.getCellStyle());
-        return merged;
+        return new DefaultCellStyler(cellStyleManager, this.getCellStyle().merge(that.getCellStyle()), false);
     }
 }

@@ -1,7 +1,6 @@
 package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.*;
-import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator.BuiltinStyles;
 import org.apache.poi.common.usermodel.HyperlinkType;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellAddress;
@@ -187,9 +186,22 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator as(String cellStyleName) {
-        CellStyleManager styles = cellStyleManager();
-        styles.saveStyle(cellStyleName, styles.combine(cellStyleNames, inlineStyle));
+        cellStyleManager().saveStyle(cellStyleName, look());
         return this;
+    }
+
+    /** The complete look of the cell: the named styles on top of each other, and its own styling on top of those. */
+    private CellStyleSpec look() {
+        CellStyleSpec look = CellStyleSpec.EMPTY;
+        for (String name : cellStyleNames) {
+            CellStyleSpec style = cellStyleManager().getStyle(name);
+            if (style == null) {
+                throw new IllegalArgumentException(String.format(
+                    "The style '%s' of cell %s on sheet '%s' does not exist in this workbook", name, cellAddress(), sheet()));
+            }
+            look = look.merge(style);
+        }
+        return inlineStyle == null ? look : look.merge(inlineStyle);
     }
 
     /** The cells that use a built-in style this way share it, and follow the workbook if it defines the style anew. */
@@ -201,57 +213,57 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator withDateFormat() {
-        return addStyle(BuiltinStyles.DATE);
+        return addStyle(BuiltInStyles.DATE);
     }
 
     @Override
     public CellGenerator withDateTimeFormat() {
-        return addStyle(BuiltinStyles.DATE_TIME);
+        return addStyle(BuiltInStyles.DATE_TIME);
     }
 
     @Override
     public CellGenerator withIntegerFormat() {
-        return addStyle(BuiltinStyles.INTEGER);
+        return addStyle(BuiltInStyles.INTEGER);
     }
 
     @Override
     public CellGenerator withNumericFormat() {
-        return addStyle(BuiltinStyles.NUMERIC);
+        return addStyle(BuiltInStyles.NUMERIC);
     }
 
     @Override
     public CellGenerator withCurrencyFormat() {
-        return addStyle(BuiltinStyles.CURRENCY);
+        return addStyle(BuiltInStyles.CURRENCY);
     }
 
     @Override
     public CellGenerator withAccountingFormat() {
-        return addStyle(BuiltinStyles.ACCOUNTING);
+        return addStyle(BuiltInStyles.ACCOUNTING);
     }
 
     @Override
     public CellGenerator withFractionFormat() {
-        return addStyle(BuiltinStyles.FRACTION);
+        return addStyle(BuiltInStyles.FRACTION);
     }
 
     @Override
     public CellGenerator withScientificFormat() {
-        return addStyle(BuiltinStyles.SCI_NOTATION);
+        return addStyle(BuiltInStyles.SCI_NOTATION);
     }
 
     @Override
     public CellGenerator withZipCodeFormat() {
-        return addStyle(BuiltinStyles.ZIP);
+        return addStyle(BuiltInStyles.ZIP);
     }
 
     @Override
     public CellGenerator withWrappedText() {
-        return addStyle(BuiltinStyles.WRAPPED_TEXT);
+        return addStyle(BuiltInStyles.WRAPPED_TEXT);
     }
 
     @Override
     public CellGenerator withNoBackgroundColor() {
-        return addStyle(BuiltinStyles.NO_BACKGROUND_COLOR);
+        return addStyle(BuiltInStyles.NO_BACKGROUND_COLOR);
     }
 
     @Override
@@ -341,7 +353,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
             cell.getRow().getSheet().setColumnWidth(columnNum, v);
         }
         if (cellsToMerge <= 0) {
-            cellStyleManager().applyCellStyle(cell, cellStyleNames, inlineStyle);
+            cellStyleManager().applyCellStyle(cell, cellStyleNames, inlineStyle, this::look);
         }
     }
 
@@ -350,8 +362,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         int lastColumn = columnNum + cellsToMerge;
         // POI's own check compares every merged range with all others of the sheet. The row has done that already.
         row.getSheet().addMergedRegionUnsafe(new CellRangeAddress(rowNum(), rowNum(), columnNum, lastColumn));
-        CellStyleManager styles = cellStyleManager();
-        styles.applyMergedCellStyle(row, columnNum, lastColumn, styles.combine(cellStyleNames, inlineStyle));
+        cellStyleManager().applyMergedCellStyle(row, columnNum, lastColumn, look());
     }
 
     private void applyHyperlink(Cell cell) {

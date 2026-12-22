@@ -1,5 +1,6 @@
 package com.wesleyhome.poi.examples;
 
+import com.wesleyhome.poi.api.BuiltInStyles;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import org.apache.poi.ss.usermodel.BorderStyle;
@@ -31,16 +32,16 @@ final class StyleExamples {
                 .withBackgroundColor(IndexedColors.LIGHT_YELLOW)
                 .withItalicFont()
                 .as("note")
-                // Without reset() the next style adds to the last one, and its name to that name: "urgent_note".
+                // Without reset() the next style adds to the last one.
                 .withFontColor(IndexedColors.RED)
                 .withUnderline()
                 .as("urgent"))
             .sheet("Named styles")
             .nextCell().havingValue("Heading").usingStyle("heading").autosize()
             .nextRow().nextCell().havingValue("Note").usingStyle("note")
-            .nextRow().nextCell().havingValue("Urgent note").usingStyle("urgent_note")
-            // Several styles are put on top of each other. CURRENCY is built in, like the other formats.
-            .nextRow().nextCell().havingValue(1200).usingStyles("note", "CURRENCY")
+            .nextRow().nextCell().havingValue("Urgent note").usingStyle("urgent")
+            // Several styles are put on top of each other. BuiltInStyles lists those that every workbook has.
+            .nextRow().nextCell().havingValue(1200).usingStyles("note", BuiltInStyles.CURRENCY)
             .createWorkbook();
     }
 

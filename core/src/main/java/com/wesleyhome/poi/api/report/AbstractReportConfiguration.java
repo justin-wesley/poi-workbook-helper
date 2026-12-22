@@ -13,7 +13,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator.BuiltinStyles.*;
+import static com.wesleyhome.poi.api.BuiltInStyles.*;
 
 public abstract class AbstractReportConfiguration<T> implements ReportConfiguration<T> {
     private final SafeLazyInitializer<String> sheetNameInitializer;

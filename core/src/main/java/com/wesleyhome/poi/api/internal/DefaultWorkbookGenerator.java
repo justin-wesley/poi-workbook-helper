@@ -24,26 +24,6 @@ import java.util.stream.Collectors;
 
 public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
-    public interface BuiltinStyles {
-        String ACCOUNTING = "ACCOUNTING";
-        String CURRENCY = "CURRENCY";
-        String DATE_TIME = "DATE_TIME";
-        String INTEGER = "INTEGER";
-        String NO_BACKGROUND_COLOR = "NO_BACKGROUND_COLOR";
-        String NUMERIC = "NUMERIC";
-        String WRAPPED_TEXT = "WRAPPED_TEXT";
-        String BOLD = "BOLD";
-        String DATE = "DATE";
-        String ZIP = "ZIP";
-        String URL = "URL";
-        String FRACTION = "FRACTION";
-        String SCI_NOTATION = "SCI_NOTATION";
-
-        static String alignName(HorizontalAlignment ha) {
-            return ha.name()+"_H_ALIGN";
-        }
-    }
-
     private static final String DEFAULT_SHEET_NAME = "Sheet1";
 
     private final WorkbookType workbookType;
@@ -63,50 +43,50 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         this.cellStyler = createBuiltinStyles(new DefaultCellStyler(cellStyleManager));
     }
 
-    /** Creates the {@link BuiltinStyles}, in place of any styles with these names. */
+    /** Creates the {@link BuiltInStyles}, in place of any styles with these names. */
     public static CellStyler createBuiltinStyles(CellStyler cellStyler) {
         return cellStyler.reset()
             .withAccountingFormat()
-            .as(BuiltinStyles.ACCOUNTING)
+            .as(BuiltInStyles.ACCOUNTING)
             .reset()
             .withCurrencyFormat()
-            .as(BuiltinStyles.CURRENCY)
+            .as(BuiltInStyles.CURRENCY)
             .reset()
             .withDateTimeFormat()
-            .as(BuiltinStyles.DATE_TIME)
+            .as(BuiltInStyles.DATE_TIME)
             .reset()
             .withDateFormat()
-            .as((BuiltinStyles.DATE))
+            .as(BuiltInStyles.DATE)
             .reset()
             .withIntegerFormat()
-            .as(BuiltinStyles.INTEGER)
+            .as(BuiltInStyles.INTEGER)
             .reset()
             .withNoBackgroundColor()
-            .as(BuiltinStyles.NO_BACKGROUND_COLOR)
+            .as(BuiltInStyles.NO_BACKGROUND_COLOR)
             .reset()
             .withNumericFormat()
-            .as(BuiltinStyles.NUMERIC)
+            .as(BuiltInStyles.NUMERIC)
             .reset()
             .withWrappedText()
-            .as(BuiltinStyles.WRAPPED_TEXT)
+            .as(BuiltInStyles.WRAPPED_TEXT)
             .reset()
             .withBoldFont()
-            .as(BuiltinStyles.BOLD)
+            .as(BuiltInStyles.BOLD)
             .reset()
             .withZipCodeFormat()
-            .as(BuiltinStyles.ZIP)
+            .as(BuiltInStyles.ZIP)
             .reset()
             .withUnderline()
             .withFontColor(IndexedColors.BLUE)
-            .as(BuiltinStyles.URL)
+            .as(BuiltInStyles.URL)
             .reset()
             .withFractionFormat()
-            .as(BuiltinStyles.FRACTION)
+            .as(BuiltInStyles.FRACTION)
             .reset()
             .withScientificFormat()
-            .as(BuiltinStyles.SCI_NOTATION)
+            .as(BuiltInStyles.SCI_NOTATION)
             .reset()
-            .applyEach(HorizontalAlignment.values(), (cs, ha)->cs.withHorizontalAlignment(ha).as(BuiltinStyles.alignName(ha)));
+            .applyEach(HorizontalAlignment.values(), (cs, ha) -> cs.withHorizontalAlignment(ha).as(BuiltInStyles.alignment(ha)));
     }
 
     @Override

@@ -33,6 +33,7 @@ import java.util.function.UnaryOperator;
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 class NamedStyleTest {
 
@@ -40,11 +41,11 @@ class NamedStyleTest {
     void belongsToItsOwnWorkbook() {
         SheetGenerator red = sheetWith(styles -> styles.withBackgroundColor(IndexedColors.RED).as("shared"));
         SheetGenerator blue = sheetWith(styles -> styles.withBackgroundColor(IndexedColors.BLUE).as("shared"));
-        SheetGenerator none = WorkbookGenerator.createSheet();
+        CellStyler none = WorkbookGenerator.createNewWorkbook().cellStyler();
 
         assertThat(style(red, "shared").getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
         assertThat(style(blue, "shared").getFillForegroundColor()).isEqualTo(IndexedColors.BLUE.getIndex());
-        assertThat(style(none, "shared").getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+        assertThatIllegalArgumentException().isThrownBy(() -> none.usingStyle("shared")).withMessageContaining("'shared'");
     }
 
     @Test
@@ -109,20 +110,25 @@ class NamedStyleTest {
             .withBoldFont().as("base")
             .withBackgroundColor(IndexedColors.RED).as("red"));
 
-        CellStyle style = style(generator, "red_base");
+        CellStyle style = style(generator, "red");
         assertThat(style.getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
         assertThat(font(style).getBold()).isTrue();
         assertThat(style(generator, "base").getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
     }
 
     @Test
-    void isNotRenamedByAStyleThatIsBasedOnIt() {
-        SheetGenerator generator = sheetWith(styles -> styles.withBoldFont().as("base"));
-        generator.cellStyler().usingStyle("base").as("first");
-        generator.cellStyler().usingStyle("base").as("second");
+    void canBeTheStartOfSeveralStyles() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        CellStyler saved = generator.cellStyler().reset().withBoldFont().as("saved");
+        for (CellStyler base : List.of(saved, generator.cellStyler().usingStyle("saved"))) {
+            base.withItalicFont().as("italic");
+            base.withUnderline().as("underlined");
 
-        assertThat(generator.cellStyler().usingStyle("base").name()).isEqualTo("base");
-        assertThat(font(style(generator, "second_base")).getBold()).isTrue();
+            assertThat(font(style(generator, "italic")).getUnderline()).isEqualTo(Font.U_NONE);
+            assertThat(font(style(generator, "underlined")).getItalic()).isFalse();
+            assertThat(font(style(generator, "underlined")).getBold()).isTrue();
+            assertThat(font(style(generator, "saved")).getItalic()).isFalse();
+        }
     }
 
     /** Which of two merged styles set something. */
@@ -343,7 +349,7 @@ class NamedStyleTest {
         generator.cellStyler().reset().withBoldFont().as("bold");
         int before = numberOfStyles(generator);
         generator.nextCell().usingStyle("bold");
-        generator.nextCell().usingStyles("bold", "unknown");
+        generator.nextCell().usingStyles("bold", "bold");
         generator.nextCell().withBoldFont();
         generator.nextCell().withBoldFont().withNoBackgroundColor();
         generator.nextCell().withBoldFont().withBackgroundColor(IndexedColors.RED).withNoBackgroundColor();
@@ -391,15 +397,40 @@ class NamedStyleTest {
     }
 
     @Test
-    void isNamedAfterTheStylesItContinuesFromUntilReset() {
-        CellStyler styler = WorkbookGenerator.createNewWorkbook().cellStyler().reset().withBoldFont().as("a");
+    void replacesAnEarlierStyleWithTheSameName() {
+        SheetGenerator generator = sheetWith(styles -> styles
+            .withBoldFont().as("style").withItalicFont().as("style"));
+        assertThat(font(style(generator, "style")).getItalic()).isTrue();
 
-        assertThat(styler.name()).isEqualTo("a");
-        styler = styler.withItalicFont().as("b");
-        assertThat(styler.name()).isEqualTo("b_a");
-        assertThat(styler.withUnderline().as("c").name()).isEqualTo("c_b_a");
-        assertThat(styler.reset().as("d").name()).isEqualTo("d");
-        assertThat(styler.usingStyle("a").withUnderline().as("e").name()).isEqualTo("e_a");
+        generator.cellStyler().reset().withUnderline().as("style");
+        assertThat(font(style(generator, "style")).getBold()).isFalse();
+    }
+
+    @GeneratedParametersTest
+    void mustExistWhenTheWorkbookIsCreated(WorkbookType type, boolean merged) {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type, "Report");
+        generator.nextCell().usingStyle(BuiltInStyles.BOLD);
+        CellGenerator cell = generator.cell("B3").usingStyles(BuiltInStyles.BOLD, "missing");
+        if (merged) {
+            cell.mergeWithNextXCells(1);
+        }
+
+        assertThatIllegalArgumentException().isThrownBy(generator::createWorkbook)
+            .withMessageContaining("'missing'").withMessageContaining("B3").withMessageContaining("'Report'");
+        generator.cellStyler().reset().withBoldFont().as("missing");
+        assertThat(generator.createWorkbook()).isNotNull();
+    }
+
+    @Test
+    void mustExistWhenAnotherStyleIsMadeFromIt() {
+        SheetGenerator generator = WorkbookGenerator.createSheet("Report");
+        CellStyler styler = generator.cellStyler();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> styler.usingStyle("missing")).withMessageContaining("'missing'");
+        assertThatIllegalArgumentException().isThrownBy(() -> styler.usingStyles(List.of("BOLD", "missing")))
+            .withMessageContaining("'missing'");
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.cell("B3").usingStyle("missing").as("other"))
+            .withMessageContaining("'missing'").withMessageContaining("B3").withMessageContaining("'Report'");
     }
 
     @Test
@@ -407,9 +438,9 @@ class NamedStyleTest {
         SheetGenerator generator = sheetWith(styles -> styles
             .withBackgroundColor(IndexedColors.RED).as("red")
             .withAllBorders(BorderStyle.THIN, IndexedColors.BLACK).as("bordered"));
-        generator.row(0).nextCell().usingStyle("bordered_red").mergeWithNextXCells(1);
+        generator.row(0).nextCell().usingStyle("bordered").mergeWithNextXCells(1);
         generator.row(1).nextCell().usingStyle("red").mergeWithNextXCells(1);
-        generator.row(2).nextCell().usingStyle("bordered_red");
+        generator.row(2).nextCell().usingStyle("bordered");
 
         Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
         assertThat(convertToCell(sheet, "A2").getCellStyle().getBorderTop()).isEqualTo(BorderStyle.NONE);

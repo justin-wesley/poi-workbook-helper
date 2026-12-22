@@ -1,8 +1,9 @@
 package com.wesleyhome.poi.examples;
 
+import com.wesleyhome.poi.api.BuiltInStyles;
 import com.wesleyhome.poi.api.CellGenerator;
-import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.WorkbookGenerator;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.time.LocalDate;
@@ -29,7 +30,7 @@ final class ValueExamples {
             .nextRow().nextCell().havingValue("Date and time")
             .nextCell().havingValue(LocalDateTime.of(2026, 1, 15, 13, 45)).withDateTimeFormat()
             .nextRow().nextCell().havingValue("Link")
-            .nextCell().havingValue(new Link("https://poi.apache.org", "Apache POI")).usingStyle("URL")
+            .nextCell().havingValue(new Link("https://poi.apache.org", "Apache POI")).usingStyle(BuiltInStyles.URL)
             .sheet().autosize(0).autosize(1)
             .createWorkbook();
     }

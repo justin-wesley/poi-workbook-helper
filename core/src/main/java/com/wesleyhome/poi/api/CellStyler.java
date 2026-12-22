@@ -10,11 +10,9 @@ import java.util.stream.StreamSupport;
 
 public interface CellStyler extends Styleable<CellStyler> {
 
-    String name();
-
     /**
-     * Saves the styling so far as a named style. A style that continues from a named one gets both names: "b" after
-     * "a" is saved as "b_a".
+     * Saves the styling so far as a style with this name, instead of any earlier one. Styling after this adds to a copy,
+     * so that another {@code as} saves a style that builds on this one.
      */
     CellStyler as(String cellStyleName);
 

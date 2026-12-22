@@ -184,7 +184,7 @@ class InlineCellStyleTest {
     void looksTheSameAsANamedStyleAndGoesOnWithTheCell(@ValuesFrom("stylingMethods") Method method, boolean onTopOfAStyle)
         throws ReflectiveOperationException {
         List<String> base = onTopOfAStyle ? List.of("note") : List.of();
-        ((CellStyler) callOn(generator.cellStyler().reset().mergeWith(generator.cellStyler().usingStyles(base)), method)).as("named");
+        ((CellStyler) callOn(generator.cellStyler().usingStyles(base), method)).as("named");
         CellGenerator cell = generator.nextCell().usingStyles(base);
 
         assertThat(callOn(cell, method)).isSameAs(cell);

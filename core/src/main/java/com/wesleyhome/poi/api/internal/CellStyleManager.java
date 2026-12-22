@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /** The named styles of one workbook generator, and the POI styles made from them for the workbooks being created. */
 public class CellStyleManager {
@@ -29,10 +30,13 @@ public class CellStyleManager {
     private record CellLook(List<String> styleNames, CellStyleSpec inlineStyle) {
     }
 
-    /** Returns a styler that starts from the named style, or from no styling if there is no such style. */
+    /** Returns a styler that starts from the named style. */
     CellStyler get(String styleName) {
         CellStyleSpec style = getStyle(styleName);
-        return style == null ? new DefaultCellStyler(this) : new DefaultCellStyler(this, styleName, style);
+        if (style == null) {
+            throw new IllegalArgumentException(String.format("The style '%s' does not exist in this workbook", styleName));
+        }
+        return DefaultCellStyler.ofSavedStyle(this, style);
     }
 
     /** Returns the named style, or null if there is no such style. */
@@ -50,20 +54,14 @@ public class CellStyleManager {
         stylesOfCurrentWorkbook.clear();
     }
 
-    /** Puts the named styles on top of each other, and the inline style, if any, on top of those. */
-    CellStyleSpec combine(List<String> names, CellStyleSpec inlineStyle) {
-        CellStyleSpec combined = CellStyleSpec.EMPTY;
-        for (String name : names) {
-            CellStyleSpec style = getStyle(name);
-            combined = style == null ? combined : combined.merge(style);
-        }
-        return inlineStyle == null ? combined : combined.merge(inlineStyle);
-    }
-
-    /** Styles a cell of the workbook that is being created. */
-    void applyCellStyle(Cell cell, List<String> names, CellStyleSpec inlineStyle) {
+    /**
+     * Styles a cell of the workbook that is being created.
+     *
+     * @param look what the names and the inline style add up to, which is only asked for once
+     */
+    void applyCellStyle(Cell cell, List<String> names, CellStyleSpec inlineStyle, Supplier<CellStyleSpec> look) {
         cell.setCellStyle(stylesOfCurrentWorkbook.computeIfAbsent(new CellLook(names, inlineStyle),
-            look -> getCellStyle(cell.getSheet().getWorkbook(), combine(names, inlineStyle))));
+            l -> getCellStyle(cell.getSheet().getWorkbook(), look.get())));
     }
 
     /**

@@ -91,7 +91,7 @@ class WorkbookGeneratorTest {
             .usingStyle("base")
             .nextCell()
             .havingValue("You are awesome")
-            .usingStyle("red_base")
+            .usingStyle("red")
             .nextRow()
             .nextCell()
             .havingValue("So are you!!!")

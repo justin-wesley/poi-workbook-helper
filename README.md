@@ -193,14 +193,14 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 
 ## Good to know
 
-- **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` then
-  names the result `urgent_note`. Call `reset()` first to start a style from nothing.
-- **A style name that does not exist is ignored**, without an error. So `usingStyle("urgent")` does nothing in the case
-  above.
+- **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` saves
+  the result as a style of its own. Call `reset()` first to start a style from nothing.
+- **A style name must exist** when the workbook is created, or `createWorkbook()` throws and names the cell. The style may
+  be defined after the cell that uses it. `BuiltInStyles` has the names of those that every workbook has.
 - **Currency shows whole dollars.** `withCurrencyFormat()` and `ColumnType.CURRENCY` show 12.75 as `$13`. To show cents,
   use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
 - **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.
-  They return a styler and not the cell, so set the value first.
+  It does not matter which of them is called first.
 - **Tables need proper headers.** The top row of a table must hold different texts, ignoring case, of at most 255
   characters each, and there must be at least one row below it. A table cannot contain merged cells.
   `createWorkbook()` fails otherwise.
