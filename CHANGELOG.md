@@ -112,9 +112,9 @@ covers these with examples, for code written for 1.6.
 ### Changed
 
 - Dates look like dates without a call to `withDateFormat()`: `1/15/26`, or `1/15/26 13:45` with a time. They showed as numbers
-  such as `46037`. Any number format in a style of the cell still wins.
+  such as `46037`. Any number format in a style of the cell still wins (#15).
 - `havingValue` and reports write `LocalTime`, `ZonedDateTime`, `OffsetDateTime` and `Calendar` as times and dates that Excel can
-  calculate with. They were text. A `java.sql.Time` shows as `13:45`, and is no longer on a day in 1970.
+  calculate with. They were text. A `java.sql.Time` shows as `13:45`, and is no longer on a day in 1970 (#15).
 - A formula that POI cannot read fails with an `IllegalArgumentException` that names the formula, cell and sheet (#8).
 - Autosized columns with formulas have room for at least 1,234,567.89, because only Excel knows the results. They showed `###` (#8).
 - `autosize` is much faster, because POI only measures the widest cells of a column: a workbook of 10,000 rows and 20 columns
