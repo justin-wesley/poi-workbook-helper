@@ -214,6 +214,9 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - **Rows and columns can stay in view.** `sheet.withFrozenRows(1).withFrozenColumns(1)` freezes the top row and the first
   column. `@Report(freezeHeader = true)` does it for the header of a report and what is above it. That report must be the
   first one on its sheet.
+- **Cells can accept only certain values.** `sheet.withValidation("B2:B100", Validation.list("Open", "Closed"))` offers a list.
+  Numbers, dates, the length of a text and formulas can be checked too. Excel checks what a user types, not what is written
+  or pasted.
 - **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow
   after the last of these, and do not fill gaps before it: first fields and record components in the order of the
   source, then methods by name.
@@ -229,7 +232,7 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - [`Examples`](examples/src/main/java/com/wesleyhome/poi/examples/Examples.java): runs all others, and has a short example of a sheet and of a report on a class.
 - [`ValueExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ValueExamples.java): types of values, formulas, and cells by address.
 - [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, borders and merged cells.
-- [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, frozen rows and columns, and sheets and rows from data.
+- [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, frozen rows and columns, cells that accept only certain values, and sheets and rows from data.
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.

@@ -28,9 +28,13 @@ public final class FormulaLength {
     /** Says that a formula on this sheet is too long for an .xls file, which does not hold its text. */
     static Optional<String> problemOf(String formula, HSSFSheet sheet) {
         Ptg[] parsed = HSSFFormulaParser.parse(formula, sheet.getWorkbook(), FormulaType.CELL, sheet.getWorkbook().getSheetIndex(sheet));
+        return problemOf(parsed, MAX_BYTES);
+    }
+
+    static Optional<String> problemOf(Ptg[] parsed, int maxBytes) {
         int size = Ptg.getEncodedSize(parsed);
-        return size <= MAX_BYTES ? Optional.empty()
-            : Optional.of(String.format("needs %d bytes in this file format, but Excel can read only %d", size, MAX_BYTES));
+        return size <= maxBytes ? Optional.empty()
+            : Optional.of(String.format("needs %d bytes in this file format, but Excel can read only %d", size, maxBytes));
     }
 
     private static Optional<String> problemOf(String written, String form) {

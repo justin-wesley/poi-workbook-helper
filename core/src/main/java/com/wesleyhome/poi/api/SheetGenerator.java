@@ -67,6 +67,13 @@ public interface SheetGenerator extends WorkbookCreator {
     SheetGenerator withBanding(String range, Banding banding);
 
     /**
+     * Restricts what a user can enter in a range such as "B2:B100". A cell can have only one validation, so ranges cannot overlap.
+     *
+     * @throws IllegalArgumentException if this is no range of the sheet, or overlaps that of another validation
+     */
+    SheetGenerator withValidation(String range, Validation validation);
+
+    /**
      * Keeps this many rows at the top in view while the others scroll. The number replaces an earlier one, and 0 freezes no
      * rows. Freeze only what leaves room on a small screen: Excel cannot scroll to a frozen row that does not fit.
      *

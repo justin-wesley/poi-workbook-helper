@@ -4,10 +4,12 @@ import com.wesleyhome.poi.api.Banding;
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.RgbColor;
 import com.wesleyhome.poi.api.SheetGenerator;
+import com.wesleyhome.poi.api.Validation;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Workbook;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -71,6 +73,26 @@ final class LayoutExamples {
             sheet.nextRow().nextCell().havingValue("Person " + person);
         }
         return sheet.createWorkbook();
+    }
+
+    /** A form that accepts only certain values, some of them from another sheet. */
+    static Workbook validation() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+        SheetGenerator form = workbook.sheet("Orders").autosize();
+        form.nextRow().generateCells(List.of("Product", "Status", "Quantity", "Date", "Code", "Discount"), CellGenerator::havingValue);
+        form.withValidation("A2:A100", Validation.listFrom("Products!$A$1:$A$3").refusingBlanks())
+            .withValidation("B2:B100", Validation.list("Open", "Paid", "Closed"))
+            .withValidation("C2:C100", Validation.wholeNumber().between(1, 500)
+                .withPrompt("Quantity", "A whole number from 1 to 500")
+                .withError("Quantity", "We ship 1 to 500 pieces."))
+            .withValidation("D2:D100", Validation.date().atLeast(LocalDate.of(2026, 1, 1)))
+            // Written for E2, the first cell. Excel uses E3 for the next one, and so on.
+            .withValidation("E2:E100", Validation.formula("AND(LEN(E2)=5,COUNTIF($E$2:$E$100,E2)=1)")
+                .withError(null, "Every code has five characters and is used only once."))
+            // The user can keep a higher discount after a question.
+            .withValidation("F2:F100", Validation.decimal().atMost(0.2).asWarning());
+        workbook.sheet("Products").generateRows(List.of("Keyboard", "Monitor", "Mouse"), (row, product) -> row.nextCell().havingValue(product).row());
+        return workbook.createWorkbook();
     }
 
     /** Creates a sheet for each region, a row for each month and a cell for each value. */

@@ -43,6 +43,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final Set<Integer> hiddenColumns = new TreeSet<>();
     private final List<Table> tables = new ArrayList<>();
     private final List<Band> bands = new ArrayList<>();
+    private final Map<CellRangeAddress, DefaultValidation> validations = new LinkedHashMap<>();
     private int frozenRows;
     private int frozenColumns;
     private int hyperlinkCount;
@@ -250,15 +251,32 @@ public class DefaultSheetGenerator implements SheetGenerator {
     public SheetGenerator withBanding(String range, Banding banding) {
         Objects.requireNonNull(range, "range");
         Objects.requireNonNull(banding, "banding");
+        CellRangeAddress cells = parseRangeOfSheet(range);
+        DefaultBanding given = (DefaultBanding) banding;
+        bands.add(new Band(given.withoutHeaders(cells), given));
+        return this;
+    }
+
+    @Override
+    public SheetGenerator withValidation(String range, Validation validation) {
+        Objects.requireNonNull(range, "range");
+        DefaultValidation given = (DefaultValidation) Objects.requireNonNull(validation, "validation");
+        CellRangeAddress cells = parseRangeOfSheet(range);
+        validations.keySet().stream().filter(cells::intersects).findFirst().ifPresent(other -> {
+            throw new IllegalArgumentException(String.format("The range %s overlaps %s, which has a validation already", range, other.formatAsString()));
+        });
+        validations.put(cells, given);
+        return this;
+    }
+
+    private CellRangeAddress parseRangeOfSheet(String range) {
         CellRangeAddress cells = parseRange(range);
         SpreadsheetVersion version = version();
         if (cells.getLastRow() > version.getLastRowIndex() || cells.getLastColumn() > version.getLastColumnIndex()) {
             throw new IllegalArgumentException(String.format("The range %s is larger than a sheet of %s, which ends at %s", range, getWorkbookType(),
                 new CellAddress(version.getLastRowIndex(), version.getLastColumnIndex())));
         }
-        DefaultBanding given = (DefaultBanding) banding;
-        bands.add(new Band(given.withoutHeaders(cells), given));
-        return this;
+        return cells;
     }
 
     private static CellRangeAddress parseRange(String range) {
@@ -364,6 +382,11 @@ public class DefaultSheetGenerator implements SheetGenerator {
         if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
             tables.forEach(table -> createTable((XSSFSheet) sheet, table));
         }
+    }
+
+    /** Needs all sheets, because the formulas can refer to them. */
+    void applyValidations(Workbook workbook) {
+        validations.forEach((range, validation) -> validation.applyTo(workbook.getSheet(sheetName), range));
     }
 
     void applyFormula(Cell cell, DefaultCellGenerator generator) {

@@ -44,6 +44,7 @@ public final class Examples {
         save(LayoutExamples.autosizedColumns(), directory.resolve("autosized-columns.xlsx"));
         save(LayoutExamples.banding(), directory.resolve("banding.xlsx"));
         save(LayoutExamples.frozenPanes(), directory.resolve("frozen-panes.xlsx"));
+        save(LayoutExamples.validation(), directory.resolve("validation.xlsx"));
         save(LayoutExamples.sheetsAndRowsFromData(), directory.resolve("sheets-and-rows-from-data.xlsx"));
         save(TableExamples.table(), directory.resolve("table.xlsx"));
         save(TableExamples.twoTables(), directory.resolve("two-tables.xlsx"));
