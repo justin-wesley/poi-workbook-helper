@@ -1,15 +1,19 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.report.annotations.CalculatedColumn;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.SortedSet;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -137,7 +141,72 @@ class PlainRecordTest {
     void refusesAClassWithoutAnnotations() {
         assertThatThrownBy(() -> ReportGenerator.createReport(List.of(new PlainClass()), PlainClass.class))
             .isInstanceOf(IllegalArgumentException.class)
-            .hasMessage(PlainClass.class.getName() + " needs a @Report annotation, because it is not a record");
+            .hasMessage(PlainClass.class.getName() + " needs a @Report annotation, because it is not a record or a Kotlin data class");
+    }
+
+    @Report
+    @CalculatedColumn(header = "DOUBLE", formula = "[@NAME]&[@NAME]")
+    static class OnlyCalculated {
+        String name = "a";
+    }
+
+    @CalculatedColumn(header = "ROW", formula = "ROW()")
+    record EmptyCalculated() {
+    }
+
+    /** Without this, the fields that somebody forgot to annotate would be missing without a word. */
+    @ParameterizedTest
+    @ValueSource(classes = {OnlyCalculated.class, EmptyCalculated.class})
+    void refusesAClassWithOnlyCalculatedColumns(Class<?> reportClass) {
+        assertThatThrownBy(() -> ReportGenerator.createReport(List.of(), reportClass))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage(reportClass.getName() + " has only calculated columns. Add @ReportColumn to the fields and methods that are columns");
+    }
+
+    private record NameColumn() implements ColumnConfiguration<OnlyCalculated> {
+        @Override
+        public String getColumn() {
+            return "B";
+        }
+
+        @Override
+        public String getPropertyName() {
+            return "name";
+        }
+
+        @Override
+        public ColumnType getColumnType() {
+            return ColumnType.TEXT;
+        }
+
+        @Override
+        public boolean isDisplayed() {
+            return true;
+        }
+
+        @Override
+        public String getColumnHeader() {
+            return "NAME";
+        }
+
+        @Override
+        public Object getColumnValue(OnlyCalculated record) {
+            return record.name;
+        }
+    }
+
+    @Test
+    void takesColumnsThatASubclassAddsToCalculatedOnes() {
+        ReportConfiguration<OnlyCalculated> report = new AnnotatedReportConfiguration<>(OnlyCalculated.class) {
+            @Override
+            protected SortedSet<ColumnConfiguration<OnlyCalculated>> initializeColumns() {
+                SortedSet<ColumnConfiguration<OnlyCalculated>> columns = super.initializeColumns();
+                columns.add(new NameColumn());
+                return columns;
+            }
+        };
+
+        assertThat(headers(sheetOf(report, List.of(new OnlyCalculated())))).containsExactly("DOUBLE", "NAME");
     }
 
     @Report

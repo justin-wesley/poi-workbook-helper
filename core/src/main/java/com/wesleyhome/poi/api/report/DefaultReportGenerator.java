@@ -2,14 +2,13 @@ package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.RowGenerator;
-import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.WorkbookType;
+import com.wesleyhome.poi.api.internal.DefaultSheetGenerator;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.internal.NumberFormatRules;
-import com.wesleyhome.poi.api.internal.SheetNames;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
@@ -18,16 +17,30 @@ import java.util.*;
 
 final class DefaultReportGenerator implements ReportGenerator {
 
-    private final DefaultWorkbookGenerator workbookGenerator = new DefaultWorkbookGenerator(WorkbookType.EXCEL_OPEN);
-    /** The names of the sheets used so far, by {@link SheetNames#toComparable}. */
-    private final Map<String, String> sheetNames = new HashMap<>();
+    private final DefaultWorkbookGenerator workbookGenerator;
+
+    DefaultReportGenerator(DefaultWorkbookGenerator workbookGenerator) {
+        if (workbookGenerator.getWorkbookType() != WorkbookType.EXCEL_OPEN) {
+            throw new IllegalArgumentException(String.format("A report is a table, and only a workbook of the type %s can have tables, not %s",
+                WorkbookType.EXCEL_OPEN, workbookGenerator.getWorkbookType()));
+        }
+        this.workbookGenerator = workbookGenerator;
+    }
 
     @Override
     public <T> ReportGenerator applyReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration) {
+        workbookGenerator.checkNoOpenTable("applyReport");
+        // The styles of a report are its own, so that reports can use the same names for different looks.
+        workbookGenerator.inStyleScope("report", () -> writeReport(data, reportConfiguration));
+        return this;
+    }
+
+    private <T> void writeReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration) {
         // Everything that can fail on what the caller supplies comes first, so that a report that fails is not half written.
         NavigableMap<Integer, ColumnConfiguration<T>> columns = placeColumns(reportConfiguration);
         NavigableMap<Integer, String> headers = TableHeaders.of(columns, reportConfiguration.columnHeaders());
-        String sheetName = WorkbookUtil.createSafeSheetName(reportConfiguration.getReportSheetName());
+        String givenName = Objects.requireNonNullElse(reportConfiguration.getReportSheetName(), "");
+        String sheetName = WorkbookUtil.createSafeSheetName(givenName);
         String title = reportConfiguration.getReportTitle();
         String titleStyleName = reportConfiguration.getReportTitleStyleName();
         String description = reportConfiguration.getReportDescriptionDetail();
@@ -43,14 +56,14 @@ final class DefaultReportGenerator implements ReportGenerator {
         workbookGenerator.checkTableName(tableConfiguration.getTableName());
         Map<Integer, Total> totals = ((DefaultTableTotals) Objects.requireNonNull(tableConfiguration.getTotals(), "totals")).resolve(List.copyOf(headers.values()));
 
-        String comparableName = SheetNames.toComparable(sheetName);
-        String usedSheetName = sheetNames.get(comparableName);
+        Optional<DefaultSheetGenerator> existingSheet = workbookGenerator.existingSheet(sheetName);
+        boolean isFirst = existingSheet.map(DefaultSheetGenerator::isEmpty).orElse(true);
         boolean headerFrozen = reportConfiguration.isHeaderFrozen();
-        if (headerFrozen && usedSheetName != null) {
-            throw new IllegalArgumentException(String.format("The header of the report on sheet '%s' cannot be frozen, because another report is above it. "
-                + "Write it first, or to another sheet", sheetName));
+        if (headerFrozen && !isFirst) {
+            throw new IllegalArgumentException(String.format("The header of the report on sheet '%s' cannot be frozen, because there are rows above the report. "
+                + "Write it first or to another sheet, or freeze the rows of the sheet with withFrozenRows", sheetName));
         }
-        int firstRow = usedSheetName == null ? 0 : workbookGenerator.sheet(usedSheetName).rowNum() + 2;
+        int firstRow = existingSheet.map(DefaultSheetGenerator::nextRowNum).orElse(0) + (isFirst ? 0 : 1);
         int headerRow = firstRow + (hasTitle ? 1 : 0) + (hasDescription ? 1 : 0) + (hasTitle || hasDescription ? 1 : 0);
         int lastDataRow = SpreadsheetVersion.EXCEL2007.getLastRowIndex() - (totals.isEmpty() ? 0 : 1);
         RecordReader<T> reader = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration));
@@ -65,30 +78,26 @@ final class DefaultReportGenerator implements ReportGenerator {
             checkStyle("description", descriptionStyleName);
         }
 
-        sheetNames.putIfAbsent(comparableName, sheetName);
-        SheetGenerator sheet = workbookGenerator.sheet(sheetNames.get(comparableName));
-        RowGenerator row = usedSheetName == null ? sheet.row() : sheet.nextRow().nextRow();
-        if (hasTitle) {
-            row = writeHeading(row, headers, titleStyleName, title);
-        }
-        if (hasDescription) {
-            row = writeHeading(row, headers, descriptionStyleName, description);
-        }
-        if (hasTitle || hasDescription) {
-            row = row.nextRow();
-        }
-        CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
-        CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
-        if (headerFrozen) {
-            sheet.withFrozenRows(headerRow + 1);
-        }
-        firstCell.startTable();
-        lastCell.endTable(tableConfiguration);
-        if (!totals.isEmpty() && sheet.rowNum() == lastCell.rowNum()) {
-            // The next report starts below the current row.
-            sheet.row(lastCell.rowNum() + 1);
-        }
-        return this;
+        // An override of applyStyleAndValueToCell can still fail.
+        workbookGenerator.addRowsOrNone(existingSheet.map(DefaultSheetGenerator::givenName).orElse(givenName), sheet -> {
+            RowGenerator row = sheet.row(firstRow);
+            if (hasTitle) {
+                row = writeHeading(row, headers, titleStyleName, title);
+            }
+            if (hasDescription) {
+                row = writeHeading(row, headers, descriptionStyleName, description);
+            }
+            if (hasTitle || hasDescription) {
+                row = row.nextRow();
+            }
+            CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
+            CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
+            firstCell.startTable();
+            lastCell.endTable(tableConfiguration);
+            if (headerFrozen) {
+                sheet.withFrozenRows(headerRow + 1);
+            }
+        });
     }
 
     private static boolean isPresent(String text) {
@@ -101,6 +110,9 @@ final class DefaultReportGenerator implements ReportGenerator {
     }
 
     private static <T> NavigableMap<Integer, ColumnConfiguration<T>> placeColumns(ReportConfiguration<T> reportConfiguration) {
+        if (reportConfiguration instanceof AnnotatedReportConfiguration<T> annotated) {
+            annotated.checkHasOtherThanCalculatedColumns();
+        }
         NavigableMap<Integer, ColumnConfiguration<T>> columns = ColumnPlacement.place(reportConfiguration.displayedColumns());
         if (columns.isEmpty()) {
             throw new IllegalArgumentException("The report for sheet '" + reportConfiguration.getReportSheetName() + "' has no displayed columns");
@@ -159,9 +171,7 @@ final class DefaultReportGenerator implements ReportGenerator {
         return new ArrayDeque<>();
     }
 
-    /** The styles of a report are its own, so that reports can use the same names for different looks. */
     private void createStyles(ReportConfiguration<?> reportConfiguration) {
-        workbookGenerator.startStyleScope("report");
         new DefaultReportStyler().createStyles(workbookGenerator.cellStyler());
         reportConfiguration.createStyles(workbookGenerator.cellStyler());
     }

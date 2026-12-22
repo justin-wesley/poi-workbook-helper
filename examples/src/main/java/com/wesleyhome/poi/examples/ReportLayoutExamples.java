@@ -2,6 +2,7 @@ package com.wesleyhome.poi.examples;
 
 import com.wesleyhome.poi.api.CellStyler;
 import com.wesleyhome.poi.api.TableStyle;
+import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
 import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.DefaultReportStyler;
@@ -121,6 +122,23 @@ final class ReportLayoutExamples {
 
     @Report(sheetName = "Products")
     record Product(@ReportColumn String name, @ReportColumn double price) {
+    }
+
+    /**
+     * A report below a note, next to a sheet that was written by hand. Its formula refers to the table of the report. The note
+     * is merged, because it would make the first column of the report as wide as itself.
+     */
+    static ReportGenerator nextToOtherSheets() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+        workbook.sheet("Summary")
+            .nextCell().havingValue("Units sold")
+            .nextCell().withFormula("SUM(UnitsSold[SOLD])");
+        workbook.sheet("Details").nextCell().havingValue("Only the shops in the north").mergeWithNextXCells(3);
+        return ReportGenerator.into(workbook).applyReport(List.of(new SaleDetail("Keyboard", 12), new SaleDetail("Monitor", 3)), SaleDetail.class);
+    }
+
+    @Report(sheetName = "Details", tableName = "UnitsSold")
+    record SaleDetail(@ReportColumn String product, @ReportColumn int sold) {
     }
 
     /** Without records the table keeps its headers and gets one blank row. */

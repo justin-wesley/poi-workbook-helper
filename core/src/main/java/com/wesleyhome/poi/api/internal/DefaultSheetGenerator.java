@@ -72,8 +72,13 @@ public class DefaultSheetGenerator implements SheetGenerator {
         this.sheetName = WorkbookUtil.createSafeSheetName(givenName);
     }
 
-    String givenName() {
+    public String givenName() {
         return givenName;
+    }
+
+    /** Says whether no row was created yet. */
+    public boolean isEmpty() {
+        return rows.isEmpty();
     }
 
     @Override
@@ -189,10 +194,24 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public RowGenerator nextRow() {
-        return row(getNextRowNum());
+        return row(nextRowNum());
     }
 
-    private int getNextRowNum() {
+    /** Returns what removes the rows from {@link #nextRowNum()} on, with their tables, that are created after this call. */
+    Runnable undoOfNewRows() {
+        int firstNewRow = nextRowNum();
+        RowGenerator rowBefore = workingRow;
+        Set<Integer> autosizedBefore = Set.copyOf(autosizeColumns);
+        return () -> {
+            rows.tailMap(firstNewRow).clear();
+            tables.removeIf(table -> table.range().getFirstRow() >= firstNewRow);
+            workingRow = rowBefore;
+            autosizeColumns.retainAll(autosizedBefore);
+        };
+    }
+
+    /** Returns the number of the row that {@link #nextRow()} creates. */
+    public int nextRowNum() {
         if (rows.isEmpty()) {
             return startRowNum;
         }

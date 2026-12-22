@@ -122,7 +122,7 @@ class ReportFailureTest {
         };
 
         assertThatThrownBy(() -> generator.applyReport(List.of(new Row("a")), failing)).hasMessage("no cell");
-        generator.createWorkbook();
+        assertThat(generator.createWorkbook().getSheet("Rows")).isNull();
 
         XSSFSheet sheet = generate(generator.applyReport(List.of(new Row("next")), rows())).getSheet("Rows");
         assertThat(headers(sheet)).containsExactly("NAME");

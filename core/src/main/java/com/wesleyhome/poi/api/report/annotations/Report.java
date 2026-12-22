@@ -12,7 +12,7 @@ import static com.wesleyhome.poi.api.TableStyle.TABLE_STYLE_MEDIUM_6;
  * Describes the report that a class or record stands for. Its columns are the members with {@link ReportColumn}. Records
  * can do without both: a record without this annotation goes to a sheet with its name split into words, such as "Order Line"
  * for OrderLine, and all components are columns if no member has a {@link ReportColumn}. Once one has it, every other
- * component that is to stay a column needs it too. {@link CalculatedColumn} adds columns with formulas.
+ * component that is to stay a column needs it too. Kotlin data classes work like records. {@link CalculatedColumn} adds columns with formulas.
  */
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
@@ -53,8 +53,8 @@ public @interface Report {
 
     /**
      * Whether the header stays in view while the records scroll, together with the title and description above it. Excel can
-     * freeze only the top of a sheet, so this makes the report fail if another one is above it. Reports that follow on the
-     * same sheet scroll below this header.
+     * freeze only the top of a sheet, so this makes the report fail if there are rows above it already. Reports that follow on the
+     * same sheet scroll below this header. It replaces rows that were frozen with {@code withFrozenRows}, but not columns.
      */
     boolean freezeHeader() default false;
 

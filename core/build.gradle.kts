@@ -16,6 +16,8 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.assertj.core)
     testImplementation(libs.junit.params.generated)
+    // Has data classes from the Kotlin compiler.
+    testImplementation(libs.kotlin.stdlib)
 }
 
 tasks.jacocoTestCoverageVerification {

@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
  */
 public interface ReportConfiguration<T> {
 
-    /** The sheet to write to. Reports with the same sheet go below each other. */
+    /** The sheet to write to. A report goes below what is on it already. */
     String getReportSheetName();
 
     /** The text above the table. Null or empty for a report without a title. */
@@ -67,7 +67,7 @@ public interface ReportConfiguration<T> {
     /** The look of the table and its totals row. A position in the totals counts from the first column of the report, including gaps. */
     TableConfiguration getTableConfiguration();
 
-    /** Whether the header stays in view while the records scroll. This makes a report fail that is below another one. */
+    /** Whether the header stays in view while the records scroll. This makes a report fail that is below other rows. */
     default boolean isHeaderFrozen() {
         return false;
     }
