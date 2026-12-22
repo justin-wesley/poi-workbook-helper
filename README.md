@@ -333,7 +333,7 @@ workbooks to `examples/build/workbooks`.
 ```
 
 writes the Javadoc of the library and the documentation of the Kotlin module to `build/api-site`, linked with each other, the JDK
-and POI. It fails if a link leads nowhere. The start page is
+and POI. It fails if a link leads nowhere. Pull requests have it as the artifact `api-site`. The start page is
 [docs/api-site.md](docs/api-site.md).
 
 The packages of the other sites are in [gradle/package-lists](gradle/package-lists), so that the build does not need these sites.
