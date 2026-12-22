@@ -181,6 +181,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             WrittenTables tables = new WrittenTables(workbookType, writtenSheets);
             writtenSheets.forEach(sheet -> sheet.applySheet(workbook, tables));
             writtenSheets.forEach(sheet -> sheet.applyValidations(workbook));
+            DefaultSheetGenerator.applyPrintSetups(writtenSheets, workbook);
         } catch (Throwable e) {
             // Deletes the temporary files of a streamed workbook.
             try {

@@ -74,6 +74,13 @@ public interface SheetGenerator extends WorkbookCreator {
     SheetGenerator withValidation(String range, Validation validation);
 
     /**
+     * Sets how Excel prints the sheet. It replaces an earlier setup.
+     *
+     * @throws IllegalArgumentException if a range of the setup is larger than a sheet of this workbook type
+     */
+    SheetGenerator withPrintSetup(PrintSetup printSetup);
+
+    /**
      * Keeps this many rows at the top in view while the others scroll. The number replaces an earlier one, and 0 freezes no
      * rows. Freeze only what leaves room on a small screen: Excel cannot scroll to a frozen row that does not fit.
      *

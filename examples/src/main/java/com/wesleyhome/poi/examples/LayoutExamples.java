@@ -2,11 +2,13 @@ package com.wesleyhome.poi.examples;
 
 import com.wesleyhome.poi.api.Banding;
 import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.PrintSetup;
 import com.wesleyhome.poi.api.RgbColor;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.Validation;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.PaperSize;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.time.LocalDate;
@@ -93,6 +95,24 @@ final class LayoutExamples {
             .withValidation("F2:F100", Validation.decimal().atMost(0.2).asWarning());
         workbook.sheet("Products").generateRows(List.of("Keyboard", "Monitor", "Mouse"), (row, product) -> row.nextCell().havingValue(product).row());
         return workbook.createWorkbook();
+    }
+
+    /** Prints every column on one page, and the header on all of them. */
+    static Workbook printSetup() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Readings").withPrintSetup(PrintSetup.landscape()
+            .withPaperSize(PaperSize.A4_PAPER)
+            .withMargins(0.4, 0.4, 0.8, 0.8)
+            .fitToWidth()
+            .withRepeatedRows("1:1")
+            .withGridlines()
+            // A single & starts a code such as &P, the number of the page.
+            .withHeader("R&&D", null, "&D")
+            .withFooter(null, "Page &P of &N", null));
+        sheet.nextRow().generateCells(IntStream.rangeClosed(1, 20).boxed().toList(), (cell, sensor) -> cell.havingValue("Sensor " + sensor));
+        for (int minute = 0; minute < 200; minute++) {
+            sheet.nextRow().generateCells(IntStream.rangeClosed(1, 20).boxed().toList(), (cell, sensor) -> cell.havingValue(sensor * 1.5));
+        }
+        return sheet.createWorkbook();
     }
 
     /** Creates a sheet for each region, a row for each month and a cell for each value. */

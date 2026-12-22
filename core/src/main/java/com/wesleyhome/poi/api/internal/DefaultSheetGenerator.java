@@ -44,6 +44,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final List<Table> tables = new ArrayList<>();
     private final List<Band> bands = new ArrayList<>();
     private final Map<CellRangeAddress, DefaultValidation> validations = new LinkedHashMap<>();
+    private DefaultPrintSetup printSetup;
     private int frozenRows;
     private int frozenColumns;
     private int hyperlinkCount;
@@ -269,17 +270,29 @@ public class DefaultSheetGenerator implements SheetGenerator {
         return this;
     }
 
+    @Override
+    public SheetGenerator withPrintSetup(PrintSetup printSetup) {
+        DefaultPrintSetup given = (DefaultPrintSetup) Objects.requireNonNull(printSetup, "printSetup");
+        given.ranges().forEach(range -> checkFits(range, range.formatAsString()));
+        this.printSetup = given;
+        return this;
+    }
+
     private CellRangeAddress parseRangeOfSheet(String range) {
         CellRangeAddress cells = parseRange(range);
+        checkFits(cells, range);
+        return cells;
+    }
+
+    private void checkFits(CellRangeAddress cells, String range) {
         SpreadsheetVersion version = version();
         if (cells.getLastRow() > version.getLastRowIndex() || cells.getLastColumn() > version.getLastColumnIndex()) {
             throw new IllegalArgumentException(String.format("The range %s is larger than a sheet of %s, which ends at %s", range, getWorkbookType(),
                 new CellAddress(version.getLastRowIndex(), version.getLastColumnIndex())));
         }
-        return cells;
     }
 
-    private static CellRangeAddress parseRange(String range) {
+    static CellRangeAddress parseRange(String range) {
         String[] corners = range.split(":", -1);
         try {
             CellAddress first = CellNameHelper.parse(corners[0]);
@@ -387,6 +400,12 @@ public class DefaultSheetGenerator implements SheetGenerator {
     /** Needs all sheets, because the formulas can refer to them. */
     void applyValidations(Workbook workbook) {
         validations.forEach((range, validation) -> validation.applyTo(workbook.getSheet(sheetName), range));
+    }
+
+    static void applyPrintSetups(List<DefaultSheetGenerator> sheets, Workbook workbook) {
+        List<DefaultSheetGenerator> printed = sheets.stream().filter(sheet -> sheet.printSetup != null).toList();
+        printed.forEach(sheet -> sheet.printSetup.applyTo(workbook.getSheet(sheet.sheetName)));
+        printed.forEach(sheet -> sheet.printSetup.applyPrintAreaTo(workbook.getSheet(sheet.sheetName)));
     }
 
     void applyFormula(Cell cell, DefaultCellGenerator generator) {
