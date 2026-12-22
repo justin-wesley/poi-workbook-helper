@@ -182,6 +182,51 @@ class ReportTotalsTest {
         assertThat(table(sheet).getCTTable().getTableStyleInfo().getName()).isEqualTo("TableStyleLight1");
     }
 
+    /** As the Javadoc of getTableConfiguration() says. */
+    @Test
+    void leavesOutTheTotalsIfAnOverrideAsksForNone() {
+        XSSFSheet sheet = sheetOf(withTotals(TableTotals.NONE.with(0, NONE)), List.of(SALES));
+
+        assertThat(area(table(sheet))).isEqualTo("A1:C3");
+        assertThat(sheet.getLastRowNum()).isEqualTo(2);
+    }
+
+    private static ReportConfiguration<Sale> withTotals(TableTotals totals) {
+        return new AnnotatedReportConfiguration<>(Sale.class) {
+            @Override
+            public TableConfiguration getTableConfiguration() {
+                return withoutCheck(totals);
+            }
+        };
+    }
+
+    private static TableConfiguration withoutCheck(TableTotals totals) {
+        return new TableConfiguration() {
+            @Override
+            public TableStyle getTableStyle() {
+                return TableStyle.TABLE_STYLE_LIGHT_1;
+            }
+
+            @Override
+            public TableTotals getTotals() {
+                return totals;
+            }
+        };
+    }
+
+    @Test
+    void namesTheTotalsThatAreNull() {
+        ReportConfiguration<String> coded = new CodedReport(CodedColumn.at("A", "one")) {
+            @Override
+            public TableConfiguration getTableConfiguration() {
+                return withoutCheck(null);
+            }
+        };
+
+        assertThatThrownBy(() -> sheetOf(withTotals(null), List.of(SALES))).isInstanceOf(NullPointerException.class).hasMessage("totals");
+        assertThatThrownBy(() -> sheetOf(coded, List.of("a"))).isInstanceOf(NullPointerException.class).hasMessage("totals");
+    }
+
     @Test
     void replacesTheTotalsWithThoseOfAnOverride() {
         ReportConfiguration<Sale> report = new AnnotatedReportConfiguration<>(Sale.class) {

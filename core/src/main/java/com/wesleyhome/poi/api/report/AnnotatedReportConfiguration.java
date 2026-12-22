@@ -73,7 +73,7 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
     /**
      * The table style, the table name and the totals of the annotations. An override that returns no name or no totals, for
      * example to choose the colors at runtime, keeps those of the annotations. One that returns any totals replaces all of
-     * them. To add a total with a formula,
+     * them, and {@code TableTotals.NONE.with(0, TotalsRowFunction.NONE)} leaves out the totals row. To add a total with a formula,
      * return a {@link DefaultTableConfiguration} with {@code super.getTableConfiguration().getTotals().withFormula(...)}.
      *
      * @throws IllegalArgumentException if a column cannot have its {@link ReportColumn#totalFunction()}
@@ -90,7 +90,7 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
     /** The table configuration, which an override may have replaced, with what it lacks taken from the annotations. */
     TableConfiguration completeTableConfiguration() {
         TableConfiguration configuration = Objects.requireNonNull(getTableConfiguration(), "tableConfiguration");
-        TableTotals totals = configuration.getTotals();
+        TableTotals totals = Objects.requireNonNull(configuration.getTotals(), "totals");
         return new DefaultTableConfiguration(configuration.getTableStyle(), totals.equals(TableTotals.NONE) ? totals() : totals,
             configuration.getTableName() == null ? tableName() : configuration.getTableName());
     }

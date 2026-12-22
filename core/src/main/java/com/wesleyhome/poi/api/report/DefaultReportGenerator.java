@@ -40,7 +40,7 @@ final class DefaultReportGenerator implements ReportGenerator {
             ? annotated.completeTableConfiguration()
             : Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
         workbookGenerator.checkTableName(tableConfiguration.getTableName());
-        Collection<Total> totals = ((DefaultTableTotals) tableConfiguration.getTotals()).resolve(List.copyOf(headers.values())).values();
+        Collection<Total> totals = ((DefaultTableTotals) Objects.requireNonNull(tableConfiguration.getTotals(), "totals")).resolve(List.copyOf(headers.values())).values();
 
         String comparableName = SheetNames.toComparable(sheetName);
         String usedSheetName = sheetNames.get(comparableName);
