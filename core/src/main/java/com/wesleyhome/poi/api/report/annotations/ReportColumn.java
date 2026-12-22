@@ -41,6 +41,12 @@ public @interface ReportColumn {
     ColumnType columnType() default ColumnType.DERIVED;
 
     /**
+     * A number format that replaces the one of the {@link #columnType()}, such as {@code 0.0 "kg"} or {@code yyyy-mm-dd}, see
+     * {@link com.wesleyhome.poi.api.Styleable#withNumberFormat(String)}. The total of the column has it too.
+     */
+    String numberFormat() default NULL;
+
+    /**
      * What the totals row shows below this column. The report has a totals row if any displayed column sets this, with the
      * {@link Report#totalsLabel()} below the first column that does not. A total has the number format of its column, and
      * leaves out rows that a filter hides.

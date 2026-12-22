@@ -51,6 +51,13 @@ public @interface Report {
      */
     String tableName() default NULL;
 
+    /**
+     * Whether the header stays in view while the records scroll, together with the title and description above it. Excel can
+     * freeze only the top of a sheet, so this makes the report fail if another one is above it. Reports that follow on the
+     * same sheet scroll below this header.
+     */
+    boolean freezeHeader() default false;
+
     /** The colors of the table. */
     TableStyle tableStyle() default TABLE_STYLE_MEDIUM_6;
 }

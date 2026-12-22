@@ -67,6 +67,11 @@ public interface ReportConfiguration<T> {
     /** The look of the table and its totals row. A position in the totals counts from the first column of the report, including gaps. */
     TableConfiguration getTableConfiguration();
 
+    /** Whether the header stays in view while the records scroll. This makes a report fail that is below another one. */
+    default boolean isHeaderFrozen() {
+        return false;
+    }
+
     /** The columns that are written to the sheet. */
     default SortedSet<ColumnConfiguration<T>> displayedColumns() {
         return columns()

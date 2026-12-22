@@ -162,7 +162,8 @@ public class OrdersQuickStart {
 
 ![A sheet with the title "January orders" and a purple striped table with the columns NUMBER, PRODUCT, Ordered on and PRICE. The three product names are links.](docs/images/orders.png)
 
-`ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
+`ColumnType` lists the formats a column can have. Without one, the format follows from the Java type. For any other, set
+`numberFormat` to one in the notation of Excel, such as `@ReportColumn(numberFormat = "0.00 \"kg\"")`.
 
 A `description` in `@Report` adds a smaller line below the title. `totalFunction = TotalsRowFunction.SUM` in
 `@ReportColumn` adds a totals row to the table; every other component of the record that is to stay a column then needs
@@ -185,6 +186,8 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
   the result as a style of its own. Call `reset()` in between to start the next style from nothing.
 - **A style name must exist** when the workbook is created, or `createWorkbook()` throws and names the cell. The style may
   be defined after the cell that uses it. `BuiltInStyles` has the names of those that every workbook has.
+- **Text in a number format needs quotes.** `withNumberFormat("0.00 \"kg\"")` shows 1.5 as `1.50 kg`. Without the quotes, `g`
+  would be a part of a date, and Excel would not open the file. The common mistakes of this kind are refused at once.
 - **Currency shows whole dollars.** `withCurrencyFormat()` and `ColumnType.CURRENCY` show 12.75 as `$13`. To show cents,
   use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
 - **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.
@@ -208,6 +211,15 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
   table name.
 - **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
   every other row, also after sorting in Excel. It works in all file formats.
+- **Rows and columns can stay in view.** `sheet.withFrozenRows(1).withFrozenColumns(1)` freezes the top row and the first
+  column. `@Report(freezeHeader = true)` does it for the header of a report and what is above it. That report must be the
+  first one on its sheet.
+- **Cells can accept only certain values.** `sheet.withValidation("B2:B100", Validation.list("Open", "Closed"))` offers a list.
+  Numbers, dates, the length of a text and formulas can be checked too. Excel checks what a user types, not what is written
+  or pasted.
+- **Sheets can say how they are printed.** `sheet.withPrintSetup(PrintSetup.landscape().fitToWidth().withRepeatedRows("1:1"))`
+  puts all columns on one page and the first row on every page. Paper size, margins, a print area, headers and footers work the
+  same way.
 - **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow
   after the last of these, and do not fill gaps before it: first fields and record components in the order of the
   source, then methods by name.
@@ -222,8 +234,8 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 
 - [`Examples`](examples/src/main/java/com/wesleyhome/poi/examples/Examples.java): runs all others, and has a short example of a sheet and of a report on a class.
 - [`ValueExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ValueExamples.java): types of values, formulas, and cells by address.
-- [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, borders and merged cells.
-- [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, and sheets and rows from data.
+- [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, number formats, borders and merged cells.
+- [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, frozen rows and columns, cells that accept only certain values, printing, and sheets and rows from data.
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.

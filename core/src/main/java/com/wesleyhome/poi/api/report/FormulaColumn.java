@@ -41,6 +41,11 @@ final class FormulaColumn<T> implements AnnotationColumn<T> {
     }
 
     @Override
+    public String getNumberFormat() {
+        return ReportColumn.NULL.equals(annotation.numberFormat()) ? null : annotation.numberFormat();
+    }
+
+    @Override
     public String getColumn() {
         return column;
     }

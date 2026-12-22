@@ -32,13 +32,17 @@ public final class FormulaLength {
     /** Says that a formula on this sheet is too long, or an array in it too wide, for an .xls file, which does not hold its text. */
     static Optional<String> problemOf(String formula, HSSFSheet sheet) {
         Ptg[] parsed = HSSFFormulaParser.parse(formula, sheet.getWorkbook(), FormulaType.CELL, sheet.getWorkbook().getSheetIndex(sheet));
+        return problemOf(parsed, MAX_BYTES);
+    }
+
+    static Optional<String> problemOf(Ptg[] parsed, int maxBytes) {
         int columns = Arrays.stream(parsed).filter(ArrayPtg.class::isInstance).mapToInt(array -> ((ArrayPtg) array).getColumnCount()).max().orElse(0);
         if (columns > MAX_ARRAY_COLUMNS) {
             return Optional.of(String.format("has an array with %d columns, but in this file format Excel can read only %d", columns, MAX_ARRAY_COLUMNS));
         }
         int size = Ptg.getEncodedSize(parsed);
-        return size <= MAX_BYTES ? Optional.empty()
-            : Optional.of(String.format("needs %d bytes in this file format, but Excel can read only %d", size, MAX_BYTES));
+        return size <= maxBytes ? Optional.empty()
+            : Optional.of(String.format("needs %d bytes in this file format, but Excel can read only %d", size, maxBytes));
     }
 
     private static Optional<String> problemOf(String written, String form) {

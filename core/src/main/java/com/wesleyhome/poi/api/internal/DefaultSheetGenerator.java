@@ -43,6 +43,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final Set<Integer> hiddenColumns = new TreeSet<>();
     private final List<Table> tables = new ArrayList<>();
     private final List<Band> bands = new ArrayList<>();
+    private final Map<CellRangeAddress, DefaultValidation> validations = new LinkedHashMap<>();
+    private DefaultPrintSetup printSetup;
+    private int frozenRows;
+    private int frozenColumns;
     private int hyperlinkCount;
     /** Of the workbook that is being written. */
     private WrittenTables writtenTables;
@@ -248,18 +252,47 @@ public class DefaultSheetGenerator implements SheetGenerator {
     public SheetGenerator withBanding(String range, Banding banding) {
         Objects.requireNonNull(range, "range");
         Objects.requireNonNull(banding, "banding");
-        CellRangeAddress cells = parseRange(range);
-        SpreadsheetVersion version = version();
-        if (cells.getLastRow() > version.getLastRowIndex() || cells.getLastColumn() > version.getLastColumnIndex()) {
-            throw new IllegalArgumentException(String.format("The range %s is larger than a sheet of %s, which ends at %s", range, getWorkbookType(),
-                new CellAddress(version.getLastRowIndex(), version.getLastColumnIndex())));
-        }
+        CellRangeAddress cells = parseRangeOfSheet(range);
         DefaultBanding given = (DefaultBanding) banding;
         bands.add(new Band(given.withoutHeaders(cells), given));
         return this;
     }
 
-    private static CellRangeAddress parseRange(String range) {
+    @Override
+    public SheetGenerator withValidation(String range, Validation validation) {
+        Objects.requireNonNull(range, "range");
+        DefaultValidation given = (DefaultValidation) Objects.requireNonNull(validation, "validation");
+        CellRangeAddress cells = parseRangeOfSheet(range);
+        validations.keySet().stream().filter(other -> cells.intersects(other) && !cells.equals(other)).findFirst().ifPresent(other -> {
+            throw new IllegalArgumentException(String.format("The range %s overlaps %s, which has a validation already", range, other.formatAsString()));
+        });
+        validations.put(cells, given);
+        return this;
+    }
+
+    @Override
+    public SheetGenerator withPrintSetup(PrintSetup printSetup) {
+        DefaultPrintSetup given = (DefaultPrintSetup) Objects.requireNonNull(printSetup, "printSetup");
+        given.ranges().forEach(range -> checkFits(range, range.formatAsString()));
+        this.printSetup = given;
+        return this;
+    }
+
+    private CellRangeAddress parseRangeOfSheet(String range) {
+        CellRangeAddress cells = parseRange(range);
+        checkFits(cells, range);
+        return cells;
+    }
+
+    private void checkFits(CellRangeAddress cells, String range) {
+        SpreadsheetVersion version = version();
+        if (cells.getLastRow() > version.getLastRowIndex() || cells.getLastColumn() > version.getLastColumnIndex()) {
+            throw new IllegalArgumentException(String.format("The range %s is larger than a sheet of %s, which ends at %s", range, getWorkbookType(),
+                new CellAddress(version.getLastRowIndex(), version.getLastColumnIndex())));
+        }
+    }
+
+    static CellRangeAddress parseRange(String range) {
         String[] corners = range.split(":", -1);
         try {
             CellAddress first = CellNameHelper.parse(corners[0]);
@@ -272,6 +305,28 @@ public class DefaultSheetGenerator implements SheetGenerator {
             // The message below shows the whole range.
         }
         throw new IllegalArgumentException(String.format("'%s' is not a range such as A2:D20", range));
+    }
+
+    @Override
+    public SheetGenerator withFrozenRows(int rows) {
+        // An .xls file has the number as a short, and Excel shows none of the rows with a larger one.
+        checkCanFreeze(rows, getWorkbookType() == WorkbookType.EXCEL_BIN ? Short.MAX_VALUE : version().getLastRowIndex(), "rows");
+        this.frozenRows = rows;
+        return this;
+    }
+
+    @Override
+    public SheetGenerator withFrozenColumns(int columns) {
+        checkCanFreeze(columns, version().getLastColumnIndex(), "columns");
+        this.frozenColumns = columns;
+        return this;
+    }
+
+    private void checkCanFreeze(int count, int max, String what) {
+        if (count < 0 || count > max) {
+            throw new IllegalArgumentException(String.format("Cannot freeze %d %s: a sheet of %s can have 0 to %d frozen %s",
+                count, what, getWorkbookType(), max, what));
+        }
     }
 
     private SpreadsheetVersion version() {
@@ -338,12 +393,26 @@ public class DefaultSheetGenerator implements SheetGenerator {
         columnSizer.apply(sheet);
         bands.forEach(band -> band.banding().applyTo(sheet, band.range()));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
+        if (frozenRows > 0 || frozenColumns > 0) {
+            sheet.createFreezePane(frozenColumns, frozenRows);
+        }
         if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
             tables.forEach(table -> createTable((XSSFSheet) sheet, table));
         }
         if (sheet instanceof HSSFSheet) {
             ArrayConstants.correct((HSSFSheet) sheet);
         }
+    }
+
+    /** Needs all sheets, because the formulas can refer to them. */
+    void applyValidations(Workbook workbook) {
+        validations.forEach((range, validation) -> validation.applyTo(workbook.getSheet(sheetName), range));
+    }
+
+    static void applyPrintSetups(List<DefaultSheetGenerator> sheets, Workbook workbook) {
+        List<DefaultSheetGenerator> printed = sheets.stream().filter(sheet -> sheet.printSetup != null).toList();
+        printed.forEach(sheet -> sheet.printSetup.applyTo(workbook.getSheet(sheet.sheetName)));
+        printed.forEach(sheet -> sheet.printSetup.applyPrintAreaTo(workbook.getSheet(sheet.sheetName)));
     }
 
     void applyFormula(Cell cell, DefaultCellGenerator generator) {

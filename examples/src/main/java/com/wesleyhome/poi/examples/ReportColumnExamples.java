@@ -216,6 +216,22 @@ final class ReportColumnExamples {
     ) {
     }
 
+    /** A number format replaces the one of the column type, also in the totals row. */
+    static ReportGenerator numberFormats() {
+        return report(Parcel.class, List.of(
+            new Parcel(LocalDate.of(2026, 1, 5), 1.25, 9.9),
+            new Parcel(LocalDate.of(2026, 1, 9), 12, 24.5)));
+    }
+
+    @Report(sheetName = "Parcels")
+    @CalculatedColumn(header = "PER KG", formula = "[@PRICE]/[@WEIGHT]", numberFormat = "[$€] 0.00")
+    record Parcel(
+        @ReportColumn(numberFormat = "yyyy-mm-dd") LocalDate sent,
+        @ReportColumn(numberFormat = "0.00 \"kg\"", totalFunction = TotalsRowFunction.SUM) double weight,
+        @ReportColumn(numberFormat = "[$€] 0.00", totalFunction = TotalsRowFunction.SUM) double price
+    ) {
+    }
+
     /** Without annotations, every component is a column and the sheet is called "Product Review". */
     static ReportGenerator plainRecords() {
         return report(ProductReview.class, List.of(

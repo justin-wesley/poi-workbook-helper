@@ -35,6 +35,7 @@ public final class Examples {
         save(StyleExamples.combinedStyles(), directory.resolve("combined-styles.xlsx"));
         save(StyleExamples.inlineStyles(), directory.resolve("inline-styles.xlsx"));
         save(StyleExamples.rgbColors(), directory.resolve("rgb-colors.xlsx"));
+        save(StyleExamples.numberFormats(), directory.resolve("number-formats.xlsx"));
         save(StyleExamples.styleFromACell(), directory.resolve("style-from-a-cell.xlsx"));
         save(StyleExamples.bordersAndMergedCells(), directory.resolve("borders-and-merged-cells.xlsx"));
         save(StyleExamples.stylesFromData(), directory.resolve("styles-from-data.xlsx"));
@@ -42,6 +43,9 @@ public final class Examples {
         save(LayoutExamples.sizes(), directory.resolve("sizes.xlsx"));
         save(LayoutExamples.autosizedColumns(), directory.resolve("autosized-columns.xlsx"));
         save(LayoutExamples.banding(), directory.resolve("banding.xlsx"));
+        save(LayoutExamples.frozenPanes(), directory.resolve("frozen-panes.xlsx"));
+        save(LayoutExamples.validation(), directory.resolve("validation.xlsx"));
+        save(LayoutExamples.printSetup(), directory.resolve("print-setup.xlsx"));
         save(LayoutExamples.sheetsAndRowsFromData(), directory.resolve("sheets-and-rows-from-data.xlsx"));
         save(TableExamples.table(), directory.resolve("table.xlsx"));
         save(TableExamples.twoTables(), directory.resolve("two-tables.xlsx"));
@@ -59,11 +63,13 @@ public final class Examples {
         save(ReportColumnExamples.computedColumns(), directory.resolve("report-computed-columns.xlsx"));
         save(ReportColumnExamples.records(), directory.resolve("report-records.xlsx"));
         save(ReportColumnExamples.totals(), directory.resolve("report-totals.xlsx"));
+        save(ReportColumnExamples.numberFormats(), directory.resolve("report-number-formats.xlsx"));
         save(ReportColumnExamples.calculatedColumns(), directory.resolve("report-calculated-columns.xlsx"));
         save(ReportColumnExamples.plainRecords(), directory.resolve("report-plain-records.xlsx"));
         save(ReportLayoutExamples.customStyle(), directory.resolve("report-custom-style.xlsx"));
         save(ReportLayoutExamples.differentStyles(), directory.resolve("reports-with-different-styles.xlsx"));
         save(ReportLayoutExamples.withoutHeading(), directory.resolve("report-without-heading.xlsx"));
+        save(ReportLayoutExamples.frozenHeader(), directory.resolve("report-frozen-header.xlsx"));
         save(ReportLayoutExamples.oneSheet(), directory.resolve("reports-on-one-sheet.xlsx"));
         save(ReportLayoutExamples.severalSheets(), directory.resolve("reports-on-several-sheets.xlsx"));
         save(ReportLayoutExamples.severalClasses(), directory.resolve("reports-of-several-classes.xlsx"));

@@ -8,6 +8,7 @@ import com.wesleyhome.poi.api.WorkbookType;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
+import com.wesleyhome.poi.api.internal.NumberFormatRules;
 import com.wesleyhome.poi.api.internal.SheetNames;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -44,6 +45,11 @@ final class DefaultReportGenerator implements ReportGenerator {
 
         String comparableName = SheetNames.toComparable(sheetName);
         String usedSheetName = sheetNames.get(comparableName);
+        boolean headerFrozen = reportConfiguration.isHeaderFrozen();
+        if (headerFrozen && usedSheetName != null) {
+            throw new IllegalArgumentException(String.format("The header of the report on sheet '%s' cannot be frozen, because another report is above it. "
+                + "Write it first, or to another sheet", sheetName));
+        }
         int firstRow = usedSheetName == null ? 0 : workbookGenerator.sheet(usedSheetName).rowNum() + 2;
         int headerRow = firstRow + (hasTitle ? 1 : 0) + (hasDescription ? 1 : 0) + (hasTitle || hasDescription ? 1 : 0);
         int lastDataRow = SpreadsheetVersion.EXCEL2007.getLastRowIndex() - (totals.isEmpty() ? 0 : 1);
@@ -73,6 +79,9 @@ final class DefaultReportGenerator implements ReportGenerator {
         }
         CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
         CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
+        if (headerFrozen) {
+            sheet.withFrozenRows(headerRow + 1);
+        }
         firstCell.startTable();
         lastCell.endTable(tableConfiguration);
         if (!totals.isEmpty() && sheet.rowNum() == lastCell.rowNum()) {
@@ -100,8 +109,16 @@ final class DefaultReportGenerator implements ReportGenerator {
             if (column instanceof AnnotationColumn<T> annotated) {
                 annotated.check();
             }
+            checkNumberFormat(column);
         }
         return columns;
+    }
+
+    private static void checkNumberFormat(ColumnConfiguration<?> column) {
+        Optional.ofNullable(column.getNumberFormat()).flatMap(NumberFormatRules::problemOf).ifPresent(problem -> {
+            throw new IllegalArgumentException(String.format("The number format '%s' of the column '%s' %s",
+                column.getNumberFormat(), column.getPropertyName(), problem));
+        });
     }
 
     private static <T> void checkCalculatedColumns(NavigableMap<Integer, ColumnConfiguration<T>> columns, FormulaRules.TableOfReport table) {

@@ -66,6 +66,39 @@ public interface SheetGenerator extends WorkbookCreator {
      */
     SheetGenerator withBanding(String range, Banding banding);
 
+    /**
+     * Restricts what a user can enter in a range such as "B2:B100". A cell can have only one validation, so ranges cannot overlap.
+     * Another one for the same range replaces the first.
+     * "B:B" is refused: a whole column is "B1:B1048576", or "B1:B65536" in an {@code .xls} file.
+     *
+     * @throws IllegalArgumentException if this is no range of the sheet, or overlaps the different range of another validation
+     */
+    SheetGenerator withValidation(String range, Validation validation);
+
+    /**
+     * Sets how Excel prints the sheet. It replaces an earlier setup.
+     *
+     * @throws IllegalArgumentException if a range of the setup is larger than a sheet of this workbook type
+     */
+    SheetGenerator withPrintSetup(PrintSetup printSetup);
+
+    /**
+     * Keeps this many rows at the top in view while the others scroll. The number replaces an earlier one, and 0 freezes no
+     * rows. Freeze only what leaves room on a small screen: Excel cannot scroll to a frozen row that does not fit.
+     *
+     * @throws IllegalArgumentException if this is negative, leaves no row of the sheet to scroll, or is more than 32,767 in an
+     *                                  {@code .xls} file
+     */
+    SheetGenerator withFrozenRows(int rows);
+
+    /**
+     * Keeps this many columns on the left in view while the others scroll, as {@link #withFrozenRows(int)} does for rows. A
+     * sheet can have both.
+     *
+     * @throws IllegalArgumentException if this is negative, or leaves no column of the sheet to scroll
+     */
+    SheetGenerator withFrozenColumns(int columns);
+
     /** Hides a column, counted from 0. */
     SheetGenerator hide(int columnNum);
 }

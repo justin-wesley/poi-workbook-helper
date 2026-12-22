@@ -74,7 +74,7 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
     }
 
     /**
-     * Writes the value in the format of the column's type. An override can call this and then style the cell further, and
+     * Writes the value in the number format of the column, or else of its type. An override can call this and then style the cell further, and
      * may do so depending on the value.
      */
     @Override
@@ -82,6 +82,9 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
         ColumnType columnType = getColumnType(columnConfiguration, transformedValue);
         String styleName = styleNameOf(columnType);
         CellGenerator cell = cellGenerator.usingStyles(styleName == null ? List.of() : List.of(styleName));
+        if (columnConfiguration.getNumberFormat() != null) {
+            cell.withNumberFormat(columnConfiguration.getNumberFormat());
+        }
         if ((columnType == ColumnType.FORMULA || columnConfiguration instanceof FormulaColumn) && transformedValue != null) {
             return cell.withFormula(transformedValue.toString());
         }

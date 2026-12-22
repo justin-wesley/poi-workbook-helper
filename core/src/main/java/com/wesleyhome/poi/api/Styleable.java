@@ -48,6 +48,20 @@ public interface Styleable<T extends Styleable<T>> {
     /** Shows a number as a US ZIP code, with its leading zeros: 01234 or 12345-6789. */
     T withZipCodeFormat();
 
+    /**
+     * Shows a number or date in a format of your own, in the notation of Excel with a point for decimals, such as
+     * {@code #,##0.00 "kg"} or {@code yyyy-mm-dd}. It replaces an earlier format, and {@code General} or an empty text removes it. A
+     * workbook can have 206 different ones, without those that Excel has itself such as {@code 0.00}. With more,
+     * {@code createWorkbook()} fails.
+     * <p>
+     * Text needs quotes, because most letters mean a part of a date or are not allowed. Excel would not open a file with such a
+     * mistake, so the common ones are refused here. A mistake that is not found makes the file unreadable, or in an
+     * {@code .xls} file removes all formats of this kind.
+     *
+     * @throws IllegalArgumentException if Excel does not allow this format
+     */
+    T withNumberFormat(String format);
+
     /** Fills the cell with a color. */
     T withBackgroundColor(IndexedColors color);
 
