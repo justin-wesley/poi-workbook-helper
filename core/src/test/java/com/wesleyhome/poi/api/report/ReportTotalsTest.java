@@ -61,6 +61,18 @@ class ReportTotalsTest {
         assertThat(rowTotals(sheetOf(Labeled.class, new Labeled(2, "a", "x"), new Labeled(3, "b", "y")), 4)).containsExactly("5", "2", "Sum");
     }
 
+    @Report(title = "")
+    record SeveralTexts(@ReportColumn String first, @ReportColumn String second, @ReportColumn(totalFunction = SUM) int count) {
+    }
+
+    @Test
+    void writesTheLabelOnlyOnce() {
+        XSSFSheet sheet = sheetOf(SeveralTexts.class, new SeveralTexts("a", "b", 2));
+
+        assertThat(rowTotals(sheet, 3)).filteredOn(text -> !text.isEmpty()).containsExactly("Total", "2");
+        assertThat(text(sheet, "A3")).isEqualTo("Total");
+    }
+
     @Report(title = "", totalsLabel = "")
     record Unlabeled(@ReportColumn String product, @ReportColumn(totalFunction = SUM) int quantity) {
     }
@@ -191,6 +203,14 @@ class ReportTotalsTest {
             .hasMessageContaining("'value'").hasMessageContaining("cannot have the total");
     }
 
+    /** The type that the column was given, or else that of the property. */
+    @Test
+    void namesTheTypeThatCannotHaveTheTotal() {
+        assertThatThrownBy(() -> apply(new ExplicitText(1))).hasMessage("Property 'value' cannot have the total SUM: its values are TEXT");
+        assertThatThrownBy(() -> apply(new ExplicitUrl("a"))).hasMessageEndingWith("MAX: its values are URL");
+        assertThatThrownBy(() -> apply(new DerivedDate(null))).hasMessageEndingWith("SUM: its values are DATE");
+    }
+
     @SuppressWarnings("unchecked")
     private static <T> void apply(T record) {
         ReportGenerator.createReport(List.of(record), (Class<T>) record.getClass());
@@ -262,6 +282,8 @@ class ReportTotalsTest {
 
     @Test
     void refusesALabelThatNoCellCanHold() {
+        String longest = "x".repeat(32_767);
+        assertThat(text(sheetOf(coded(TableTotals.labeled(longest).with(1, SUM)), List.of("a")), "A3")).isEqualTo(longest);
         assertThatThrownBy(() -> sheetOf(coded(TableTotals.labeled("x".repeat(32_768)).with(1, SUM)), List.of("a")))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("totals row").hasMessageContaining("32768 characters");
     }
