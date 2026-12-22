@@ -1,0 +1,84 @@
+package com.wesleyhome.poi.examples;
+
+import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
+import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Workbook;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+
+/** Writes one workbook per example into the directory given as the first argument. */
+public final class Examples {
+
+    private Examples() {
+    }
+
+    public static void main(String[] args) throws IOException {
+        Path directory = Files.createDirectories(Path.of(args.length > 0 ? args[0] : "."));
+        save(fluentWorkbook(), directory.resolve("fluent.xlsx"));
+        save(annotatedReport(), directory.resolve("report.xlsx"));
+    }
+
+    /** Builds a sheet cell by cell, with a named style for the header. */
+    static Workbook fluentWorkbook() {
+        return WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styles -> styles.reset()
+                .withBackgroundColor(IndexedColors.DARK_BLUE)
+                .withFontColor(IndexedColors.WHITE)
+                .withBoldFont()
+                .as("header"))
+            .sheet("Sales")
+            .generateRow(row -> row.generateCells(List.of("Region", "Total"),
+                (cell, header) -> cell.havingValue(header).usingStyle("header")))
+            .nextRow().generateCells(List.<Object>of("North", 1200), CellGenerator::havingValue)
+            .nextRow().generateCells(List.<Object>of("South", 950), CellGenerator::havingValue)
+            .nextRow().nextCell().havingValue("All")
+            .nextCell().sumOfPreviousXRows(2)
+            .createWorkbook();
+    }
+
+    /** Turns annotated objects into a titled Excel table. */
+    static Workbook annotatedReport() {
+        List<Order> orders = List.of(
+            new Order(1, "Keyboard", LocalDate.of(2026, 1, 5), 79.99),
+            new Order(2, "Monitor", LocalDate.of(2026, 1, 9), 249.00));
+        return new DefaultReportGenerator()
+            .applyReport(orders, new AnnotatedReportConfiguration<>(Order.class))
+            .create();
+    }
+
+    private static void save(Workbook workbook, Path path) throws IOException {
+        try (workbook; OutputStream out = Files.newOutputStream(path)) {
+            workbook.write(out);
+        }
+        System.out.println("Wrote " + path);
+    }
+
+    @Report(sheetName = "Orders", title = "January orders")
+    static final class Order {
+        @ReportColumn(columnIdentifier = "A")
+        private final int id;
+        @ReportColumn(columnIdentifier = "B")
+        private final String product;
+        @ReportColumn(columnIdentifier = "C")
+        private final LocalDate ordered;
+        @ReportColumn(columnIdentifier = "D")
+        private final double price;
+
+        Order(int id, String product, LocalDate ordered, double price) {
+            this.id = id;
+            this.product = product;
+            this.ordered = ordered;
+            this.price = price;
+        }
+    }
+}
