@@ -134,7 +134,7 @@ covers these with examples, for code written for 1.6.
   POI's formula evaluator throws `IllegalStateException: Bad skip distance` where an `IF` of an `.xls` file skips an array,
   also in files that Excel saved. One such cell makes `evaluateAll()` fail (#11).
 - In `.xls` files, an array constant throws if it has more than 256 columns, or if the same formula combines ranges, as in
-  `SUM((A1,B2),{1,2})`. Excel showed `#N/A` or a wrong number, or could not open the file (#11).
+  `SUM((A1,B2),{1,2})`. Excel usually showed `#N/A` or a wrong number, or could not open the file (#11).
 - Workbooks can be garbage collected. The library kept a reference to every workbook it had styled (#2).
 - Cells, rows and sheets start and end tables where they are, not at the workbook's current cell (#2).
 - `nextCell()`, `startTable()` and `autosize()` work after `cell("B2")` on a new row. They threw a

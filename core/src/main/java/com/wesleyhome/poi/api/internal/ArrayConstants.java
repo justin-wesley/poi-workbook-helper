@@ -132,6 +132,7 @@ final class ArrayConstants {
             boolean mustBeSingle = switch (function) {
                 case "INDEX" -> true;
                 case "VLOOKUP", "HLOOKUP" -> index == 0;
+                case "MATCH" -> index == 2;
                 default -> false;
             };
             return operand.isKnown() && !(mustBeSingle && operand.hasSeveralValues());

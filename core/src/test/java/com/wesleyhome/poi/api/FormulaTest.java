@@ -111,6 +111,8 @@ class FormulaTest {
         "SUM(VLOOKUP({1,2},A9:B11,2))",
         "HLOOKUP(-{1,2},A9:B11,1)",
         "MATCH(2,{1,2}*A9:A11,0)",
+        "MATCH(2,A9:A11,{0})",
+        "SUM(MATCH(2,A9:A11,{0,1}))",
         "LOOKUP(2,{1,2},-{3,4})",
         "INDEX(A9:A11*{1,2},1)",
         "SUM(--(CHOOSE({1,2},A9:A11,B9:B11)=1))",
