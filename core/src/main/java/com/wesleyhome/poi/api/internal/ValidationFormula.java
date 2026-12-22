@@ -104,8 +104,11 @@ record ValidationFormula(String formula, Sheet sheet, CellRangeAddress range) {
                 cell.setRow(rowDistance(cell.getRow(), cell.isRowRelative()));
                 cell.setColumn(columnDistance(cell.getColumn(), cell.isColRelative()));
             } else if (part instanceof AreaPtgBase area) {
-                boolean allRows = area.getFirstRow() == 0 && area.getLastRow() == SpreadsheetVersion.EXCEL97.getLastRowIndex();
-                boolean allColumns = area.getFirstColumn() == 0 && area.getLastColumn() == SpreadsheetVersion.EXCEL97.getLastColumnIndex();
+                // As in A:A, but not $A1:$A$65536, of which only one end moves.
+                boolean allRows = area.isFirstRowRelative() && area.isLastRowRelative()
+                    && area.getFirstRow() == 0 && area.getLastRow() == SpreadsheetVersion.EXCEL97.getLastRowIndex();
+                boolean allColumns = area.isFirstColRelative() && area.isLastColRelative()
+                    && area.getFirstColumn() == 0 && area.getLastColumn() == SpreadsheetVersion.EXCEL97.getLastColumnIndex();
                 area.setFirstRowRelative(area.isFirstRowRelative() && !allRows);
                 area.setLastRowRelative(area.isLastRowRelative() && !allRows);
                 area.setFirstColRelative(area.isFirstColRelative() && !allColumns);
