@@ -164,10 +164,19 @@ public class DefaultSheetGenerator implements SheetGenerator {
         return tables;
     }
 
-    /** Says whether the cell has a value, is one of several merged ones, or is in a table, where it can be blank. */
+    /**
+     * Says whether the cell has a value, is under merged cells that start on its left, or is in a table, where it can be blank. The
+     * first of several merged cells is not taken before it has a value.
+     */
     public boolean isTaken(int rowNum, int columnNum) {
         DefaultRowGenerator row = rows.get(rowNum);
         return row != null && row.isTaken(columnNum) || tableAt(rowNum, columnNum) != null;
+    }
+
+    /** Says whether the cell is the first of several merged ones. */
+    public boolean startsMergedCells(int rowNum, int columnNum) {
+        DefaultCellGenerator cell = existingCell(rowNum, columnNum);
+        return cell != null && cell.getCellsToMerge() > 0;
     }
 
     /** Returns the table with this cell, also in its totals row, or null. */
@@ -506,7 +515,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
         }
         for (CellRangeAddress merged : sheet.getMergedRegions()) {
             if (range.intersects(merged)) {
-                throw invalidTable(table, "cannot contain the merged cells " + merged.formatAsString());
+                throw mergedCellsIn(table, merged);
             }
         }
         Set<String> headers = new HashSet<>();
@@ -525,6 +534,28 @@ public class DefaultSheetGenerator implements SheetGenerator {
                 throw invalidTable(table, String.format("has two columns with the same header, ignoring case: %s is '%s'", address, header));
             }
         }
+    }
+
+    /** The exception for a cell that nobody could see, or for merged cells that start under others. */
+    RuntimeException hiddenCell(DefaultCellGenerator cell, DefaultCellGenerator merged) {
+        CellRangeAddress range = merged.mergedCells();
+        if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
+            for (Table table : tables) {
+                if (table.rangeWithTotals().intersects(range)) {
+                    return mergedCellsIn(table, range);
+                }
+            }
+        }
+        if (cell.getCellsToMerge() > 0) {
+            return new IllegalStateException(String.format("The merged cells %s and %s on sheet '%s' overlap. Merge fewer cells",
+                range.formatAsString(), cell.mergedCells().formatAsString(), sheetName));
+        }
+        return new IllegalStateException(String.format("The value in %s on sheet '%s' would be hidden under the merged cells %s, but formulas would still use it. "
+            + "Remove it, or merge fewer cells", cell.cellAddress(), sheetName, range.formatAsString()));
+    }
+
+    private IllegalArgumentException mergedCellsIn(Table table, CellRangeAddress merged) {
+        return invalidTable(table, "cannot contain the merged cells " + merged.formatAsString());
     }
 
     private void checkHasData(Table table) {

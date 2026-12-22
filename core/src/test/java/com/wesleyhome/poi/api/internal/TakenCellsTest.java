@@ -28,10 +28,10 @@ class TakenCellsTest {
     }
 
     @Test
-    void areAllMergedCells() {
+    void areCellsUnderMergedOnes() {
         sheet.cell("B1").havingValue("wide").mergeWithNextXCells(2).cell("C1").cell("F1").mergeWithNextXCells(1).cell("A1").mergeWithNextXCells(0);
 
-        assertThat(takenIn(0)).containsExactly(1, 2, 3, 5, 6);
+        assertThat(takenIn(0)).containsExactly(1, 2, 3, 6);
     }
 
     @Test

@@ -145,6 +145,19 @@ cell.havingValue("2026").startTable();
 
 **Tables cannot overlap or contain merged cells.**
 
+**Merged cells cannot hide a value or formula.** 1.6 wrote it to the file, where only the first of the merged cells shows, but
+formulas such as `SUM(A1:C1)` still used it. Leave the value out, or merge fewer cells. If it is meant for formulas only, put
+it into a column that you `hide`. Blank cells and empty texts can stay under merged cells, with their borders.
+
+```java
+// 1.6
+sheet.cell("A1").havingValue("Title").mergeWithNextXCells(2);
+sheet.cell("B1").havingValue(42);
+// 2.0
+sheet.cell("A1").havingValue("Title").mergeWithNextXCells(2);
+sheet.cell("D1").havingValue(42);
+```
+
 **Tables must be started and ended in pairs**, on the same sheet and for every workbook type. Otherwise there is an
 `IllegalStateException`, at the call that is out of place:
 

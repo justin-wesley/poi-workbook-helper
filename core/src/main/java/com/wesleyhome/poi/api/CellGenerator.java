@@ -76,7 +76,12 @@ public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator>
     /** Sets the width of the whole column, in characters of the default font. */
     CellGenerator cellWidth(float width);
 
-    /** Merges this cell with as many cells on its right as given. {@link #nextCell()} then goes on after them. */
+    /**
+     * Merges this cell with as many cells on its right as given. {@link #nextCell()} then goes on after them.
+     *
+     * <p>Only this cell shows. The others can have styles, but {@code createWorkbook()} throws an {@link IllegalStateException} if one of
+     * them has a value or is merged itself.
+     */
     CellGenerator mergeWithNextXCells(int numberOfCellsToMerge);
 
     /** Sizes the column of this cell, as {@link SheetGenerator#autosize(int...)} does. */
