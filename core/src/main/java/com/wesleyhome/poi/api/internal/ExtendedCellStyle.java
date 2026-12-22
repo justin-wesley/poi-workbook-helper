@@ -261,4 +261,8 @@ public class ExtendedCellStyle {
         }
         return this;
     }
+
+    /** Lombok fills this in. It is declared because Javadoc does not see what Lombok generates. */
+    public static class ExtendedCellStyleBuilder {
+    }
 }
