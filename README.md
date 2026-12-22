@@ -185,6 +185,8 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
   use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
 - **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.
   It does not matter which of them is called first.
+- **Colors can be any RGB color.** Where a method takes one of the `IndexedColors`, it also takes an `RgbColor`, such as
+  `RgbColor.of("#1F4E79")`. The `.xls` format has only 56 colors, so there it becomes the nearest one.
 - **Tables need proper headers.** The top row of a table must hold different texts, ignoring case, of at most 255
   characters each, and there must be at least one row below it. A table cannot contain merged cells.
   `createWorkbook()` fails otherwise.

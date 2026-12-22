@@ -34,6 +34,7 @@ public final class Examples {
         save(StyleExamples.namedStyles(), directory.resolve("named-styles.xlsx"));
         save(StyleExamples.combinedStyles(), directory.resolve("combined-styles.xlsx"));
         save(StyleExamples.inlineStyles(), directory.resolve("inline-styles.xlsx"));
+        save(StyleExamples.rgbColors(), directory.resolve("rgb-colors.xlsx"));
         save(StyleExamples.styleFromACell(), directory.resolve("style-from-a-cell.xlsx"));
         save(StyleExamples.bordersAndMergedCells(), directory.resolve("borders-and-merged-cells.xlsx"));
         save(StyleExamples.stylesFromData(), directory.resolve("styles-from-data.xlsx"));

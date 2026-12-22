@@ -30,6 +30,7 @@ covers these with examples, for code written for 1.6.
   variable were independent, and a change in a statement of its own was lost. Start each style with `usingStyle` (#7).
 - **`cellStyler()` returns a new styler every time**, so nothing carries over from one `generateStyles` to the next. Keep
   it in a variable to define a style in several steps (#7).
+- **`null` as a color needs a type**, because colors can also be an `RgbColor`: `withFontColor((IndexedColors) null)`.
 - **`reset()` and `mergeWith` change the styler** that they are called on, like all styling. They returned another one (#7).
 - **A style name that does not exist throws**, in `createWorkbook()` for a cell and right away on `CellStyler` (#7).
 - **Styling a cell returns the cell** and not a `CellStyler`, so that a value or `nextCell()` can follow (#7).
@@ -58,6 +59,8 @@ covers these with examples, for code written for 1.6.
 
 ### Added
 
+- RGB colors for backgrounds, texts and borders, such as `withBackgroundColor(RgbColor.of("#1F4E79"))`. An `.xls` file
+  gets the nearest of its 56 colors.
 - `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows, cells and report generators, which create, save and
   close the workbook.
   A file that is already there is only replaced by a complete one (#7).

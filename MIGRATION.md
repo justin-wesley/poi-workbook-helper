@@ -69,6 +69,9 @@ Most calls compile unchanged. These do not:
   cell.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
   ```
 
+- **`null` as a color** is ambiguous, because colors can also be an `RgbColor`. Leave the call out if it did nothing, or
+  write for example `withTopBorder(BorderStyle.THIN, (IndexedColors) null)` for a line in the default color.
+
 - **Moved out of the `internal` package**, to `com.wesleyhome.poi.api`:
 
   | 1.6.4 | 2.0 |

@@ -1,8 +1,8 @@
 package com.wesleyhome.poi.api.internal;
 
+import org.apache.poi.hssf.usermodel.HSSFPalette;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
-import org.apache.poi.ss.usermodel.IndexedColors;
 
 /**
  * How a cell looks, independent of any workbook. A component that is null does not say anything, so it leaves what an
@@ -74,6 +74,21 @@ public record CellStyleSpec(HorizontalAlignment alignment, Boolean wrappedText, 
             new Font(font.color, font.size, trueOrNull(font.bold), trueOrNull(font.italic), trueOrNull(font.underlined)), borders);
     }
 
+    /** Returns this style with every color replaced by the nearest one that a file in the old format can have. */
+    CellStyleSpec in(HSSFPalette palette) {
+        return new CellStyleSpec(alignment, wrappedText, numberFormat,
+            background == null ? null : new Background(in(background.color, palette)), font.withColor(in(font.color, palette)),
+            new Borders(in(borders.top, palette), in(borders.bottom, palette), in(borders.left, palette), in(borders.right, palette)));
+    }
+
+    private static StyleColor in(StyleColor color, HSSFPalette palette) {
+        return color == null ? null : color.in(palette);
+    }
+
+    private static Border in(Border border, HSSFPalette palette) {
+        return border == null ? null : new Border(border.style, in(border.color, palette));
+    }
+
     private static Boolean trueOrNull(Boolean value) {
         return Boolean.TRUE.equals(value) ? true : null;
     }
@@ -87,7 +102,7 @@ public record CellStyleSpec(HorizontalAlignment alignment, Boolean wrappedText, 
      *
      * @param color null for no color, whatever an earlier style says
      */
-    public record Background(IndexedColors color) {
+    public record Background(StyleColor color) {
 
         /** Removes the color of an earlier style. */
         public static final Background NONE = new Background(null);
@@ -102,7 +117,7 @@ public record CellStyleSpec(HorizontalAlignment alignment, Boolean wrappedText, 
      * @param italic     whether the text is italic
      * @param underlined whether the text has a line below it
      */
-    public record Font(IndexedColors color, Integer size, Boolean bold, Boolean italic, Boolean underlined) {
+    public record Font(StyleColor color, Integer size, Boolean bold, Boolean italic, Boolean underlined) {
 
         /** Says nothing at all. */
         public static final Font EMPTY = new Font(null, null, null, null, null);
@@ -113,7 +128,7 @@ public record CellStyleSpec(HorizontalAlignment alignment, Boolean wrappedText, 
         }
 
         /** Returns this font with another color. */
-        public Font withColor(IndexedColors color) {
+        public Font withColor(StyleColor color) {
             return new Font(color, size, bold, italic, underlined);
         }
 
@@ -144,7 +159,7 @@ public record CellStyleSpec(HorizontalAlignment alignment, Boolean wrappedText, 
      * @param style how the line is drawn
      * @param color the color of the line
      */
-    public record Border(BorderStyle style, IndexedColors color) {
+    public record Border(BorderStyle style, StyleColor color) {
 
         private static Border merge(Border bottom, Border top) {
             return bottom == null || top == null ? either(top, bottom)

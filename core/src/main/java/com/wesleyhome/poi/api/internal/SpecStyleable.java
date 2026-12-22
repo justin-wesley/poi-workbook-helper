@@ -4,6 +4,7 @@ import com.wesleyhome.poi.api.internal.CellStyleSpec.Background;
 import com.wesleyhome.poi.api.internal.CellStyleSpec.Border;
 import com.wesleyhome.poi.api.internal.CellStyleSpec.Borders;
 import com.wesleyhome.poi.api.internal.CellStyleSpec.Font;
+import com.wesleyhome.poi.api.RgbColor;
 import com.wesleyhome.poi.api.Styleable;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
@@ -93,6 +94,15 @@ interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
 
     @Override
     default T withBackgroundColor(IndexedColors color) {
+        return withBackgroundColor(StyleColor.of(color));
+    }
+
+    @Override
+    default T withBackgroundColor(RgbColor color) {
+        return withBackgroundColor(StyleColor.of(color));
+    }
+
+    private T withBackgroundColor(StyleColor color) {
         return change(style -> style.withBackground(color == null ? null : new Background(color)));
     }
 
@@ -103,6 +113,15 @@ interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
 
     @Override
     default T withFontColor(IndexedColors color) {
+        return withFontColor(StyleColor.of(color));
+    }
+
+    @Override
+    default T withFontColor(RgbColor color) {
+        return withFontColor(StyleColor.of(color));
+    }
+
+    private T withFontColor(StyleColor color) {
         return changeFont(font -> font.withColor(color));
     }
 
@@ -146,27 +165,72 @@ interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
 
     @Override
     default T withAllBorders(BorderStyle borderStyle, IndexedColors color) {
+        return withAllBorders(borderStyle, StyleColor.of(color));
+    }
+
+    @Override
+    default T withAllBorders(BorderStyle borderStyle, RgbColor color) {
+        return withAllBorders(borderStyle, StyleColor.of(color));
+    }
+
+    private T withAllBorders(BorderStyle borderStyle, StyleColor color) {
         Border border = new Border(borderStyle, color);
         return changeBorders(borders -> new Borders(border, border, border, border));
     }
 
     @Override
     default T withTopBorder(BorderStyle borderStyle, IndexedColors color) {
+        return withTopBorder(borderStyle, StyleColor.of(color));
+    }
+
+    @Override
+    default T withTopBorder(BorderStyle borderStyle, RgbColor color) {
+        return withTopBorder(borderStyle, StyleColor.of(color));
+    }
+
+    private T withTopBorder(BorderStyle borderStyle, StyleColor color) {
         return changeBorders(borders -> borders.withTop(new Border(borderStyle, color)));
     }
 
     @Override
     default T withBottomBorder(BorderStyle borderStyle, IndexedColors color) {
+        return withBottomBorder(borderStyle, StyleColor.of(color));
+    }
+
+    @Override
+    default T withBottomBorder(BorderStyle borderStyle, RgbColor color) {
+        return withBottomBorder(borderStyle, StyleColor.of(color));
+    }
+
+    private T withBottomBorder(BorderStyle borderStyle, StyleColor color) {
         return changeBorders(borders -> borders.withBottom(new Border(borderStyle, color)));
     }
 
     @Override
     default T withLeftBorder(BorderStyle borderStyle, IndexedColors color) {
+        return withLeftBorder(borderStyle, StyleColor.of(color));
+    }
+
+    @Override
+    default T withLeftBorder(BorderStyle borderStyle, RgbColor color) {
+        return withLeftBorder(borderStyle, StyleColor.of(color));
+    }
+
+    private T withLeftBorder(BorderStyle borderStyle, StyleColor color) {
         return changeBorders(borders -> borders.withLeft(new Border(borderStyle, color)));
     }
 
     @Override
     default T withRightBorder(BorderStyle borderStyle, IndexedColors color) {
+        return withRightBorder(borderStyle, StyleColor.of(color));
+    }
+
+    @Override
+    default T withRightBorder(BorderStyle borderStyle, RgbColor color) {
+        return withRightBorder(borderStyle, StyleColor.of(color));
+    }
+
+    private T withRightBorder(BorderStyle borderStyle, StyleColor color) {
         return changeBorders(borders -> borders.withRight(new Border(borderStyle, color)));
     }
 }
