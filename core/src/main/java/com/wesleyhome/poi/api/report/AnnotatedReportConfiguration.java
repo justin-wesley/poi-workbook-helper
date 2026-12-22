@@ -11,6 +11,7 @@ import org.apache.poi.ss.util.CellReference;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Objects;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -70,7 +71,8 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
     }
 
     /**
-     * The table style and the totals of the annotations. To add a total with a formula, for example, override this and
+     * The table style and the totals of the annotations. An override that returns no totals, for example to choose the colors
+     * at runtime, keeps those of the annotations, and one that returns any replaces them all. To add a total with a formula,
      * return a {@link DefaultTableConfiguration} with {@code super.getTableConfiguration().getTotals().withFormula(...)}.
      *
      * @throws IllegalArgumentException if a column cannot have its {@link ReportColumn#totalFunction()}
@@ -78,6 +80,12 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
     @Override
     public TableConfiguration getTableConfiguration() {
         return new DefaultTableConfiguration(annotation.tableStyle(), totals());
+    }
+
+    /** The table configuration, which an override may have replaced, with the totals of the annotations if it has none. */
+    TableConfiguration tableConfigurationWithTotals() {
+        TableConfiguration configuration = Objects.requireNonNull(getTableConfiguration(), "tableConfiguration");
+        return configuration.getTotals().equals(TableTotals.NONE) ? new DefaultTableConfiguration(configuration.getTableStyle(), totals()) : configuration;
     }
 
     private TableTotals totals() {

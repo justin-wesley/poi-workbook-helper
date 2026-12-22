@@ -93,6 +93,25 @@ class PlainRecordTest {
         assertThat(text(sheet, "A4")).isEqualTo("6");
     }
 
+    record Before(int fooBar, int foo_bar, String other) {
+    }
+
+    /** Annotating only one of them, as the message says for other classes, would drop the rest. */
+    @Test
+    void saysHowToKeepAllColumnsIfTwoHaveTheSameHeader() {
+        assertThatThrownBy(() -> sheetOf(Before.class)).isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Column header 'FOO BAR' of property 'foo_bar' is the same to Excel as that of 'fooBar'. "
+                + "Set a different columnHeader on one of them, and add @ReportColumn to every other component that is to stay a column");
+    }
+
+    record After(@ReportColumn int fooBar, @ReportColumn(columnHeader = "Other foo") int foo_bar, @ReportColumn String other) {
+    }
+
+    @Test
+    void keepsAllColumnsIfTheAdviceIsFollowed() {
+        assertThat(headers(sheetOf(After.class))).containsExactly("FOO BAR", "Other foo", "OTHER");
+    }
+
     record Empty() {
     }
 

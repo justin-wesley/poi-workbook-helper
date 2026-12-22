@@ -71,6 +71,11 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
             .collect(Collectors.toList());
     }
 
+    /** Whether this is a component of a record without any annotated members. */
+    boolean isWithoutAnnotation() {
+        return annotation == DEFAULTS;
+    }
+
     private static AnnotatedProperty of(String name, AccessibleObject member) {
         member.setAccessible(true);
         return new AnnotatedProperty(name, member.getAnnotation(ReportColumn.class), member);

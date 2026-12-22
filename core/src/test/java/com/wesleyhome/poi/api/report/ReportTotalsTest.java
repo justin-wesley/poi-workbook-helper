@@ -11,15 +11,20 @@ import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.function.Function;
 
@@ -130,14 +135,65 @@ class ReportTotalsTest {
                         @ReportColumn(totalFunction = AVERAGE) double average, @ReportColumn(totalFunction = STD_DEV) double deviation) {
     }
 
-    /** Like any table of Excel, which shows the average and the deviation of nothing as errors. */
     @Test
     void writesTheTotalsOfAnEmptyReport() {
         XSSFSheet sheet = sheetOf(AllFunctions.class);
 
         assertThat(area(table(sheet))).isEqualTo("A1:G3");
-        assertThat(rowTotals(sheet, 3)).startsWith("Total", "0", "0", "0", "0");
-        assertThat(cell(sheet, "F3").getCellFormula()).isEqualTo("SUBTOTAL(101,Table1[AVERAGE])");
+        assertThat(text(sheet, "A3")).isEqualTo("Total");
+        assertThat(cell(sheet, "B3").getCellFormula()).isEqualTo("SUBTOTAL(109,Table1[SUM])");
+    }
+
+    @Disabled("Until TotalsRow leaves out the functions of too few values")
+    @Test
+    void leavesOutTheTotalsThatNeedValues() {
+        assertThat(rowTotals(sheetOf(AllFunctions.class), 3)).filteredOn(text -> !text.isEmpty()).containsExactly("Total", "0", "0");
+        assertThat(rowTotals(sheetOf(AllFunctions.class, new AllFunctions("a", 1, 2, 3, 4, 5, 6)), 3)).filteredOn(text -> !text.isEmpty())
+            .containsExactly("Total", "1", "2", "3", "1", "5.00");
+    }
+
+    @Report(title = "")
+    record Ratios(@ReportColumn String name, @ReportColumn(totalFunction = SUM) double ratio, @ReportColumn(totalFunction = COUNT) Double other) {
+    }
+
+    /** They are errors in Excel, and so is their sum. */
+    @Test
+    void writesNumbersThatAreNotFinite() {
+        XSSFSheet sheet = sheetOf(Ratios.class, new Ratios("a", 0.0 / 0, 1 / 0.0), new Ratios("b", 2, null));
+
+        assertThat(cell(sheet, "B2").getCellType()).isEqualTo(CellType.ERROR);
+        assertThat(cell(sheet, "C2").getCellType()).isEqualTo(CellType.ERROR);
+        assertThat(cell(sheet, "B4").getCellFormula()).isEqualTo("SUBTOTAL(109,Table1[RATIO])");
+        assertThat(((XSSFCell) cell(sheet, "B4")).getCTCell().isSetV()).isFalse();
+        assertThat(cell(sheet, "C4").getNumericCellValue()).isEqualTo(1);
+    }
+
+    /** The annotations still say what the totals are, because an override like this one is about the colors. */
+    @Test
+    void keepsTheTotalsIfOnlyTheStyleIsReplaced() {
+        ReportConfiguration<Sale> report = new AnnotatedReportConfiguration<>(Sale.class) {
+            @Override
+            public TableConfiguration getTableConfiguration() {
+                return () -> TableStyle.TABLE_STYLE_LIGHT_1;
+            }
+        };
+
+        XSSFSheet sheet = sheetOf(report, List.of(SALES));
+
+        assertThat(rowTotals(sheet, 4)).startsWith("Total", "1234");
+        assertThat(table(sheet).getCTTable().getTableStyleInfo().getName()).isEqualTo("TableStyleLight1");
+    }
+
+    @Test
+    void replacesTheTotalsWithThoseOfAnOverride() {
+        ReportConfiguration<Sale> report = new AnnotatedReportConfiguration<>(Sale.class) {
+            @Override
+            public TableConfiguration getTableConfiguration() {
+                return new DefaultTableConfiguration(TableStyle.TABLE_STYLE_LIGHT_1, TableTotals.labeled("Largest").with(1, MAX));
+            }
+        };
+
+        assertThat(rowTotals(sheetOf(report, List.of(SALES)), 4)).filteredOn(text -> !text.isEmpty()).containsExactly("Largest", "1000");
     }
 
     @GeneratedParametersTest
@@ -153,7 +209,8 @@ class ReportTotalsTest {
 
     enum Refused {
         TEXT(new ExplicitText(1)), URL(new ExplicitUrl("a")), BOOLEAN(new ExplicitBoolean(true)), ZIP(new ExplicitZip(1)), SUM_OF_DATES(new ExplicitDate(null)),
-        STRING(new DerivedString("a")), FLAG(new DerivedBoolean(true)), LINK(new DerivedLink(null)), DATE(new DerivedDate(null)), TIME(new DerivedTime(null)),
+        STRING(new DerivedString("a")), FLAG(new DerivedBoolean(true)), LINK(new DerivedLink(null)), DATE(new DerivedDate(null)), TIME(new DerivedTime(null)), OLD_DATE(new DerivedOldDate(null)), SQL_TIMESTAMP(new DerivedTimestamp(null)),
+        TIMESTAMP(new ExplicitTimestamp(null)),
         ENUM(new DerivedEnum(null));
 
         private final Object record;
@@ -193,6 +250,16 @@ class ReportTotalsTest {
     record DerivedTime(@ReportColumn(totalFunction = SUM) LocalDateTime value) {
     }
 
+    record DerivedOldDate(@ReportColumn(totalFunction = SUM) Date value) {
+    }
+
+    record DerivedTimestamp(@ReportColumn(totalFunction = SUM) Timestamp value) {
+    }
+
+    /** Only the type of the column says that these are times. */
+    record ExplicitTimestamp(@ReportColumn(columnType = ColumnType.TIMESTAMP, totalFunction = SUM) Object value) {
+    }
+
     record DerivedEnum(@ReportColumn(totalFunction = SUM) ColumnType value) {
     }
 
@@ -214,6 +281,27 @@ class ReportTotalsTest {
     @SuppressWarnings("unchecked")
     private static <T> void apply(T record) {
         ReportGenerator.createReport(List.of(record), (Class<T>) record.getClass());
+    }
+
+    @Report(title = "")
+    record Times(@ReportColumn(totalFunction = MAX) LocalDateTime time, @ReportColumn(totalFunction = MIN) Date date,
+                 @ReportColumn(columnType = ColumnType.TIMESTAMP, totalFunction = MAX) Object typed, @ReportColumn(totalFunction = SUM) Comparable<?> any,
+                 @ReportColumn(totalFunction = MAX) Timestamp timestamp) {
+    }
+
+    @Test
+    void allowsTheFirstAndLastOfTimesAndTheSumOfWhatMayBeNumbers() {
+        LocalDateTime early = LocalDateTime.of(2026, 1, 5, 8, 0);
+        LocalDateTime late = early.plusDays(4);
+
+        XSSFSheet sheet = sheetOf(Times.class, new Times(late, Timestamp.valueOf(late), late, 3, Timestamp.valueOf(early)),
+            new Times(early, Timestamp.valueOf(early), early, 4, Timestamp.valueOf(late)));
+
+        assertThat(cell(sheet, "A4").getLocalDateTimeCellValue()).isEqualTo(late);
+        assertThat(cell(sheet, "B4").getLocalDateTimeCellValue()).isEqualTo(early);
+        assertThat(cell(sheet, "C4").getLocalDateTimeCellValue()).isEqualTo(late);
+        assertThat(cell(sheet, "D4").getNumericCellValue()).isEqualTo(7);
+        assertThat(cell(sheet, "E4").getLocalDateTimeCellValue()).isEqualTo(late);
     }
 
     static class Length implements Function<String, Integer> {

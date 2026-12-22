@@ -61,6 +61,10 @@ final class AnnotatedColumn<T> implements ColumnConfiguration<T> {
         return annotation.columnType();
     }
 
+    boolean isWithoutAnnotation() {
+        return property.isWithoutAnnotation();
+    }
+
     TotalsRowFunction getTotalFunction() {
         return annotation.totalFunction();
     }

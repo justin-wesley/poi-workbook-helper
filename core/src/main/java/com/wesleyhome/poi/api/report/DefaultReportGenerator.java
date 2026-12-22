@@ -35,7 +35,9 @@ final class DefaultReportGenerator implements ReportGenerator {
         boolean hasTitle = isPresent(title);
         // A description that repeats the title says nothing.
         boolean hasDescription = isPresent(description) && !description.equals(title);
-        TableConfiguration tableConfiguration = Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
+        TableConfiguration tableConfiguration = reportConfiguration instanceof AnnotatedReportConfiguration<T> annotated
+            ? annotated.tableConfigurationWithTotals()
+            : Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
         Collection<Total> totals = tableConfiguration.getTotals().resolve(List.copyOf(headers.values())).values();
 
         String comparableName = SheetNames.toComparable(sheetName);

@@ -165,7 +165,8 @@ public class OrdersQuickStart {
 `ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
 
 A `description` in `@Report` adds a smaller line below the title. `totalFunction = TotalsRowFunction.SUM` in
-`@ReportColumn` adds a totals row to the table. To put several reports into one workbook, call
+`@ReportColumn` adds a totals row to the table; every other component of the record that is to stay a column then needs
+`@ReportColumn` too. To put several reports into one workbook, call
 `applyReport` for each of the others before `writeTo`.
 
 ## File formats

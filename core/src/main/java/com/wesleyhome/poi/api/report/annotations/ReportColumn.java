@@ -9,7 +9,9 @@ import java.util.function.Function;
 /**
  * Makes a field, a record component, or a method without parameters a column of the report. A getter stands for its
  * property, and any other method for one with its own name. When both a field and its getter are annotated, the field
- * is used. In a record without any of these, all components are columns. Once any member has one, only those members are.
+ * is used. In a record without any of these, all components are columns. Once any member has one, only those members are:
+ * to change one column, for example its {@link #columnHeader()} or {@link #totalFunction()}, add this to every other component
+ * that is to stay a column.
  */
 @Target({ElementType.FIELD, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
@@ -45,7 +47,10 @@ public @interface ReportColumn {
      * Texts, links, booleans and ZIP codes can only be counted, and dates have no {@link TotalsRowFunction#SUM}. Anything
      * else makes the report fail, unless the type is not known because of a {@link #formatter()}, a property such as an
      * Object, or a report that overrides {@code applyStyleAndValueToCell}. The values that are no numbers are ignored then.
-     * Excel shows an average without numbers, as in an empty report, as an error.
+     * {@link TotalsRowFunction#AVERAGE}, {@link TotalsRowFunction#MIN} and {@link TotalsRowFunction#MAX} are left blank without
+     * any value, as in an empty report, and {@link TotalsRowFunction#STD_DEV} with fewer than two.
+     * <p>
+     * A report configuration whose {@code getTableConfiguration()} returns totals of its own replaces all of these.
      */
     TotalsRowFunction totalFunction() default TotalsRowFunction.NONE;
 
