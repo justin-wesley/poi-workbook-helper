@@ -9,7 +9,10 @@ import org.apache.poi.ss.util.CellUtil;
 
 import java.sql.Timestamp;
 import java.time.*;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -28,8 +31,8 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     private Object cellValue;
     private GeneratorCellType cellType;
     private Float cellWidth;
-    /** Null until a named style is chosen. */
-    private String cellStyleName;
+    /** Each one is put on top of the ones before it. They are looked up when the cell is written. */
+    private List<String> cellStyleNames = List.of();
 
     enum GeneratorCellType {
         DATE,
@@ -60,9 +63,11 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         /** The complete look of the cell. */
         @Override
         public ExtendedCellStyle getCellStyle() {
-            return cellStyleName == null ?
-                currentCellStyle :
-                cellStyleManager.get(cellStyleName).getCellStyle().merge(currentCellStyle);
+            ExtendedCellStyle style = DEFAULT_STYLE;
+            for (String name : cellStyleNames) {
+                style = style.merge(cellStyleManager.get(name).getCellStyle());
+            }
+            return style.merge(currentCellStyle);
         }
 
         @Override
@@ -131,48 +136,25 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     @Override
     public CellGenerator havingValue(Object cellValue) {
         this.cellValue = cellValue;
-        if (hasValue() && this.cellType != null) {
-            switch (cellType) {
-                case DATE:
-                    checkCellType(cellValue.getClass(), (cellValue instanceof Date || cellValue instanceof LocalDate));
-                    break;
-                case TIMESTAMP:
-                    checkCellType(cellValue.getClass(), (cellValue instanceof Date || cellValue instanceof LocalDateTime));
-                    break;
-                case INTEGER:
-                    checkCellType(cellValue.getClass(), cellValue instanceof Integer);
-                    break;
-                case NUMERIC:
-                    checkCellType(cellValue.getClass(), cellValue instanceof Number);
-                    break;
-                case BOOLEAN:
-                    checkCellType(cellValue.getClass(), cellValue instanceof Boolean || cellValue instanceof String);
-                    break;
-                case URL:
-                    checkCellType(cellValue.getClass(), cellValue instanceof Hyperlink);
-                    break;
-                case FORMULA:
-                case STRING:
-                    break;
-            }
-        } else if (hasValue() && this.cellType == null) {
-            if (cellValue instanceof Integer) {
-                this.cellType = INTEGER;
-            } else if (cellValue instanceof Number) {
-                this.cellType = NUMERIC;
-            } else if (cellValue instanceof Timestamp || cellValue instanceof LocalDateTime){
-                this.cellType = TIMESTAMP;
-            } else if (cellValue instanceof Date || cellValue instanceof LocalDate) {
-                this.cellType = DATE;
-            } else if (cellValue instanceof Boolean) {
-                this.cellType = BOOLEAN;
-            } else if(cellValue instanceof Hyperlink) {
-                this.cellType = URL;
-            } else {
-                this.cellType = GeneratorCellType.STRING;
-            }
-        }
+        this.cellType = typeOf(cellValue);
         return this;
+    }
+
+    private static GeneratorCellType typeOf(Object cellValue) {
+        if (cellValue instanceof Integer) {
+            return INTEGER;
+        } else if (cellValue instanceof Number) {
+            return NUMERIC;
+        } else if (cellValue instanceof Timestamp || cellValue instanceof LocalDateTime) {
+            return TIMESTAMP;
+        } else if (cellValue instanceof Date || cellValue instanceof LocalDate) {
+            return DATE;
+        } else if (cellValue instanceof Boolean) {
+            return BOOLEAN;
+        } else if (cellValue instanceof Hyperlink) {
+            return URL;
+        }
+        return GeneratorCellType.STRING;
     }
 
     @Override
@@ -183,12 +165,6 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
         return this.rowGenerator.endTable(tableConfiguration);
-    }
-
-    public void checkCellType(Class<?> cellValueClass, boolean validState) {
-        if (!validState) {
-            throw new IllegalArgumentException(String.format("Cell value has been assigned a cell type and value does not match type. %s != %s", cellType, cellValueClass));
-        }
     }
 
     @Override
@@ -232,7 +208,13 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator usingStyles(Iterable<String> styles) {
-        return usingStyle(cellStyler().usingStyles(styles).name());
+        List<String> names = new ArrayList<>();
+        styles.forEach(names::add);
+        this.cellStyleNames = names;
+        this.cellStyler.styleName = names.size() == 1 ?
+            cellStyleManager.get(names.get(0)).name() :
+            DefaultCellStyler.DEFAULT_STYLE_NAME;
+        return this;
     }
 
     @Override
@@ -242,9 +224,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator usingStyle(String cellStyle) {
-        this.cellStyleName = cellStyle;
-        this.cellStyler.styleName = cellStyleManager.get(cellStyle).name();
-        return this;
+        return usingStyles(Collections.singletonList(cellStyle));
     }
 
     private CellGenerator addStyle(String cellStyle) {
@@ -423,14 +403,14 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
                 case INTEGER:
                 case NUMERIC:
                     cell.setCellType(CellType.NUMERIC);
-                    cell.setCellValue(getNumericValue());
+                    cell.setCellValue(((Number) cellValue).doubleValue());
                     break;
                 case FORMULA:
                     cell.setCellFormula(this.cellValue.toString());
                     break;
                 case BOOLEAN:
                     cell.setCellType(CellType.BOOLEAN);
-                    cell.setCellValue(getBooleanValue());
+                    cell.setCellValue((Boolean) cellValue);
                     break;
                 case URL:
                     applyHyperlink(cell);
@@ -457,42 +437,16 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     private void applyHyperlink(Cell cell) {
         org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getRow().getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
-        if (cellValue instanceof Hyperlink) {
-            Hyperlink value = (Hyperlink) cellValue;
-            String url = value.getUrl().replace(" ", "+");
-            hyperlink.setAddress(url);
-            cell.setHyperlink(hyperlink);
-            cell.setCellValue(value.getLinkText());
-        }else{
-            throw new IllegalArgumentException("URL Cells must be Hyperlink type");
-        }
+        Hyperlink value = (Hyperlink) cellValue;
+        String url = value.getUrl().replace(" ", "+");
+        hyperlink.setAddress(url);
+        cell.setHyperlink(hyperlink);
+        cell.setCellValue(value.getLinkText());
     }
 
     @Override
     public boolean hasValue() {
         return cellValue != null;
-    }
-
-    private boolean getBooleanValue() {
-        if(cellValue instanceof Boolean) {
-            return (boolean)cellValue;
-        }
-        if(cellValue instanceof String) {
-            return Boolean.parseBoolean((String) cellValue);
-        }
-        return false;
-    }
-
-    private double getNumericValue() {
-        if (cellValue instanceof String) {
-            String stringValue = (String) cellValue;
-            return Double.valueOf(stringValue);
-        }
-        if (cellValue instanceof Number) {
-            Number number = (Number) cellValue;
-            return number.doubleValue();
-        }
-        return Double.NaN;
     }
 
     private void setDateValue(Cell cell) {

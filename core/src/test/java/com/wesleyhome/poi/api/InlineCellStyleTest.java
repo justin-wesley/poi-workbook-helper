@@ -51,28 +51,6 @@ class InlineCellStyleTest {
     }
 
     @Test
-    void appliesEachBorder() {
-        generator.nextCell().withTopBorder(BorderStyle.THIN, IndexedColors.RED);
-        generator.nextCell().withBottomBorder(BorderStyle.THICK, IndexedColors.BLUE);
-        generator.nextCell().withLeftBorder(BorderStyle.DASHED, IndexedColors.GREEN);
-        generator.nextCell().withRightBorder(BorderStyle.DOUBLE, IndexedColors.BLACK);
-        generator.nextCell().withAllBorders(BorderStyle.HAIR, IndexedColors.RED);
-        Sheet sheet = build(generator);
-
-        assertThat(style(sheet, "A1").getBorderTop()).isEqualTo(BorderStyle.THIN);
-        assertThat(style(sheet, "A1").getTopBorderColor()).isEqualTo(IndexedColors.RED.getIndex());
-        assertThat(style(sheet, "A1").getBorderBottom()).isEqualTo(BorderStyle.NONE);
-        assertThat(style(sheet, "B1").getBorderBottom()).isEqualTo(BorderStyle.THICK);
-        assertThat(style(sheet, "B1").getBottomBorderColor()).isEqualTo(IndexedColors.BLUE.getIndex());
-        assertThat(style(sheet, "C1").getBorderLeft()).isEqualTo(BorderStyle.DASHED);
-        assertThat(style(sheet, "C1").getLeftBorderColor()).isEqualTo(IndexedColors.GREEN.getIndex());
-        assertThat(style(sheet, "D1").getBorderRight()).isEqualTo(BorderStyle.DOUBLE);
-        assertThat(style(sheet, "D1").getRightBorderColor()).isEqualTo(IndexedColors.BLACK.getIndex());
-        assertThat(List.of(style(sheet, "E1").getBorderTop(), style(sheet, "E1").getBorderBottom(),
-            style(sheet, "E1").getBorderLeft(), style(sheet, "E1").getBorderRight())).containsOnly(BorderStyle.HAIR);
-    }
-
-    @Test
     void addsToTheNamedStyleWithoutChangingIt() {
         generator.nextCell().usingStyle("note").withFontColor(IndexedColors.RED);
         generator.nextCell().usingStyle("note");

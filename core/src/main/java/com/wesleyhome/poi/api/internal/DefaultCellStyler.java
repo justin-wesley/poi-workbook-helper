@@ -239,10 +239,7 @@ public class DefaultCellStyler implements CellStyler {
 
     @Override
     public CellStyler mergeWith(CellStyler that) {
-        String newName = getNewName(that.name());
-        ExtendedCellStyle cellStyle = this.getCellStyle().merge(that.getCellStyle());
-        DefaultCellStyler styler = new DefaultCellStyler(cellStyleManager, newName, cellStyle);
-        cellStyleManager.saveStyle(newName, cellStyle);
-        return styler;
+        ExtendedCellStyle merged = this.getCellStyle().merge(that.getCellStyle()).copy();
+        return new DefaultCellStyler(cellStyleManager, DEFAULT_STYLE_NAME, merged);
     }
 }

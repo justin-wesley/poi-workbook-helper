@@ -14,6 +14,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 public interface CellGenerator extends WorkbookCreator{
+    /** Puts a value into the cell, instead of any value or formula that it had. Null leaves the cell blank. */
     CellGenerator havingValue(Object cellValue);
 
     boolean hasValue();

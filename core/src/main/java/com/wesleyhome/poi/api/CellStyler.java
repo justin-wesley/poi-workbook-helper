@@ -91,6 +91,7 @@ public interface CellStyler {
 
 //    CellStyler usingStyles(String firstStyle, String... otherStyles);
 
+    /** Returns the combination of both styles, in which the other one wins. It has no name until it is given one. */
     CellStyler mergeWith(CellStyler that);
 
     CellStyler usingStyles(Iterable<String> styles);

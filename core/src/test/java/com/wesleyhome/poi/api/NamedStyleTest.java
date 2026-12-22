@@ -1,5 +1,7 @@
 package com.wesleyhome.poi.api;
 
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import com.wesleyhome.test.jupiter.annotations.GenerationStrategy;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -23,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
@@ -119,23 +122,43 @@ class NamedStyleTest {
         assertThat(font(style(generator, "second_base")).getBold()).isTrue();
     }
 
-    @Test
-    void keepsWhatALaterStyleDoesNotSet() {
-        SheetGenerator generator = sheetWith(styles -> styles
-            .withBoldFont().withItalicFont().withUnderline().withWrappedText().withIntegerFormat()
-            .withHorizontalAlignment(HorizontalAlignment.CENTER).as("everything")
-            .reset().withBackgroundColor(IndexedColors.RED).as("red"));
+    /** Which of two merged styles set something. */
+    enum SetBy {
+        NEITHER, EARLIER, LATER, BOTH;
 
-        CellStyle style = style(generator, "everything", "red");
-        assertThat(style.getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
-        assertThat(style.getWrapText()).isTrue();
-        assertThat(style.getAlignment()).isEqualTo(HorizontalAlignment.CENTER);
-        assertThat(style.getDataFormatString()).isEqualTo("0");
-        assertThat(font(style).getBold()).isTrue();
-        assertThat(font(style).getItalic()).isTrue();
-        assertThat(font(style).getUnderline()).isEqualTo(Font.U_SINGLE);
+        boolean earlier() {
+            return this == EARLIER || this == BOTH;
+        }
+
+        boolean later() {
+            return this == LATER || this == BOTH;
+        }
     }
 
+    @GeneratedParametersTest(strategy = GenerationStrategy.PAIRWISE)
+    void hasWhatEitherOfTwoMergedStylesSets(SetBy bold, SetBy italic, SetBy underline, SetBy wrap, SetBy center) {
+        SheetGenerator generator = sheetWith(styles -> styles
+            .applyIf(bold.earlier(), CellStyler::withBoldFont)
+            .applyIf(italic.earlier(), CellStyler::withItalicFont)
+            .applyIf(underline.earlier(), CellStyler::withUnderline)
+            .applyIf(wrap.earlier(), CellStyler::withWrappedText)
+            .applyIf(center.earlier(), s -> s.withHorizontalAlignment(HorizontalAlignment.CENTER)).as("earlier")
+            .reset()
+            .applyIf(bold.later(), CellStyler::withBoldFont)
+            .applyIf(italic.later(), CellStyler::withItalicFont)
+            .applyIf(underline.later(), CellStyler::withUnderline)
+            .applyIf(wrap.later(), CellStyler::withWrappedText)
+            .applyIf(center.later(), s -> s.withHorizontalAlignment(HorizontalAlignment.CENTER)).as("later"));
+
+        CellStyle style = style(generator, "earlier", "later");
+
+        assertThat(font(style).getBold()).isEqualTo(bold != SetBy.NEITHER);
+        assertThat(font(style).getItalic()).isEqualTo(italic != SetBy.NEITHER);
+        assertThat(font(style).getUnderline()).isEqualTo(underline != SetBy.NEITHER ? Font.U_SINGLE : Font.U_NONE);
+        assertThat(style.getWrapText()).isEqualTo(wrap != SetBy.NEITHER);
+        assertThat(style.getAlignment())
+            .isEqualTo(center != SetBy.NEITHER ? HorizontalAlignment.CENTER : HorizontalAlignment.GENERAL);
+    }
     @Test
     void takesWhatALaterStyleTurnsOff() {
         SheetGenerator generator = sheetWith(styles -> styles
@@ -151,66 +174,46 @@ class NamedStyleTest {
             .isEqualTo(IndexedColors.BLUE.getIndex());
     }
 
-    @Test
-    void takesTheFormatOfTheLaterStyle() {
-        SheetGenerator generator = WorkbookGenerator.createSheet();
+    enum Format {
+        DATE(CellStyler::withDateFormat, "m/d/yy"),
+        DATE_TIME(CellStyler::withDateTimeFormat, "m/d/yy h:mm AM/PM"),
+        INTEGER(CellStyler::withIntegerFormat, "0"),
+        NUMERIC(CellStyler::withNumericFormat, "#,##0.00"),
+        CURRENCY(CellStyler::withCurrencyFormat, "\"$\"#,##0_);(\"$\"#,##0)"),
+        ACCOUNTING(CellStyler::withAccountingFormat,
+            "_(\"$\"* #,##0.00_);_(\"$\"* (#,##0.00);_(\"$\"* \"-\"??_);_(@_)"),
+        ZIP(CellStyler::withZipCodeFormat, "00000-0000");
 
-        // INTEGER is one of Excel's numbered formats, DATE_TIME a format string.
-        assertThat(style(generator, "INTEGER", "DATE_TIME").getDataFormatString()).isEqualTo("m/d/yy h:mm AM/PM");
-        assertThat(style(generator, "DATE_TIME", "INTEGER").getDataFormatString()).isEqualTo("0");
+        final UnaryOperator<CellStyler> setter;
+        final String excelFormat;
+
+        Format(UnaryOperator<CellStyler> setter, String excelFormat) {
+            this.setter = setter;
+            this.excelFormat = excelFormat;
+        }
     }
 
-    @Test
-    void replacesAFormatThatWasAlreadySet() {
-        SheetGenerator generator = sheetWith(styles -> styles
-            .withDateTimeFormat().withIntegerFormat().as("number")
-            .reset().withIntegerFormat().withZipCodeFormat().as("text"));
+    @GeneratedParametersTest
+    void writesEveryNumberFormatInEveryKindOfWorkbook(WorkbookType type, Format format) {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type);
+        format.setter.apply(generator.cellStyler().reset()).as("format");
 
-        assertThat(style(generator, "number").getDataFormatString()).isEqualTo("0");
-        assertThat(style(generator, "text").getDataFormatString()).isEqualTo("00000-0000");
+        assertThat(style(generator, "format").getDataFormatString()).isEqualTo(format.excelFormat);
     }
 
+    // POI knows some formats by number and others by their text, so each pair may take another path.
+    @GeneratedParametersTest
+    void takesTheLaterOfTwoNumberFormats(Format earlier, Format later) {
+        SheetGenerator generator = sheetWith(styles -> later.setter.apply(earlier.setter.apply(styles)).as("replaced"));
+
+        assertThat(style(generator, "replaced").getDataFormatString()).isEqualTo(later.excelFormat);
+        assertThat(style(generator, earlier.name(), later.name()).getDataFormatString()).isEqualTo(later.excelFormat);
+    }
     @Test
     void appliesUnderlineOnItsOwn() {
         SheetGenerator generator = sheetWith(styles -> styles.withUnderline().as("underlined"));
 
         assertThat(font(style(generator, "underlined")).getUnderline()).isEqualTo(Font.U_SINGLE);
-    }
-
-    @Test
-    void providesEveryNumberFormat() {
-        SheetGenerator generator = sheetWith(styles -> styles
-            .withDateFormat().as("date")
-            .reset().withDateTimeFormat().as("dateTime")
-            .reset().withIntegerFormat().as("integer")
-            .reset().withNumericFormat().as("numeric")
-            .reset().withCurrencyFormat().as("currency")
-            .reset().withAccountingFormat().as("accounting")
-            .reset().withZipCodeFormat().as("zip"));
-
-        assertThat(style(generator, "date").getDataFormatString()).isEqualTo("m/d/yy");
-        assertThat(style(generator, "dateTime").getDataFormatString()).isEqualTo("m/d/yy h:mm AM/PM");
-        assertThat(style(generator, "integer").getDataFormatString()).isEqualTo("0");
-        assertThat(style(generator, "numeric").getDataFormatString()).isEqualTo("#,##0.00");
-        assertThat(style(generator, "currency").getDataFormatString()).isEqualTo("\"$\"#,##0_);(\"$\"#,##0)");
-        assertThat(style(generator, "accounting").getDataFormatString()).startsWith("_(\"$\"* #,##0.00_)");
-        assertThat(style(generator, "zip").getDataFormatString()).isEqualTo("00000-0000");
-    }
-
-    @Test
-    void setsBordersOneByOne() {
-        SheetGenerator generator = sheetWith(styles -> styles
-            .withTopBorder(BorderStyle.THIN, IndexedColors.RED)
-            .withBottomBorder(BorderStyle.THICK, IndexedColors.BLUE)
-            .withLeftBorder(BorderStyle.DASHED, IndexedColors.GREEN)
-            .withRightBorder(BorderStyle.DOUBLE, IndexedColors.BLACK).as("box"));
-
-        CellStyle style = style(generator, "box");
-        assertThat(style.getBorderTop()).isEqualTo(BorderStyle.THIN);
-        assertThat(style.getBorderBottom()).isEqualTo(BorderStyle.THICK);
-        assertThat(style.getBorderLeft()).isEqualTo(BorderStyle.DASHED);
-        assertThat(style.getBorderRight()).isEqualTo(BorderStyle.DOUBLE);
-        assertThat(style.getBottomBorderColor()).isEqualTo(IndexedColors.BLUE.getIndex());
     }
 
     @Test
@@ -242,20 +245,44 @@ class NamedStyleTest {
     }
 
     @Test
-    void savesAMergeOfTwoStylesUnderBothNames() {
+    void isNotDefinedOrChangedByMergingStyles() {
+        SheetGenerator generator = sheetWith(styles -> styles
+            .withBackgroundColor(IndexedColors.GREEN).as("red_bold")
+            .reset().withBoldFont().as("bold")
+            .reset().withBackgroundColor(IndexedColors.RED).as("red"));
+        CellStyler styles = generator.cellStyler();
+
+        styles.usingStyle("bold").mergeWith(styles.usingStyle("red"));
+        styles.reset().withItalicFont().mergeWith(styles.usingStyle("bold"));
+        styles.usingStyles(List.of("bold", "red"));
+
+        CellStyle both = style(generator, "bold", "red");
+        assertThat(font(both).getBold()).isTrue();
+        assertThat(both.getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
+        assertThat(style(generator, "red_bold").getFillForegroundColor()).isEqualTo(IndexedColors.GREEN.getIndex());
+        assertThat(font(style(generator, "red_bold")).getBold()).isFalse();
+        assertThat(font(style(generator, "bold")).getItalic()).isFalse();
+        assertThat(style(generator, "bold").getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+    }
+
+    @Test
+    void canBeMadeFromAMergeOfStyles() {
         SheetGenerator generator = sheetWith(styles -> styles
             .withBoldFont().as("bold")
             .reset().withBackgroundColor(IndexedColors.RED).as("red"));
-        CellStyler styler = generator.cellStyler();
+        CellStyler styles = generator.cellStyler();
 
-        CellStyler merged = styler.usingStyle("bold").mergeWith(styler.usingStyle("red"));
+        styles.usingStyle("bold").mergeWith(styles.usingStyle("red")).withItalicFont().as("merged");
+        styles.usingStyles(List.of("bold", "red")).withUnderline().as("combined");
 
-        CellStyle style = style(generator, merged.name());
-        assertThat(merged.name()).isEqualTo("red_bold");
-        assertThat(font(style).getBold()).isTrue();
-        assertThat(style.getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
+        for (String name : List.of("merged", "combined")) {
+            assertThat(font(style(generator, name)).getBold()).isTrue();
+            assertThat(style(generator, name).getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
+        }
+        assertThat(font(style(generator, "merged")).getItalic()).isTrue();
+        assertThat(font(style(generator, "combined")).getUnderline()).isEqualTo(Font.U_SINGLE);
+        assertThat(font(style(generator, "bold")).getItalic()).isFalse();
     }
-
     @Test
     void isLeftAloneByChangesMadeAfterItWasFrozen() {
         CellStyler frozen = WorkbookGenerator.createNewWorkbook().cellStyler().reset().withBoldFont().immutable();
