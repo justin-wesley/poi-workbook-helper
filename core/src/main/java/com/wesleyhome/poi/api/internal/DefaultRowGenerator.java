@@ -18,6 +18,7 @@ public class DefaultRowGenerator implements RowGenerator {
     private CellGenerator workingCell;
     private NavigableMap<Integer, DefaultCellGenerator> cells;
     private int startColumn;
+    private boolean canHaveMergedCells;
 
     public DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum) {
         this.sheetGenerator = sheetGenerator;
@@ -133,6 +134,21 @@ public class DefaultRowGenerator implements RowGenerator {
             last++;
         }
         return last;
+    }
+
+    void noteMergedCells() {
+        canHaveMergedCells = true;
+    }
+
+    /** Says whether the cell has a value or is one of several merged ones. */
+    boolean isTaken(int columnNum) {
+        DefaultCellGenerator cell = cells.get(columnNum);
+        if (cell != null && cell.hasValue()) {
+            return true;
+        }
+        // Looking through all cells on the left for each cell of a long row takes too long.
+        return canHaveMergedCells && cells.headMap(columnNum, true).values().stream()
+            .anyMatch(left -> left.getCellsToMerge() > 0 && left.columnNum() + left.getCellsToMerge() >= columnNum);
     }
 
     /** Returns the cell, or null if it was not created yet. */

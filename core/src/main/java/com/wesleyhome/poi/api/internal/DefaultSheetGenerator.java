@@ -164,6 +164,12 @@ public class DefaultSheetGenerator implements SheetGenerator {
         return tables;
     }
 
+    /** Says whether the cell has a value, is one of several merged ones, or is in a table, where it can be blank. */
+    public boolean isTaken(int rowNum, int columnNum) {
+        DefaultRowGenerator row = rows.get(rowNum);
+        return row != null && row.isTaken(columnNum) || tableAt(rowNum, columnNum) != null;
+    }
+
     /** Returns the table with this cell, also in its totals row, or null. */
     Table tableAt(int rowNum, int columnNum) {
         return tables.stream().filter(table -> table.rangeWithTotals().isInRange(rowNum, columnNum)).findFirst().orElse(null);

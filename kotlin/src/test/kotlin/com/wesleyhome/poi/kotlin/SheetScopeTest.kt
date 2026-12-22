@@ -181,4 +181,31 @@ class SheetScopeTest {
 
         assertThat(workbook.getSheet("New").contents()).containsOnlyKeys("A1", "A2", "A4")
     }
+
+    @Test
+    fun `cells of the Java API cannot disappear under merged ones`() {
+        fun refused(address: String, block: SheetScope.() -> Unit) = assertThatIllegalStateException().isThrownBy { sheetWith(block) }
+            .withMessageStartingWith("$address on sheet 'Test' is taken already")
+
+        refused("C1") { generator.cell("C1").havingValue("java"); cell("B1", "x") { span(3) } }
+        refused("D1") { row { generator.cell(3).havingValue("java"); cell("x") { span(4) } } }
+        refused("C1") { generator.cell("B1").havingValue("java").mergeWithNextXCells(1); cell("C1", "x") }
+        refused("C1") { generator.cell("B1").havingValue("java").mergeWithNextXCells(3); generator.cell("C1"); cell("C1", "x") { span(3) } }
+        refused("B1") { cell("A1", "x") { generator.mergeWithNextXCells(1) }; cell("B1", "y") }
+        refused("B2") { cell("H9", 0); generator.cell("B2").havingValue("java"); table { header("a", "b"); row { cell(1) } } }
+        refused("B2") { table { header("a", "b"); row { cell(1); generator.cell(1).havingValue("java"); cell(2) } } }
+    }
+
+    @Test
+    fun `cells next to those of the Java API are free`() {
+        val sheet = sheetWith {
+            generator.cell("B1").havingValue("java").mergeWithNextXCells(1)
+            generator.cell("E1")
+            cell("A1", 1)
+            cell("D1", 2) { span(2) }
+            cell("B2", 3) { span(2) }
+        }
+
+        assertThat(sheet.contents()).containsOnlyKeys("A1", "B1", "D1", "B2")
+    }
 }

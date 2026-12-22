@@ -1,15 +1,21 @@
 package com.wesleyhome.poi.kotlin
 
 import org.apache.poi.ss.usermodel.CellType
+import org.apache.poi.ss.usermodel.DataFormatter
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import org.assertj.core.api.Assertions.assertThatIllegalStateException
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.nio.file.Path
+import java.sql.SQLException
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.GregorianCalendar
+import java.util.Locale
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.DurationUnit
 
 class RowScopeTest {
     @JvmInline
@@ -157,16 +163,18 @@ class RowScopeTest {
 
         refused(arrayOf(1, 2), "A cell has one value, not an array. Use cells(*array)")
         refused(intArrayOf(1, 2), "A cell has one value, not an array. Use cells(*array)")
-        refused(1..2, "A cell has one value, not an object of IntRange. Use cells(...) with a list")
-        refused(mapOf(1 to 2), "A cell has one value, not an object of SingletonMap. Use cells(...) with a list")
-        assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cells(sequenceOf(1, 2)) } } }.withMessageEndingWith("Use cells(...) with a list")
+        refused(1..2, "A cell has one value, not those of kotlin.ranges.IntRange. Use cells(...) with a list")
+        refused(mapOf(1 to 2), "A cell has one value, not those of java.util.Collections\$SingletonMap. Use cells(...) with a list")
+        assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cells(sequenceOf(1, 2)) } } }
+            .withMessageMatching("A cell has one value, not those of kotlin\\.\\S+. Use cells\\(\\.\\.\\.\\) with a list")
         refused(Unit, "A kotlin.Unit has no text for a cell")
         refused(Any(), "A java.lang.Object has no text for a cell")
         assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cell({ 1 }) } } }.withMessageEndingWith("has no text for a cell")
     }
 
     @Test
-    fun `a path is a text`() {
+    fun `a path and an exception are texts`() {
+        assertThat(sheetWith { row { cell(SQLException("no")) } }["A1"]!!.stringCellValue).isEqualTo("java.sql.SQLException: no")
         assertThat(sheetWith { row { cell(Path.of("a")); cells(*arrayOf("b", "c")) } }.contents().values).containsExactly("a", "b", "c")
     }
 
@@ -174,5 +182,30 @@ class RowScopeTest {
     fun `a range as the value of a cell is refused`() {
         assertThatIllegalArgumentException().isThrownBy { sheetWith { row { val one = cell(1); cell(one..one) } } }
             .withMessage("A cell cannot have the cells A1:A1 as its value. Use a formula such as SUM(A1:A1)")
+    }
+
+    @Test
+    fun `dates and times look like that without a format`() {
+        val time = LocalDateTime.of(2026, 1, 15, 13, 45)
+        val zoned = time.atZone(ZoneId.of("Asia/Tokyo"))
+        val sheet = sheetWith {
+            row { cells(time.toLocalDate(), time, time.toLocalTime(), zoned, zoned.toOffsetDateTime(), GregorianCalendar.from(zoned)) }
+            row { cell(time) { format("yyyy") } }
+        }
+
+        val formatter = DataFormatter(Locale.US)
+        assertThat(sheet.getRow(0).map(formatter::formatCellValue))
+            .containsExactly("1/15/26", "1/15/26 13:45", "13:45", "1/15/26 13:45", "1/15/26 13:45", "1/15/26")
+        assertThat(formatter.formatCellValue(sheet["A2"])).isEqualTo("2026")
+        assertThat(listOf("D1", "E1", "F1").map { sheet[it]!!.localDateTimeCellValue }).containsOnly(time)
+    }
+
+    @Test
+    fun `an instant is a text and a duration of Kotlin is refused`() {
+        val text = "2026-01-15T13:45:00Z"
+        val sheet = sheetWith { row { cells(kotlin.time.Instant.parse(text), java.time.Instant.parse(text), 90.minutes.toDouble(DurationUnit.HOURS)) } }
+
+        assertThat(sheet.contents()).isEqualTo(mapOf("A1" to text, "B1" to text, "C1" to "1.5"))
+        assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cell(90.minutes) } } }.withMessageStartingWith("Duration is a value class")
     }
 }
