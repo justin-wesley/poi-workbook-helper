@@ -20,6 +20,7 @@ import java.util.Map;
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class TableTest {
@@ -127,6 +128,13 @@ class TableTest {
         workbook.sheet("One").nextRow().nextCell().havingValue(1).endTable(BLUE);
         Workbook result = saveAndReopen(workbook.createWorkbook());
         assertThat(result.getSheet("Two").getPhysicalNumberOfRows()).isZero();
+    }
+
+    @Test
+    void needsARowBelowItsHeader() {
+        CellGenerator table = WorkbookGenerator.createSheet("Report").nextCell().startTable().havingValue("Header").endTable(BLUE);
+
+        assertThatIllegalArgumentException().isThrownBy(table::createWorkbook).withMessageContaining("Report");
     }
 
     @Test

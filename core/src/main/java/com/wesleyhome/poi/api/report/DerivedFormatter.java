@@ -1,6 +1,6 @@
 package com.wesleyhome.poi.api.report;
 
-import com.google.common.base.Function;
+import java.util.function.Function;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 
 public class DerivedFormatter implements Function<Object, Object> {

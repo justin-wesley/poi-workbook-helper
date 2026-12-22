@@ -15,6 +15,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class DefaultSheetGenerator implements SheetGenerator {
+    private static final int MAX_COLUMN_WIDTH = 255 * 256;
     private final WorkbookGenerator workbookGenerator;
     private String sheetName;
     private RowGenerator workingRow;
@@ -167,7 +168,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
         }
         rows.values()
             .forEach(rowGen -> rowGen.applyRow(sheet));
-        autosizeColumns.forEach(colNum -> sheet.autoSizeColumn(colNum, true));
+        autosizeColumns.forEach(colNum -> autosize(sheet, colNum));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
         if (!tables.isEmpty()) {
             switch (getWorkbookType()) {
@@ -182,8 +183,19 @@ public class DefaultSheetGenerator implements SheetGenerator {
         }
     }
 
+    private static void autosize(Sheet sheet, int colNum) {
+        sheet.autoSizeColumn(colNum, true);
+        // POI measures about 10% narrower than Excel. The two characters are for dates, which Excel may show with a
+        // four-digit year where POI measures two.
+        int width = sheet.getColumnWidth(colNum) * 11 / 10 + 2 * 256;
+        sheet.setColumnWidth(colNum, Math.min(width, MAX_COLUMN_WIDTH));
+    }
+
     private void createTable(XSSFSheet xssfSheet, Map<Table, TableConfiguration> tables, AtomicInteger tableCount) {
         tables.forEach(((table1, tableConfiguration) -> {
+            if (!table1.hasRowsBelowHeader()) {
+                throw new IllegalArgumentException("The table on sheet '" + sheetName + "' needs at least one row below its header");
+            }
             TableStyle tableStyle = tableConfiguration.getTableStyle();
             boolean hasTotalRow = tableConfiguration.getTotalRowFunctions()
                 .stream()

@@ -20,3 +20,8 @@ Needs a JDK 17 or newer to start Gradle, which downloads JDK 17 for the build it
 
 This also runs the [examples](examples/src/main/java/com/wesleyhome/poi/examples), which write their
 workbooks to `examples/build/workbooks`.
+
+## Logging
+
+Apache POI logs through the Log4j 2 API. Without a logging provider on the classpath, such as `log4j-core` or
+`log4j-to-slf4j`, it prints `Log4j API could not find a logging provider` once. That is harmless.
