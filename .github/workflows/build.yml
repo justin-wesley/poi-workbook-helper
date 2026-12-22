@@ -1,0 +1,38 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - 'master'
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project sources
+        uses: actions/checkout@v7
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'corretto'
+          cache: 'gradle'
+      - name: Run build with Gradle Wrapper
+        run: ./gradlew build --no-daemon
+      - name: Keep reports and example workbooks
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-output
+          path: |
+            core/build/reports
+            examples/build/workbooks
+          retention-days: 7

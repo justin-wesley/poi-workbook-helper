@@ -1,0 +1,119 @@
+package com.wesleyhome.poi.api;
+
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
+import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+class LayoutTest {
+
+    @Test
+    void startsAtTheGivenRowAndColumn() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet().withStartRow(2)
+            .nextRow().withStartColumn("B")
+            .nextCell().havingValue("first")
+            .nextCell().havingValue("second")
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(convertToCell(sheet, "B3").getStringCellValue()).isEqualTo("first");
+        assertThat(convertToCell(sheet, "C3").getStringCellValue()).isEqualTo("second");
+    }
+
+    @Test
+    void refusesToMoveTheStartOnceThereAreCells() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet();
+        RowGenerator row = sheet.nextRow();
+        row.nextCell();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.withStartRow(5));
+        assertThatIllegalArgumentException().isThrownBy(() -> row.withStartColumn(5));
+    }
+
+    @Test
+    void continuesAfterMergedCells() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .nextCell().havingValue("wide").mergeWithNextXCells(2)
+            .nextCell().havingValue("after")
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getMergedRegions()).containsExactly(CellRangeAddress.valueOf("A1:C1"));
+        assertThat(convertToCell(sheet, "D1").getStringCellValue()).isEqualTo("after");
+    }
+
+    @Test
+    void generatesRowsAndCellsFromData() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .generateRows(List.of(List.of("a", "b"), List.of("c", "d")),
+                (row, values) -> row.generateCells(values, CellGenerator::havingValue))
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getLastRowNum()).isEqualTo(1);
+        assertThat(convertToCell(sheet, "A1").getStringCellValue()).isEqualTo("a");
+        assertThat(convertToCell(sheet, "B1").getStringCellValue()).isEqualTo("b");
+        assertThat(convertToCell(sheet, "A2").getStringCellValue()).isEqualTo("c");
+        assertThat(convertToCell(sheet, "B2").getStringCellValue()).isEqualTo("d");
+    }
+
+    @Test
+    void sizesAndHidesRowsAndColumns() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .nextRow().height(30)
+            .nextCell().havingValue("fixed").cellWidth(25)
+            .nextCell().havingValue("hidden").hide()
+            .nextCell().havingValue("a value much wider than the default column").autosize()
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getRow(0).getHeightInPoints()).isEqualTo(30);
+        assertThat(sheet.getColumnWidth(0)).isEqualTo(25 * 256);
+        assertThat(sheet.isColumnHidden(1)).isTrue();
+        assertThat(sheet.getColumnWidth(2)).isGreaterThan(sheet.getDefaultColumnWidth() * 256);
+    }
+
+    @Test
+    void keepsSheetsInOrderWithSafeNames() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        generator.sheet("Second/Quarter").nextCell().havingValue(2);
+        generator.sheet("First").nextCell().havingValue(1);
+
+        Workbook workbook = saveAndReopen(generator.createWorkbook());
+
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
+        assertThat(workbook.getSheetName(0)).isEqualTo("Second Quarter");
+        assertThat(workbook.getSheetName(1)).isEqualTo("First");
+    }
+
+    @Test
+    void autosizesColumnsWideEnoughForExcel() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .nextCell().havingValue("0".repeat(30)).autosize()
+            .nextCell().havingValue(LocalDate.of(2026, 12, 25)).withDateFormat().autosize()
+            .nextCell().havingValue("0".repeat(400)).autosize()
+            .createWorkbook()).getSheetAt(0);
+
+        // Excel measures widths in digits of the default font.
+        assertThat(sheet.getColumnWidth(0)).isBetween(30 * 256, 38 * 256);
+        // POI measures 12/25/26, but Excel shows the regional short date, such as 12/25/2026.
+        assertThat(sheet.getColumnWidth(1)).isBetween(10 * 256, 14 * 256);
+        assertThat(sheet.getColumnWidth(2)).isEqualTo(255 * 256);
+    }
+
+    @Test
+    void autosizesColumnsATenthWiderThanPoiMeasures() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .nextCell().havingValue("0".repeat(100)).autosize()
+            .createWorkbook()).getSheetAt(0);
+        int width = sheet.getColumnWidth(0);
+
+        sheet.autoSizeColumn(0);
+
+        assertThat(width).isGreaterThanOrEqualTo(sheet.getColumnWidth(0) * 11 / 10);
+    }
+}
