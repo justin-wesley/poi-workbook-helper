@@ -185,8 +185,8 @@ the annotation if you do not want the column.
 ### Styles on cells
 
 **Styling that is set on a cell works.** 1.6 ignored `withBackgroundColor`, `withFontColor`, `isBold` (now
-`withBoldFont`), `notBold`, the borders and `withHorizontalAlignment`, unless you then called `as` on the cell itself. Leftover calls that never did
-anything now show.
+`withBoldFont`), `notBold`, the borders and `withHorizontalAlignment`, unless you then called `as` on the cell itself.
+Leftover calls that never did anything now show.
 
 ```java
 CellGenerator cell = sheet.nextCell().havingValue(1);

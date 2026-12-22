@@ -7,8 +7,6 @@ import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellUtil;
 
-
-
 import java.sql.Timestamp;
 import java.time.*;
 import java.time.temporal.ChronoField;
@@ -25,7 +23,7 @@ import java.util.stream.Stream;
 import static com.wesleyhome.poi.api.creator.WorkbookCreator.formatCellRange;
 import static com.wesleyhome.poi.api.internal.DefaultCellGenerator.GeneratorCellType.*;
 
-public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGenerator>, Comparable<DefaultCellGenerator> {
+public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGenerator> {
     private static final int FIRST_YEAR_OF_EXCEL = 1900;
     private final RowGenerator rowGenerator;
     private final int columnNum;
@@ -382,7 +380,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
                     cellAddress(), cell.getSheet().getSheetName(), problem));
             });
         }
-        org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
+        Hyperlink hyperlink = cell.getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
         hyperlink.setAddress(LinkAddressRules.toWritten(address));
         cell.setHyperlink(hyperlink);
     }
@@ -412,11 +410,6 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
             return ((java.sql.Date) cellValue).toLocalDate();
         }
         return new Timestamp(((Date) cellValue).getTime()).toLocalDateTime();
-    }
-
-    @Override
-    public int compareTo(DefaultCellGenerator o) {
-        return Integer.compare(this.columnNum, o.columnNum);
     }
 
     @Override

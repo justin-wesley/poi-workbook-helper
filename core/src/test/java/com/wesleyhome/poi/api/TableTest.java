@@ -191,8 +191,10 @@ class TableTest {
     @Test
     void canBeEndedWithOnlyAStyle() {
         SheetGenerator generator = WorkbookGenerator.createSheet();
-        generator.nextCell().havingValue("Header").startTable()
-            .nextRow().nextCell().havingValue(1).endTable(TableStyle.TABLE_STYLE_DARK_3);
+        CellGenerator last = generator.nextCell().havingValue("Header").startTable()
+            .nextRow().nextCell().havingValue(1);
+
+        assertThat(last.endTable(TableStyle.TABLE_STYLE_DARK_3)).isSameAs(last);
 
         assertThat(build(generator).getSheetAt(0).getTables()).extracting(XSSFTable::getStyleName).containsExactly("TableStyleDark3");
     }
