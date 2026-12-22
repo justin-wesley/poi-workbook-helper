@@ -341,17 +341,15 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     void applyFormula(Cell cell, DefaultCellGenerator generator) {
         Optional<TableFormula> tableFormula = TableFormula.of(generator.text(), generator, writtenTables);
-        if (tableFormula.isEmpty()) {
-            cell.setCellFormula(generator.text());
-            return;
-        }
         try {
-            cell.setCellFormula(tableFormula.get().withoutRefs());
-        } catch (FormulaParseException e) {
-            throw new IllegalArgumentException(String.format("The formula '%s' in cell %s on sheet '%s' cannot be read", generator.text(),
-                generator.cellAddress(), sheetName), e);
+            cell.setCellFormula(tableFormula.map(TableFormula::withoutRefs).orElseGet(generator::text));
+        } catch (FormulaParseException | IllegalArgumentException | IllegalStateException e) {
+            // POI would quote the formula without its references to tables, which nobody has written.
+            String reason = tableFormula.isPresent() ? "" : ": " + e.getMessage();
+            throw new IllegalArgumentException(String.format("The formula '%s' in cell %s on sheet '%s' cannot be read%s", generator.text(),
+                generator.cellAddress(), sheetName, reason), e);
         }
-        setFormula((XSSFCell) cell, tableFormula.get().written());
+        tableFormula.ifPresent(formula -> setFormula((XSSFCell) cell, formula.written()));
     }
 
     /** Shows a total like the last value of its column, unless it is not a value of the same kind. */

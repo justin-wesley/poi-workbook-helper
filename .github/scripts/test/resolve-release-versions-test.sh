@@ -109,7 +109,7 @@ ok "typed pre-release, blank next" "${P}" 4.2.0-RC1 "" 4.2.0-RC1 4.2.0-SNAPSHOT
 ok "dotted pre-release" "${P}" 4.2.0-beta.1 "" 4.2.0-beta.1 4.2.0-SNAPSHOT
 ok "pre-release with two dashes" "${P}" 4.2.0-RC-1 "" 4.2.0-RC-1 4.2.0-SNAPSHOT
 ok "pre-release, next pre-release" "${P}" 4.2.0-RC1 4.2.0-RC2-SNAPSHOT 4.2.0-RC1 4.2.0-RC2-SNAPSHOT
-ok "pre-release of the version master works towards" 'version=4.2.0-SNAPSHOT' 4.2.0-RC1 "" 4.2.0-RC1 4.2.0-SNAPSHOT
+ok "pre-release of the version main works towards" 'version=4.2.0-SNAPSHOT' 4.2.0-RC1 "" 4.2.0-RC1 4.2.0-SNAPSHOT
 ok "pre-release of gradle.properties' patch" "${P}" 4.1.2-RC1 "" 4.1.2-RC1 4.1.2-SNAPSHOT
 ok "two-dash pre-release of gradle.properties' patch" "${P}" 4.1.2-RC-1 "" 4.1.2-RC-1 4.1.2-SNAPSHOT
 ok "earlier pre-release of the same version" 'version=4.2.0-RC2-SNAPSHOT' 4.2.0-RC1 "" 4.2.0-RC1 4.2.0-SNAPSHOT
@@ -118,7 +118,7 @@ fails "next is the pre-release's own snapshot" "${P}" 4.2.0-RC1 4.2.0-RC1-SNAPSH
 fails "next before the pre-release" "${P}" 4.2.0-RC1 4.1.9-SNAPSHOT "next_version 4.1.9-SNAPSHOT isn't newer than release_version 4.2.0-RC1."
 
 # gradle.properties
-NOT_SNAPSHOT="which isn't a -SNAPSHOT version, so master isn't ready to release. Set it to the version being worked on, such as 4.1.2-SNAPSHOT, in a pull request."
+NOT_SNAPSHOT="which isn't a -SNAPSHOT version, so main isn't ready to release. Set it to the version being worked on, such as 4.1.2-SNAPSHOT, in a pull request."
 fails "gradle.properties isn't a SNAPSHOT" 'version=4.1.2' "" "" "gradle.properties has version=4.1.2, ${NOT_SNAPSHOT}"
 fails "gradle.properties isn't a SNAPSHOT, both typed" 'version=4.1.2' 4.1.3 4.1.4-SNAPSHOT "gradle.properties has version=4.1.2, ${NOT_SNAPSHOT}"
 fails "gradle.properties lowercase snapshot" 'version=4.1.2-snapshot' "" "" "gradle.properties has version=4.1.2-snapshot, ${NOT_SNAPSHOT}"
@@ -129,8 +129,8 @@ fails "gradle.properties with two version=" $'version=4.1.2-SNAPSHOT\nversion=4.
   "gradle.properties should have one version= line, and it has 2."
 fails "gradle.properties version doesn't parse" 'version=4.1-SNAPSHOT' "" "" \
   "gradle.properties has version=4.1-SNAPSHOT, which isn't a version such as 4.1.2-SNAPSHOT."
-fails "gradle.properties version doesn't parse, release typed" 'version=master-SNAPSHOT' 4.1.2 "" \
-  "gradle.properties has version=master-SNAPSHOT, which isn't a version such as 4.1.2-SNAPSHOT."
+fails "gradle.properties version doesn't parse, release typed" 'version=main-SNAPSHOT' 4.1.2 "" \
+  "gradle.properties has version=main-SNAPSHOT, which isn't a version such as 4.1.2-SNAPSHOT."
 fails "gradle.properties says SNAPSHOT twice" 'version=4.1.2-SNAPSHOT-SNAPSHOT' "" "" \
   "release_version 4.1.2-SNAPSHOT is a SNAPSHOT version. Give the version to publish, such as 4.1.2."
 fails "gradle.properties says snapshot twice, lowercase first" 'version=4.1.2-snapshot-SNAPSHOT' "" "" \
@@ -148,15 +148,15 @@ for snapshot in 4.1.2-SNAPSHOT 4.1.2-snapshot 4.1.2-Snapshot 4.2.0-RC1-snapshot 
     "release_version ${snapshot} is a SNAPSHOT version. Give the version to publish, such as 4.1.2."
 done
 
-# A release version older than the one master works towards
-OLDER="which master is working towards (gradle.properties has version=4.1.2-SNAPSHOT). Release 4.1.2 or a later version."
+# A release version older than the one main works towards
+OLDER="which main is working towards (gradle.properties has version=4.1.2-SNAPSHOT). Release 4.1.2 or a later version."
 fails "release older patch" "${P}" 4.1.1 "" "release_version 4.1.1 is older than 4.1.2, ${OLDER}"
 fails "release older minor" "${P}" 4.0.9 "" "release_version 4.0.9 is older than 4.1.2, ${OLDER}"
 fails "release older major" "${P}" 3.9.9 "" "release_version 3.9.9 is older than 4.1.2, ${OLDER}"
 fails "release older, with a newer next" "${P}" 4.0.9 4.2.0-SNAPSHOT "release_version 4.0.9 is older than 4.1.2, ${OLDER}"
 fails "older pre-release" "${P}" 4.1.1-RC1 "" "release_version 4.1.1-RC1 is older than 4.1.2, ${OLDER}"
 fails "4.9 is before 4.10" 'version=4.10.0-SNAPSHOT' 4.9.0 "" \
-  "release_version 4.9.0 is older than 4.10.0, which master is working towards (gradle.properties has version=4.10.0-SNAPSHOT). Release 4.10.0 or a later version."
+  "release_version 4.9.0 is older than 4.10.0, which main is working towards (gradle.properties has version=4.10.0-SNAPSHOT). Release 4.10.0 or a later version."
 ok "4.10 is after 4.9 in gradle.properties" 'version=4.9.0-SNAPSHOT' 4.10.0 "" 4.10.0 4.10.1-SNAPSHOT
 
 # Typed next versions that don't parse or aren't a SNAPSHOT
@@ -165,7 +165,7 @@ for bad in 4.1.3-SNAPSHOT. v4.1.3-SNAPSHOT 4.1-SNAPSHOT "4.1.3-SNAPSHOT " SNAPSH
 done
 for bad in 4.1.3 4.1.3-snapshot 4.1.3-RC1; do
   fails "next ${bad} isn't a -SNAPSHOT" "${P}" "" "${bad}" \
-    "next_version ${bad} doesn't end in -SNAPSHOT. It's the version master is left at for further work."
+    "next_version ${bad} doesn't end in -SNAPSHOT. It's the version main is left at for further work."
 done
 
 # A next version that says SNAPSHOT twice
@@ -217,7 +217,7 @@ status=0
 stdout="$(cd "${WORK}/other" && env -u GITHUB_OUTPUT -u GITHUB_STEP_SUMMARY bash "${SCRIPT}" "" "" 2>&1)" || status=$?
 problem=""
 [[ "${status}" == 0 \
-  && "${stdout}" == "Releasing 7.0.0 (gradle.properties) as v7.0.0, then master moves to 7.0.1-SNAPSHOT (next patch version)." ]] \
+  && "${stdout}" == "Releasing 7.0.0 (gradle.properties) as v7.0.0, then main moves to 7.0.1-SNAPSHOT (next patch version)." ]] \
   || problem=" failed."
 verdict "runs without GITHUB_OUTPUT and GITHUB_STEP_SUMMARY" "${problem}"
 

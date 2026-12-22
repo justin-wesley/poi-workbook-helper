@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Works out the versions a release publishes and leaves master at, from the release workflow's inputs
+# Works out the versions a release publishes and leaves main at, from the release workflow's inputs
 # and gradle.properties, and fails before anything is built if they don't make sense.
 #
 # A blank release version is gradle.properties' version without -SNAPSHOT. A blank next version is
@@ -47,7 +47,7 @@ if (( ${#found[@]} != 1 )); then
 fi
 SNAPSHOT="${found[0]}"
 if [[ "${SNAPSHOT}" != *-SNAPSHOT ]]; then
-  fail "${PROPERTIES} has version=${SNAPSHOT}, which isn't a -SNAPSHOT version, so master isn't ready to release. Set it to the version being worked on, such as 4.1.2-SNAPSHOT, in a pull request."
+  fail "${PROPERTIES} has version=${SNAPSHOT}, which isn't a -SNAPSHOT version, so main isn't ready to release. Set it to the version being worked on, such as 4.1.2-SNAPSHOT, in a pull request."
 fi
 if [[ ! "${SNAPSHOT}" =~ ${VERSION_PATTERN} ]]; then
   fail "${PROPERTIES} has version=${SNAPSHOT}, which isn't a version such as 4.1.2-SNAPSHOT."
@@ -69,7 +69,7 @@ if [[ "${RELEASE^^}" == *SNAPSHOT ]]; then
   fail "release_version ${RELEASE} is a SNAPSHOT version. Give the version to publish, such as 4.1.2."
 fi
 if older_than "${RELEASE%%-*}" "${SNAPSHOT%%-*}"; then
-  fail "release_version ${RELEASE} is older than ${SNAPSHOT%%-*}, which master is working towards (${PROPERTIES} has version=${SNAPSHOT}). Release ${SNAPSHOT%%-*} or a later version."
+  fail "release_version ${RELEASE} is older than ${SNAPSHOT%%-*}, which main is working towards (${PROPERTIES} has version=${SNAPSHOT}). Release ${SNAPSHOT%%-*} or a later version."
 fi
 
 if [[ -n "${TYPED_NEXT}" ]]; then
@@ -86,7 +86,7 @@ if [[ ! "${NEXT}" =~ ${VERSION_PATTERN} ]]; then
   fail "next_version '${NEXT}' isn't a version such as 4.1.3-SNAPSHOT."
 fi
 if [[ "${NEXT}" != *-SNAPSHOT ]]; then
-  fail "next_version ${NEXT} doesn't end in -SNAPSHOT. It's the version master is left at for further work."
+  fail "next_version ${NEXT} doesn't end in -SNAPSHOT. It's the version main is left at for further work."
 fi
 # A -SNAPSHOT is the work towards its version, so 4.1.2-SNAPSHOT comes before 4.1.2 and can't follow it.
 NEXT_TARGET="${NEXT%-SNAPSHOT}"
@@ -98,7 +98,7 @@ if ! older_than "${RELEASE}" "${NEXT_TARGET}"; then
 fi
 
 TAG="v${RELEASE}"
-echo "Releasing ${RELEASE} (${release_from}) as ${TAG}, then master moves to ${NEXT} (${next_from})."
+echo "Releasing ${RELEASE} (${release_from}) as ${TAG}, then main moves to ${NEXT} (${next_from})."
 
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
   {
