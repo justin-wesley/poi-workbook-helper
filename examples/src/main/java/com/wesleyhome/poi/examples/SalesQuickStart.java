@@ -43,7 +43,7 @@ public class SalesQuickStart {
         for (Sale sale : sales) {
             sheet.nextRow()
                 .nextCell().havingValue(sale.region())
-                .nextCell().havingValue(sale.date()).withDateFormat()
+                .nextCell().havingValue(sale.date())
                 .nextCell().havingValue(sale.amount()).withCurrencyFormat();
         }
         sheet.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);

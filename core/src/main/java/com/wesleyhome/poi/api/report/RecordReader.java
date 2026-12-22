@@ -1,6 +1,7 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.internal.DateKind;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
 import com.wesleyhome.poi.api.internal.TableHeaderRules;
@@ -52,7 +53,8 @@ final class RecordReader<T> {
                 if (problem != null) {
                     throw new IllegalArgumentException(String.format("Property '%s' of record %d %s", column.getPropertyName(), rows.size() + 1, problem));
                 }
-                values[i++] = value;
+                // The next record may use the same object.
+                values[i++] = DateKind.unchanging(value);
             }
             rows.add(values);
         }

@@ -4,7 +4,7 @@ package com.wesleyhome.poi.api.report;
 public enum ColumnType {
     /**
      * Follows from each value: {@link #INTEGER}, {@link #DECIMAL}, {@link #DATE}, {@link #TIMESTAMP}, {@link #BOOLEAN},
-     * {@link #URL} for a {@link com.wesleyhome.poi.api.Link}, and {@link #TEXT} for anything else.
+     * {@link #URL} for a {@link com.wesleyhome.poi.api.Link}, and {@link #TEXT} for anything else. A time without a date looks like 13:45.
      */
     DERIVED,
     /** The value as text, also if it is a number or a date. No format. */
@@ -26,9 +26,12 @@ public enum ColumnType {
     ACCOUNTING,
     /** A blue, underlined link. See {@link com.wesleyhome.poi.api.report.annotations.ReportColumn#urlFormattingText()}. */
     URL,
-    /** {@code m/d/yy}, which Excel shows as its user's short date. */
+    /**
+     * {@code m/d/yy}, which Excel shows as its user's short date. A {@code LocalTime} has no date, and shows as 1/0/1900: use
+     * {@link #DERIVED} or a {@link com.wesleyhome.poi.api.report.annotations.ReportColumn#numberFormat()} for it.
+     */
     DATE,
-    /** {@code m/d/yy h:mm AM/PM}. */
+    /** {@code m/d/yy h:mm AM/PM}. Not for a {@code LocalTime}, for the same reason as {@link #DATE}. */
     TIMESTAMP,
     /** {@code # ?/?}, as in 1 1/2. */
     FRACTION,
