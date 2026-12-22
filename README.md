@@ -1,18 +1,23 @@
 # poi-workbook-helper
 
-Creates Excel workbooks with fluent builders, or from annotated classes, on top of Apache POI.
+Creates Excel workbooks with fluent builders, or from annotated classes, on top of [Apache POI](https://poi.apache.org).
 
-| `WorkbookType` | File | Notes |
-| --- | --- | --- |
-| `EXCEL_OPEN` (default) | `.xlsx` | Supports everything. |
-| `EXCEL_STREAM` | `.xlsx` | POI keeps only the latest rows in memory. Tables are left out. |
-| `EXCEL_BIN` | `.xls` | The format of Excel 97 to 2003. Tables are left out. |
+What it adds to plain POI:
 
-Annotated reports always use `EXCEL_OPEN`.
+- Rows and cells follow each other, so there are no indexes to count.
+- Styles are defined once by name and can be combined. Cells that look the same share one POI style.
+- An annotated class or record becomes a titled Excel table, with a format for each type of value.
+- In `.xlsx` files, tables and links that Excel would refuse fail with an exception that says which one is wrong.
 
-## Snapshots
+The result is an ordinary POI `Workbook`, so anything that is missing here can still be done with POI. The library only
+writes workbooks; it does not read them.
 
-Every change on `master` publishes a snapshot to Maven Central's snapshot repository, which has to be added by name:
+## Adding it to a project
+
+It needs Java 17 or newer and brings Apache POI 6.0.1.
+
+There is no release yet. Every change on `master` publishes a snapshot to Maven Central's snapshot repository, which has
+to be added by name:
 
 ```kotlin
 repositories {
@@ -27,7 +32,198 @@ dependencies {
 }
 ```
 
+With Maven:
+
+```xml
+<repositories>
+    <repository>
+        <id>central-snapshots</id>
+        <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+        <releases><enabled>false</enabled></releases>
+        <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+</repositories>
+
+<dependency>
+    <groupId>com.wesleyhome.poi</groupId>
+    <artifactId>poi-workbook-helper</artifactId>
+    <version>2.0.0-SNAPSHOT</version>
+</dependency>
+```
+
 The API still changes between snapshots.
+
+## Quick start: a sheet cell by cell
+
+<!-- sample: SalesQuickStart.java -->
+```java
+import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.SheetGenerator;
+import com.wesleyhome.poi.api.TableStyle;
+import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Workbook;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+
+public class SalesQuickStart {
+
+    record Sale(String region, LocalDate date, double amount) {
+    }
+
+    public static void main(String[] args) throws IOException {
+        write(Path.of("sales.xlsx"));
+    }
+
+    static void write(Path file) throws IOException {
+        List<Sale> sales = List.of(
+            new Sale("North", LocalDate.of(2026, 1, 5), 1200),
+            new Sale("South", LocalDate.of(2026, 1, 9), 950),
+            new Sale("West", LocalDate.of(2026, 1, 12), 1475));
+
+        SheetGenerator sheet = WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styles -> styles.reset()
+                .withBoldFont()
+                .withFontSize(16)
+                .withFontColor(IndexedColors.DARK_BLUE)
+                .as("title"))
+            .sheet("Sales");
+
+        sheet.nextCell().havingValue("January sales").usingStyle("title");
+
+        // The table starts two rows below the title, and ends at the last cell that was written.
+        sheet.nextRow().nextRow().startTable()
+            .generateCells(List.of("Region", "Date", "Amount"), CellGenerator::havingValue);
+        for (Sale sale : sales) {
+            sheet.nextRow()
+                .nextCell().havingValue(sale.region())
+                .nextCell().havingValue(sale.date()).withDateFormat()
+                .nextCell().havingValue(sale.amount()).withCurrencyFormat();
+        }
+        sheet.endTable(DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build());
+        sheet.autosize(0).autosize(1).autosize(2);
+
+        // The result is an ordinary POI workbook.
+        try (Workbook workbook = sheet.createWorkbook(); OutputStream out = Files.newOutputStream(file)) {
+            workbook.write(out);
+        }
+    }
+}
+```
+
+![A sheet with the title "January sales" in large blue letters, and below it a blue striped table with the columns Region, Date and Amount and three rows.](docs/images/sales.png)
+
+For totals, `sumOfPreviousXRows(3)` sums the three cells above, and `withFormula("AVERAGE(C4:C6)")` takes any formula.
+
+## Quick start: a report from a record
+
+Each annotated record component becomes a column. Annotated fields and methods of a class work as well.
+
+<!-- sample: OrdersQuickStart.java -->
+```java
+import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
+import com.wesleyhome.poi.api.report.ColumnType;
+import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import org.apache.poi.ss.usermodel.Workbook;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+
+public class OrdersQuickStart {
+
+    @Report(sheetName = "Orders", title = "January orders")
+    record Order(
+        @ReportColumn int number,
+        // ${this} is the value of the column, so this links to https://example.com/search?q=USB%20cable
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/search?q=${this}")
+        String product,
+        @ReportColumn(columnHeader = "Ordered on") LocalDate ordered,
+        @ReportColumn(columnType = ColumnType.CURRENCY) double price
+    ) {
+    }
+
+    public static void main(String[] args) throws IOException {
+        write(Path.of("orders.xlsx"));
+    }
+
+    static void write(Path file) throws IOException {
+        List<Order> orders = List.of(
+            new Order(1, "USB cable", LocalDate.of(2026, 1, 5), 12),
+            new Order(2, "Keyboard", LocalDate.of(2026, 1, 9), 80),
+            new Order(3, "Monitor", LocalDate.of(2026, 1, 12), 249));
+
+        try (Workbook workbook = new DefaultReportGenerator()
+                .applyReport(orders, new AnnotatedReportConfiguration<>(Order.class))
+                .create();
+             OutputStream out = Files.newOutputStream(file)) {
+            workbook.write(out);
+        }
+    }
+}
+```
+
+![A sheet with the title "January orders", the smaller line "Orders", and a purple striped table with the columns NUMBER, PRODUCT, Ordered on and PRICE. The three product names are links.](docs/images/orders.png)
+
+`ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
+
+The small line is the description, which is the sheet name unless `@Report` has a `description`. It is left out when it
+would repeat the title. To put several reports into one workbook, call `applyReport` for each before `create()`.
+
+## File formats
+
+| `WorkbookType` | File | Notes |
+| --- | --- | --- |
+| `EXCEL_OPEN` (default) | `.xlsx` | Supports everything. |
+| `EXCEL_STREAM` | `.xlsx` | POI keeps only the latest rows in memory. Tables are left out. |
+| `EXCEL_BIN` | `.xls` | The format of Excel 97 to 2003. Tables are left out. |
+
+The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotated reports always use `EXCEL_OPEN`.
+
+## Good to know
+
+- **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` then
+  names the result `urgent_note`. Call `reset()` first to start a style from nothing.
+- **A style name that does not exist is ignored**, without an error. So `usingStyle("urgent")` does nothing in the case
+  above.
+- **Currency shows whole dollars.** `withCurrencyFormat()` and `ColumnType.CURRENCY` show 12.75 as `$13`. To show cents,
+  use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
+- **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.
+  They return a styler and not the cell, so set the value first.
+- **Tables need proper headers.** The top row of a table must hold different texts, ignoring case, of at most 255
+  characters each, and there must be at least one row below it. A table cannot contain merged cells.
+  `createWorkbook()` fails otherwise.
+- **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow
+  after the last of these, and do not fill gaps before it: first fields and record components in the order of the
+  source, then methods by name.
+- **Links escape their values.** In `urlFormattingText`, a value is escaped unless it is at the very start of the
+  address. Write `${raw:property}` or `${raw:this}` for a value that contains a path, and always for a host or a port.
+- **`.xls` and streaming leave tables out** without an error: the cells are written, but no filter buttons or stripes.
+  Streaming saves memory in POI only, because the builders keep the cells until the workbook is created.
+
+## Examples
+
+`./gradlew :examples:run` writes a workbook for each of these to `examples/build/workbooks`.
+
+- [`Examples`](examples/src/main/java/com/wesleyhome/poi/examples/Examples.java): runs all others, and has a short example of a sheet and of a report on a class.
+- [`ValueExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ValueExamples.java): types of values, formulas, and cells by address.
+- [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, borders and merged cells.
+- [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, and sheets and rows from data.
+- [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, and without colors.
+- [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
+- [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, column order, and columns from methods.
+- [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, and several reports on one or more sheets.
 
 ## Building
 
