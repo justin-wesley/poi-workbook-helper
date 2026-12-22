@@ -132,6 +132,20 @@ class RgbColorTest {
         assertThat(row.getCell(0).getCellStyle().getIndex()).isEqualTo(row.getCell(1).getCellStyle().getIndex());
     }
 
+    @Test
+    void isRemovedByNull() {
+        CellGenerator cell = WorkbookGenerator.createSheet().nextCell().withBackgroundColor(NAVY).withFontColor(NAVY)
+            .withAllBorders(BorderStyle.THIN, NAVY);
+        cell.withBackgroundColor((RgbColor) null).withFontColor((RgbColor) null).withAllBorders(BorderStyle.THIN, (RgbColor) null);
+
+        XSSFCellStyle style = style(saveAndReopen(cell.createWorkbook()).getSheetAt(0), "A1");
+
+        assertThat(style.getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+        assertThat(style.getFont().getXSSFColor()).isNotEqualTo(new XSSFColor(new byte[]{0x1F, 0x4E, 0x79}));
+        assertThat(style.getBorderTop()).isEqualTo(BorderStyle.THIN);
+        assertThat(style.getTopBorderXSSFColor()).isNull();
+    }
+
     @GeneratedParametersTest
     void replacesAnIndexedColorAndTheOtherWayAround(@StringSource(values = {"background", "font", "border"}) String part, boolean rgbLast) {
         CellGenerator cell = WorkbookGenerator.createSheet().nextCell();

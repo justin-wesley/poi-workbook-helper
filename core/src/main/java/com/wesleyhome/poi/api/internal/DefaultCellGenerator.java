@@ -35,6 +35,8 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
     private Float cellWidth;
     /** Each one is put on top of the ones before it. They are looked up when the cell is written. */
     private List<String> cellStyleNames = List.of();
+    /** The number format of the column that this cell sums up, below all other styling, or null. */
+    private String inheritedFormat;
 
     enum GeneratorCellType {
         DATE,
@@ -199,7 +201,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     /** The complete look of the cell: the named styles on top of each other, and its own styling on top of those. */
     private CellStyleSpec look() {
-        CellStyleSpec look = CellStyleSpec.EMPTY;
+        CellStyleSpec look = CellStyleSpec.EMPTY.withNumberFormat(inheritedFormat);
         for (String name : cellStyleNames) {
             CellStyleSpec style = cellStyleManager().getStyle(name);
             if (style == null) {
@@ -359,7 +361,9 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
             int v = (int) (cellWidth * 256);
             cell.getRow().getSheet().setColumnWidth(columnNum, v);
         }
-        if (cellsToMerge <= 0) {
+        if (inheritedFormat != null) {
+            cellStyleManager().applyCellStyle(cell, look());
+        } else if (cellsToMerge <= 0) {
             cellStyleManager().applyCellStyle(cell, cellStyleNames, inlineStyle, this::look);
         }
     }
@@ -394,6 +398,27 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
     @Override
     public boolean hasValue() {
         return cellValue != null;
+    }
+
+    boolean hasDate() {
+        return cellType == DATE || cellType == TIMESTAMP;
+    }
+
+    /** Whether the cell holds this text, or this formula. */
+    boolean contains(String content, boolean formula) {
+        return content.equals(cellValue) && formula == (cellType == GeneratorCellType.FORMULA);
+    }
+
+    String text() {
+        return Objects.toString(cellValue, "");
+    }
+
+    String numberFormat() {
+        return look().numberFormat();
+    }
+
+    void inheritFormat(String numberFormat) {
+        this.inheritedFormat = numberFormat;
     }
 
     private void setDateValue(Cell cell) {

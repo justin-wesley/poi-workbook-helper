@@ -135,6 +135,11 @@ public class DefaultRowGenerator implements RowGenerator {
         return last;
     }
 
+    /** Returns the cell, or null if it was not created yet. */
+    DefaultCellGenerator existingCell(int columnNum) {
+        return cells.get(columnNum);
+    }
+
     /** Adds the columns in which this row has something to see, and those for which it sets the width. */
     void collectColumns(Set<Integer> withValue, Set<Integer> withWidth) {
         for (DefaultCellGenerator cell : cells.values()) {
