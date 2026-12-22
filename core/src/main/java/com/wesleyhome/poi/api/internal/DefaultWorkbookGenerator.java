@@ -6,6 +6,7 @@ import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.streaming.SXSSFFormulaEvaluator;
@@ -179,7 +180,11 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
         try {
             WrittenTables tables = new WrittenTables(workbookType, writtenSheets);
-            writtenSheets.forEach(sheet -> sheet.applySheet(workbook, tables));
+            // All of them before any formula, because an .xls file cannot refer to a sheet that is not there yet.
+            List<Sheet> created = writtenSheets.stream().map(sheet -> sheet.createSheet(workbook)).toList();
+            for (int i = 0; i < created.size(); i++) {
+                writtenSheets.get(i).applySheet(created.get(i), tables);
+            }
         } catch (Throwable e) {
             // Deletes the temporary files of a streamed workbook.
             try {
