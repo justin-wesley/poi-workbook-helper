@@ -254,3 +254,40 @@ Apache POI logs through the Log4j 2 API. Without a logging provider on the class
 ## License
 
 [Apache License 2.0](LICENSE)
+
+## Releasing
+
+For maintainers. Releases go to Maven Central from GitHub Actions, and a published version can never be changed or
+removed.
+
+Set up once:
+
+- An SSH key pair without a passphrase. Its public half is a deploy key of this repository **with write access**, and its
+  private half is the secret `RELEASE_DEPLOY_KEY`. The release pushes its commits and tag with it. If `master` is
+  protected, deploy keys must be allowed to bypass that.
+- The secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` and `SIGNING_KEY_PASSWORD`, which the
+  snapshots use as well.
+- The labels that `pr-changelog.yml` asks for: `build`, `documentation`, `dependencies`, `breaking` and
+  `skip-changelog`, next to GitHub's own `bug` and `enhancement`.
+
+For each release:
+
+1. Finish everything in the milestone that is named after the version, such as `2.0.0`. A release without that
+   milestone, or with open issues in it, stops before it builds anything. Pre-releases such as `2.0.0-RC1` need none.
+2. Check `[Unreleased]` in the [changelog](CHANGELOG.md), which becomes the release notes. A pre-release leaves the entries
+   there for the final version. Change the version in this README, and before 2.0.0 also remove what it and the
+   [migration guide](MIGRATION.md) say about there being no release yet.
+3. Run **Release To Maven Central** from `master` in the Actions tab. Without input it releases the version in
+   `gradle.properties` without `-SNAPSHOT`, and `master` moves on to the next patch version.
+4. Update open pull requests from `master`, or their changelog entries can end up in the released section.
+
+If the run fails, look on the [Central portal](https://central.sonatype.com/publishing/deployments) first. If the version
+is published there, do not run the release again, but finish it by hand. The log of the run shows which steps are missing:
+
+1. Check out the commit that the run started from.
+2. Set `version` in `gradle.properties` to the released version. In the changelog, rename `[Unreleased]` to that version
+   with the date, put an empty `[Unreleased]` above it, and update the links at the end. Commit, and tag the commit, for
+   example `v2.0.0`.
+3. Set `version` to the next snapshot and commit.
+4. Push the tag, and bring both commits to `master`, with a merge if it has moved on.
+5. Create the GitHub release from the tag, with that section of the changelog, and close the milestone.
