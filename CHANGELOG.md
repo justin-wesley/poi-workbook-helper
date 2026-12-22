@@ -11,7 +11,7 @@ build or workbook, with what to do about it), **Added**, **Changed**, **Fixed**,
 
 ### Upgrade notes
 
-The [migration guide](https://github.com/wesleyhome-com/poi-workbook-helper/blob/master/MIGRATION.md)
+The [migration guide](https://github.com/wesleyhome-com/poi-workbook-helper/blob/main/MIGRATION.md)
 covers these with examples, for code written for 1.6.
 
 - **Needs Java 17 and Apache POI 6.0.1** (#1). Remove `ooxml-schemas` from your build.
@@ -135,7 +135,8 @@ covers these with examples, for code written for 1.6.
 
 - No dependencies other than Apache POI. Guava, commons-lang3, commons-text and Lombok are gone (#7).
 - Built with Gradle, tested with JUnit, JaCoCo and PIT, and with runnable examples (#1, #2).
-- Snapshots of `master` are published to Maven Central (#3).
+- Snapshots of `main` are published to Maven Central (#3).
+- The main branch is called `main`, no longer `master` (#8).
 - Javadoc, a changelog and a migration guide (#7).
 
 ## Earlier versions

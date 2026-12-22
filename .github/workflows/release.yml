@@ -9,7 +9,7 @@ on:
         default: ''
         type: string
       next_version:
-        description: 'Version master moves to afterwards, e.g. 2.2.0-SNAPSHOT. Blank: the next patch version, or 2.1.0-SNAPSHOT after a pre-release such as 2.1.0-RC1'
+        description: 'Version main moves to afterwards, e.g. 2.2.0-SNAPSHOT. Blank: the next patch version, or 2.1.0-SNAPSHOT after a pre-release such as 2.1.0-RC1'
         required: false
         default: ''
         type: string
@@ -76,7 +76,7 @@ jobs:
       contents: write
 
     steps:
-      # Unlike this job's token, the deploy key can be allowed to push to a protected master, and its
+      # Unlike this job's token, the deploy key can be allowed to push to a protected main, and its
       # pushes start build-main.yml, which publishes the next snapshot.
       - name: Require the release deploy key
         env:
