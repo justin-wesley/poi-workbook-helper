@@ -126,10 +126,15 @@ covers these with examples, for code written for 1.6.
 ### Fixed
 
 - Formulas in `.xls` files can refer to sheets that are added later. They showed `#REF!`.
-- Array constants in `.xls` files, such as `SUM({1,2,3})`, show their results. Most of them showed `#N/A`, and some a
-  wrong number, such as 7 instead of 21 for `SUM(A9*{1,2})`. Next to several ranges in parentheses, as in
-  `SUM((A1,B2),{1,2})`, they throw, because POI cannot write that. The formula
-  evaluator of POI cannot skip an array in an `IF` of such a file, nor of one that Excel saved.
+- Many formulas with array constants, such as `SUM({1,2,3})`, show their results in `.xls` files. They showed `#N/A` or a
+  wrong number, such as 7 instead of 21 for `SUM(A9*{1,2})`. This is for formulas with only `IF`, `AND`, `OR`, `SUM`,
+  `SUMPRODUCT`, `SUMIF`, `PRODUCT`, `MIN`, `MAX`, `AVERAGE`, `COUNT`, `COUNTA`, `COUNTIF`, `LARGE`, `SMALL`, `MATCH`,
+  `INDEX`, `LOOKUP`, `VLOOKUP`, `HLOOKUP` and operators, and not for every use of them. All others stay as they were and can
+  still show `#N/A` or a wrong number, such as `GCD({4,6})` or `SUM(ROUND({1.26,2.35},1))`. `.xlsx` files are not affected.
+  POI's formula evaluator throws `IllegalStateException: Bad skip distance` where an `IF` of an `.xls` file skips an array,
+  also in files that Excel saved. One such cell makes `evaluateAll()` fail.
+- In `.xls` files, an array constant throws if it has more than 256 columns, or if the same formula combines ranges, as in
+  `SUM((A1,B2),{1,2})`. Excel showed `#N/A` or a wrong number, or could not open the file.
 - Workbooks can be garbage collected. The library kept a reference to every workbook it had styled (#2).
 - Cells, rows and sheets start and end tables where they are, not at the workbook's current cell (#2).
 - `nextCell()`, `startTable()` and `autosize()` work after `cell("B2")` on a new row. They threw a
