@@ -4,6 +4,8 @@ import com.wesleyhome.poi.api.TotalsRowFunction;
 import com.wesleyhome.poi.api.report.annotations.CalculatedColumn;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 
+import java.util.Set;
+
 /** The column that a {@link CalculatedColumn} annotation describes. Its value is the formula, for every record. */
 final class FormulaColumn<T> implements AnnotationColumn<T> {
     private final CalculatedColumn annotation;
@@ -84,6 +86,11 @@ final class FormulaColumn<T> implements AnnotationColumn<T> {
         table.problemOf(annotation.formula(), ColumnPlacement.columnNumber(this)).ifPresent(message -> {
             throw invalid("is wrong. " + message);
         });
+    }
+
+    /** The columns whose values Excel needs to calculate this one. */
+    Set<Integer> neededColumns(FormulaRules.TableOfReport table) {
+        return table.columnsNeededFor(annotation.formula());
     }
 
     private IllegalArgumentException invalid(String problem) {

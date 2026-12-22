@@ -4,6 +4,9 @@ import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
+import com.wesleyhome.poi.api.internal.FormulaLength;
+import com.wesleyhome.poi.api.internal.TableHeaderRules;
 import org.apache.poi.ss.formula.EvaluationCell;
 import org.apache.poi.ss.formula.EvaluationName;
 import org.apache.poi.ss.formula.EvaluationSheet;
@@ -17,9 +20,13 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Optional;
-import java.util.regex.MatchResult;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /** Finds formulas that cannot be read, before the workbook with the tables that they refer to is complete. */
@@ -32,11 +39,16 @@ final class FormulaRules {
         if (formula.contains("[")) {
             return null;
         }
+        String withoutEqualsSign = formula.startsWith("=") ? formula.substring(1) : formula;
+        Optional<String> tooLong = FormulaLength.problemOf(withoutEqualsSign);
+        if (tooLong.isPresent()) {
+            return "has a formula that " + tooLong.get();
+        }
         if (workbook == null) {
             workbook = new AnyNames();
         }
         try {
-            FormulaParser.parse(formula.startsWith("=") ? formula.substring(1) : formula, workbook, FormulaType.CELL, 0);
+            FormulaParser.parse(withoutEqualsSign, workbook, FormulaType.CELL, 0);
             return null;
         } catch (RuntimeException e) {
             // Not only FormulaParseException: a string of more than 255 characters, for one, throws something else.
@@ -48,20 +60,17 @@ final class FormulaRules {
      * The table that a report is going to be.
      *
      * @param tableName the name that was chosen for it, or null
+     * @param totals    what goes below the columns, by their positions in the table
      */
-    record TableOfReport(String sheetName, int headerRow, NavigableMap<Integer, String> headers, String tableName, boolean hasTotals) {
-        /** Texts, and brackets, which can have other brackets inside. An apostrophe in brackets escapes. */
-        private static final Pattern WITHOUT_NAMES = Pattern.compile("\"[^\"]*\"|\\[(?:'.|[^\\[\\]']++|\\[(?:'.|[^\\[\\]']++)*+])*+]");
-        /** Names that are not a function. */
-        private static final Pattern NAME = Pattern.compile("(?<![\\p{L}\\d_.\\\\$])[\\p{L}_\\\\][\\p{L}\\d_.\\\\]*+(?!\\()");
-        private static final Pattern CELL = Pattern.compile("[A-Za-z]{1,3}\\d+");
+    record TableOfReport(String sheetName, int headerRow, NavigableMap<Integer, String> headers, String tableName, Map<Integer, Total> totals) {
+        private static final Pattern IN_BRACKETS = Pattern.compile("\\[((?:'.|[^\\[\\]'])*+)]", Pattern.DOTALL);
 
         /**
          * What the core has against the formula in this column, tried in a workbook with nothing but this table. Nothing if
          * the formula refers to anything else, which later reports may add.
          */
         Optional<String> problemOf(String formula, int column) {
-            if (refersToOthers(formula)) {
+            if (FormulaReferences.of(formula, tableName).toOthers()) {
                 return Optional.empty();
             }
             WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
@@ -70,8 +79,8 @@ final class FormulaRules {
             row.cell(headers.firstKey()).startTable();
             RowGenerator firstRecord = workbook.sheet(sheetName).row(headerRow + 1);
             firstRecord.cell(column).withFormula(formula);
-            TableTotals totals = hasTotals ? TableTotals.labeled("Total") : TableTotals.NONE;
-            firstRecord.cell(headers.lastKey()).endTable(new DefaultTableConfiguration(null, totals, tableName));
+            TableTotals totalsRow = totals.isEmpty() ? TableTotals.NONE : TableTotals.labeled("Total");
+            firstRecord.cell(headers.lastKey()).endTable(new DefaultTableConfiguration(null, totalsRow, tableName));
             try (Workbook ignored = workbook.createWorkbook()) {
                 return Optional.empty();
             } catch (RuntimeException e) {
@@ -81,16 +90,54 @@ final class FormulaRules {
             }
         }
 
-        private boolean refersToOthers(String formula) {
-            String rest = WITHOUT_NAMES.matcher(formula).replaceAll(" ");
-            // A bracket that is left has no other one, which is wrong in any case.
-            return !rest.contains("[") && NAME.matcher(rest).results()
-                .map(MatchResult::group)
-                .anyMatch(name -> !name.equalsIgnoreCase(tableName) && !CELL.matcher(name).matches() && !name.equalsIgnoreCase("TRUE") && !name.equalsIgnoreCase("FALSE"));
+        /** The columns whose values Excel needs to calculate this formula. */
+        Set<Integer> columnsNeededFor(String formula) {
+            Set<Integer> columns = new TreeSet<>();
+            FormulaReferences.of(formula, tableName).toOwnValues().forEach(reference -> columns.addAll(columnsNeededForReference(reference.strip())));
+            return columns;
+        }
+
+        private List<Integer> columnsNeededForReference(String reference) {
+            String text = reference.startsWith("@") ? reference.substring(1).strip() : reference;
+            List<String> names = text.startsWith("[") ? IN_BRACKETS.matcher(text).results().map(match -> match.group(1)).toList()
+                : text.isEmpty() ? List.of() : List.of(text);
+            List<String> parts = names.stream().filter(name -> name.startsWith("#")).map(part -> part.strip().toLowerCase(Locale.ROOT)).toList();
+            List<Integer> columns = columnsBetween(names.subList(parts.size(), names.size()));
+            if (parts.equals(List.of("#headers"))) {
+                return List.of();
+            }
+            if (parts.equals(List.of("#totals"))) {
+                return columns.stream().filter(this::hasTotalOfValues).toList();
+            }
+            return columns;
+        }
+
+        /** All columns if there are no names, and none if one does not exist. */
+        private List<Integer> columnsBetween(List<String> names) {
+            List<Integer> all = List.copyOf(headers.keySet());
+            if (names.isEmpty()) {
+                return all;
+            }
+            int first = positionOf(names.get(0));
+            int last = positionOf(names.get(names.size() - 1));
+            return first < 0 || last < 0 ? List.of() : all.subList(Math.min(first, last), Math.max(first, last) + 1);
+        }
+
+        private int positionOf(String name) {
+            List<String> comparable = headers.values().stream().map(TableHeaderRules::toComparable).toList();
+            String header = name.replaceAll("(?s)'(.)", "$1");
+            int position = comparable.indexOf(TableHeaderRules.toComparable(header));
+            return position >= 0 ? position : comparable.indexOf(TableHeaderRules.toComparable(header.strip()));
+        }
+
+        private boolean hasTotalOfValues(int column) {
+            Total total = totals.get(headers.headMap(column).size());
+            return total != null && total.function() != null;
         }
     }
 
-    /** A workbook with every name that a formula asks for. */
+    /** A workbook with every name
+ that a formula asks for. */
     private static final class AnyNames extends BaseXSSFEvaluationWorkbook {
 
         AnyNames() {

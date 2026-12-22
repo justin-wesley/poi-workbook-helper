@@ -4,6 +4,7 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.TableStyle;
+import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.TotalsRowFunction;
 import com.wesleyhome.poi.api.report.annotations.CalculatedColumn;
 import com.wesleyhome.poi.api.report.annotations.Report;
@@ -17,12 +18,17 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.annotation.Annotation;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class CalculatedColumnTest {
 
@@ -292,5 +298,112 @@ class CalculatedColumnTest {
         assertThatThrownBy(() -> generator.applyReport(List.of(new Single(1)), new WithColumn("Result", "[@Missing]", ColumnType.FORMULA, TotalsRowFunction.NONE)))
             .hasMessageStartingWith("The calculated column 'Result' is wrong. The formula '[@Missing]' in cell B9 on sheet 'Single' refers to the column 'Missing'")
             .hasMessageEndingWith("which has VALUE, Result");
+    }
+
+    private static ReportGenerator applied(Map<String, String> formulasByHeader, TableTotals totals) {
+        List<CalculatedColumn> annotations = formulasByHeader.entrySet().stream()
+            .map(entry -> new WithColumn(entry.getKey(), entry.getValue(), ColumnType.FORMULA, TotalsRowFunction.NONE).annotation).toList();
+        WithColumn report = new WithColumn("", "", ColumnType.FORMULA, TotalsRowFunction.NONE) {
+            @Override
+            List<CalculatedColumn> calculatedColumns() {
+                return annotations;
+            }
+
+            @Override
+            public TableConfiguration getTableConfiguration() {
+                return new DefaultTableConfiguration(TableStyle.NONE).withName("Mine").withTotals(totals);
+            }
+        };
+        return ReportGenerator.createNewWorkbook().applyReport(List.of(new Single(1)), report);
+    }
+
+    private static final TableTotals ALL_TOTALS = TableTotals.NONE.with("VALUE", TotalsRowFunction.SUM).with("Result", TotalsRowFunction.SUM);
+
+    /** Excel reports a circular reference for each of these, and shows no value. */
+    @ParameterizedTest
+    @ValueSource(strings = {"[@Result]+[@VALUE]", "SUM([Result])", "[@[ result ]]*2", "SUM(mine[Result])", "SUM([@[VALUE]:[Result]])", "SUM([[VALUE]:[Result]])",
+        "SUM([[Result]:[VALUE]])", "SUM(Mine)", "SUM([])", "COUNTA([@])", "SUM(Mine[#All])", "SUM([#Data])", "[[#Totals],[Result]]", "SUM([#Totals])", "SUM([[#Data],[#Totals],[Result]])",
+        "ISBLANK([@Result])", "SUM(ROW([Result]),[Result])", "ROW()+[@Result]", "[@Result]+SUM(Later[AMOUNT])", "IF([@VALUE]>1,2,3)+[@Result]", "INDEX([VALUE],[@Result])",
+        "(1+(2))*[@Result]", "\")\"&[@Result]"})
+    void cannotReferToItself(String formula) {
+        assertThatThrownBy(() -> applied(Map.of("Result", formula), ALL_TOTALS)).isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("The calculated column 'Result' refers to itself, which Excel cannot calculate: '" + formula + "'");
+    }
+
+    /** Excel calculates each of these: they need only the place of the column, or another value of it. */
+    @ParameterizedTest
+    @ValueSource(strings = {"[[#Headers],[Result]]", "COLUMNS([#Headers])", "[[#Totals],[VALUE]]", "ROW()-ROW(Mine[[#Headers],[Result]])", "ROWS([Result])", "ROW( [@Result])", "COLUMN([Result])",
+        "COLUMNS([[VALUE]:[Result]])", "ROWS(Mine)", "CELL(\"row\",[@Result])", "SUM(OFFSET([@Result],0,-1))", "IF([@VALUE]>0,1,[@Result])", "IFERROR(1,SUM([Result]))",
+        "IF(ROW()=ROW(Mine[[#Headers],[Result]])+1,[@VALUE],INDEX([Result],ROW()-ROW(Mine[[#Headers],[Result]])-1)+[@VALUE])",
+        "[@VALUE]&\"[@Result]\"", "ISREF([Result])"})
+    void canReferToItsPlaceAndToOtherRows(String formula) {
+        assertThat(cell(generate(applied(Map.of("Result", formula), ALL_TOTALS)).getSheetAt(0), "B4").getCellType()).isEqualTo(CellType.FORMULA);
+    }
+
+    /** The total of a column needs its values, but a label or no total does not. */
+    @ParameterizedTest
+    @ValueSource(strings = {"[[#Totals],[Result]]&\"\"", "COUNTA([#Totals])"})
+    void canReferToItsTotalsRowWithoutATotal(String formula) {
+        TableTotals totals = TableTotals.NONE.with("VALUE", TotalsRowFunction.SUM);
+
+        assertThatCode(() -> applied(Map.of("Result", formula), totals)).doesNotThrowAnyException();
+        assertThatCode(() -> applied(Map.of("Result", formula), totals.withLabel("Result", "x"))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void cannotReferToEachOtherInACircle() {
+        Map<String, String> formulas = new LinkedHashMap<>();
+        formulas.put("Before", "[@First]");
+        formulas.put("First", "[@VALUE]+[@Second]");
+        formulas.put("Second", "[@VALUE]+SUM([Third])+SUM(Later[AMOUNT])");
+        formulas.put("Third", "[@VALUE]+[@First]");
+
+        assertThatThrownBy(() -> applied(formulas, TableTotals.NONE)).isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("The calculated columns 'First', 'Second', 'Third' refer to each other in a circle, which Excel cannot calculate");
+    }
+
+    /** Each column refers to all before it, which are 2^40 ways from the last to the first. */
+    @Test
+    void canReferToTheSameColumnInManyWays() {
+        Map<String, String> formulas = new LinkedHashMap<>();
+        formulas.put("C0", "[@VALUE]");
+        for (int i = 1; i <= 40; i++) {
+            formulas.put("C" + i, "SUM([@[C0]:[C" + (i - 1) + "]])");
+        }
+
+        assertTimeoutPreemptively(Duration.ofSeconds(60), () -> applied(formulas, TableTotals.NONE));
+    }
+
+    /** XFD is the last column, and 1048576 the last row. */
+    @ParameterizedTest
+    @ValueSource(strings = {"XYZ2026", "Q20261231", "XFE1", "A1048577", "A0", "Q1"})
+    void canReferToALaterTableWhoseNameLooksLikeACell(String name) {
+        assertThatCode(() -> applied("[@VALUE]*SUM(" + name + "[AMOUNT])")).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"XYZ2026", "Q20261231", "XFE1", "A1048577"})
+    void canCountTheRowsOfALaterTableWhoseNameLooksLikeACell(String name) {
+        assertThatCode(() -> applied("[@VALUE]*ROWS(" + name + ")")).doesNotThrowAnyException();
+    }
+
+    /** The value of the annotation is known, so its problem is not one of a record. */
+    @ParameterizedTest
+    @EnumSource(value = ColumnType.class, names = {"FORMULA", "CURRENCY"})
+    void isWrongAsAWholeAndNotInOneRecord(ColumnType type) {
+        assertThatThrownBy(() -> applied("Result", "SUM(1", type, TotalsRowFunction.NONE)).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageStartingWith("The calculated column 'Result' has a formula that cannot be read: 'SUM(1'");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"+1", "+[@VALUE]"})
+    void cannotBeLongerThanExcelReads(String part) {
+        assertThatThrownBy(() -> applied("1" + part.repeat(4096))).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageStartingWith("The calculated column 'Result'").hasMessageContaining("but Excel can read only 8192").hasMessageNotContainingAny(part.repeat(300));
+    }
+
+    @Test
+    void canBeAsLongAsExcelReadsWithoutTheEqualsSign() {
+        assertThat(cell(generate(applied("=1" + "+1".repeat(4095) + " ")).getSheetAt(0), "B4").getCellFormula()).hasSize(8192);
     }
 }
