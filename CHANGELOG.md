@@ -46,8 +46,9 @@ covers these with examples, for code written for 1.6.
 - **`TEXT` columns of reports write text and `FORMULA` columns write formulas** (#2). Both wrote the value
   as it was.
 - **Report columns without an identifier follow the declaration order** (#2), inherited ones first.
-- **Two sheet names that Excel would make the same throw** (#2), also if they differ only in case or in an invisible
+- **Two names for `sheet(...)` that Excel would make the same throw** (#2), also if they differ only in case or in an invisible
   character, or are "Straße" and "Strasse". They used to share a sheet, or failed later.
+  Reports with such names share a sheet, below each other.
 - **`ReportGenerator.createReport(rows, Order.class).createWorkbook()`** replaces `new DefaultReportGenerator()`, and
   report configurations override getters such as `getReportTitle` rather than `initializeReportTitle`.
 - **A report without a description has no row for it.** It repeated the sheet name.

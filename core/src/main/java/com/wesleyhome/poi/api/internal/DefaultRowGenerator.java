@@ -123,7 +123,7 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellStyler cellStyler() {
-        return this.sheetGenerator.cellStyler();
+        return new DefaultCellStyler(cellStyleManager);
     }
 
     /** The last of the cells with a value that follow each other without a gap, starting at the column. */

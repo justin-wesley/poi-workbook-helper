@@ -169,8 +169,9 @@ These throw in `applyReport(...)`, before anything of the report is written.
   unless it is marked as raw. See [Links](#links).
 - **A text of more than 32,767 characters.** `create()` used to throw for these, without naming the property and the
   record.
-- **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Those with a `[` can refer to a table
-  that comes later, so `createWorkbook()` checks them.
+- **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Those with a `[` are only checked by
+  `createWorkbook()`, because the table that they refer to may be added later. It has to be on an earlier sheet: POI cannot
+  read a reference to the report's own table, or to another one on the same or a later sheet.
 - **A title or description style that does not exist** in the report. See [Named styles](#named-styles-belong-to-one-workbook).
 - **More records than there are rows** below the header in Excel, which has 1,048,576.
 

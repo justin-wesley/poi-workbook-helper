@@ -15,6 +15,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
@@ -273,6 +274,31 @@ class ReportStylesTest {
             assertThat(cell(sheet, "A5").getCellStyle().getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
             assertThat(cell(sheet, "A11").getCellStyle().getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
         }
+    }
+
+    @Test
+    void definesStylesForTheReportThatACellBelongsTo() {
+        AtomicReference<CellGenerator> kept = new AtomicReference<>();
+        ReportGenerator generator = ReportGenerator.createNewWorkbook()
+            .applyReport(List.of(new Row(1.5)), new AnnotatedReportConfiguration<>(Row.class) {
+                @Override
+                public String getReportSheetName() {
+                    return "First";
+                }
+
+                @Override
+                public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<Row> column, Object value) {
+                    kept.set(cell);
+                    return super.applyStyleAndValueToCell(cell, column, value).usingStyle("MINE");
+                }
+            })
+            .applyReport(List.of(new Row(1.5)), naming("Second", "MINE", IndexedColors.RED, "MINE"));
+
+        kept.get().cellStyler().withBackgroundColor(IndexedColors.GREEN).as("MINE");
+
+        XSSFWorkbook workbook = generate(generator);
+        assertThat(cell(workbook.getSheet("First"), "A5").getCellStyle().getFillForegroundColor()).isEqualTo(IndexedColors.GREEN.getIndex());
+        assertThat(cell(workbook.getSheet("Second"), "A5").getCellStyle().getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
     }
 
     /** Excel allows 64,000 styles in a workbook. */
