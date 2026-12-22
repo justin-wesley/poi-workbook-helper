@@ -1,6 +1,6 @@
 package com.wesleyhome.poi.api.internal;
 
-import com.wesleyhome.poi.api.TableTotals.Total;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -65,7 +65,8 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
     /** The values of a column, as far as they are needed. */
     private static final class Column {
         private final TotalsRowFunction function;
-        private boolean known = true;
+        private boolean formulas;
+        private boolean errors;
         private int notBlank;
         private int numbers;
         private double sum;
@@ -84,7 +85,9 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
             }
             notBlank++;
             if (cell.getCellType() == CellType.FORMULA) {
-                known = false;
+                formulas = true;
+            } else if (cell.getCellType() == CellType.ERROR) {
+                errors = true;
             } else if (cell.getCellType() == CellType.NUMERIC) {
                 double value = cell.getNumericCellValue();
                 numbers++;
@@ -98,13 +101,16 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
             }
         }
 
-        /** Empty if only Excel knows the result, or if it is an error. */
+        /** Empty if only Excel knows the result, or if it is an error. Excel ignores formulas that are a SUBTOTAL themselves. */
         OptionalDouble result() {
+            if (formulas) {
+                return OptionalDouble.empty();
+            }
             if (function == TotalsRowFunction.COUNT) {
                 return OptionalDouble.of(notBlank);
             }
             int needed = function == TotalsRowFunction.AVERAGE ? 1 : function == TotalsRowFunction.STD_DEV ? 2 : 0;
-            if (!known || numbers < needed) {
+            if (errors || numbers < needed) {
                 return OptionalDouble.empty();
             }
             return OptionalDouble.of(switch (function) {

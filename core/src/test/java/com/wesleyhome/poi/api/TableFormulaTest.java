@@ -151,12 +151,13 @@ class TableFormulaTest {
         assertThat(cell(workbook, "Data", "B3").getCellFormula()).isEqualTo(formula.replace("SUM(", "SUBTOTAL(109,"));
     }
 
-    @Test
-    void worksInTheTotalsRow() {
+    @ParameterizedTest
+    @ValueSource(strings = {"=MAX([Amount])", "MAX(Sales[Amount])"})
+    void workInTheTotalsRow(String formula) {
         SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
         sheet.startTable().generateCells(List.of("Item", "Amount"), CellGenerator::havingValue)
             .nextRow().generateCells(List.of("Paper", 7), CellGenerator::havingValue)
-            .endTable(SALES.withTotals(TableTotals.labeled("Highest").withFormula("Amount", "=MAX([Amount])")));
+            .endTable(SALES.withTotals(TableTotals.labeled("Highest").withFormula("Amount", formula)));
 
         Workbook workbook = saveAndReopen(sheet.createWorkbook());
 

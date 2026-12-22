@@ -4,7 +4,8 @@ import java.util.regex.Pattern;
 
 /**
  * Any color, for where the {@link org.apache.poi.ss.usermodel.IndexedColors} of Excel are not enough. The old file format
- * of {@link WorkbookType#EXCEL_BIN} has only 56 colors, so there it becomes the nearest one of these.
+ * of {@link WorkbookType#EXCEL_BIN} has only 56 colors, so there it becomes the nearest one of these. Thousands of different
+ * backgrounds in one workbook take POI many seconds.
  *
  * <pre>{@code cell.withBackgroundColor(RgbColor.of("#1F4E79"));}</pre>
  *

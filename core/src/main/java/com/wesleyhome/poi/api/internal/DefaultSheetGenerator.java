@@ -1,8 +1,9 @@
 package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.*;
-import com.wesleyhome.poi.api.TableTotals.Total;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.formula.FormulaParseException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -109,13 +110,23 @@ public class DefaultSheetGenerator implements SheetGenerator {
     void addTable(Table table) {
         CellRangeAddress range = table.range();
         SortedMap<Integer, Total> totals = new TreeMap<>();
-        table.configuration().getTotals().resolve(headersOf(table))
+        List<String> headers = headersOf(table);
+        ((DefaultTableTotals) table.configuration().getTotals()).resolve(headers)
             .forEach((position, total) -> totals.put(range.getFirstColumn() + position, total));
         if (totals.isEmpty()) {
             tables.add(table);
             return;
         }
         checkHasData(table);
+        int lastRow = getWorkbookType() == WorkbookType.EXCEL_BIN ? SpreadsheetVersion.EXCEL97.getLastRowIndex() : SpreadsheetVersion.EXCEL2007.getLastRowIndex();
+        if (range.getLastRow() == lastRow) {
+            throw invalidTable(table, String.format("needs a row below it for its totals, but row %d is the last one", lastRow + 1));
+        }
+        if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
+            totals.forEach((column, total) -> Optional.ofNullable(total.label()).flatMap(TableHeaderRules::problemOfLabel).ifPresent(problem -> {
+                throw invalidTable(table, String.format("cannot have the label below '%s', which %s", headers.get(column - range.getFirstColumn()), problem));
+            }));
+        }
         TotalsRow totalsRow = new TotalsRow(range.getLastRow() + 1, totals);
         for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
             DefaultCellGenerator below = existingCell(totalsRow.rowNum(), column);

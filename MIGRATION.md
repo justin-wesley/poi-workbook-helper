@@ -69,6 +69,11 @@ Most calls compile unchanged. These do not:
   cell.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
   ```
 
+- **The totals functions of a table are written.** In 1.6, a list of functions in `DefaultTableConfiguration` had no
+  effect. In 2.0 it adds a totals row below the table, so the next row is one further down, and it throws if there is
+  something below the table already or if there are more functions than columns. Leave the list out for no totals row.
+- **`getTotals()` replaces `getTotalRowFunctions()`** in a `TableConfiguration` of your own. Overriding the old one has
+  no effect, as in 1.6. Return `TableTotals.of(functions)` for a function per column.
 - **`null` as a color** is ambiguous, because colors can also be an `RgbColor`. Leave the call out if it did nothing, or
   write for example `withTopBorder(BorderStyle.THIN, (IndexedColors) null)` for a line in the default color.
 

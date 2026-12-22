@@ -187,8 +187,9 @@ public class CellStyleManager {
         ifSet(look.wrappedText(), style::setWrapText);
         ifSet(look.numberFormat(), format -> style.setDataFormat(workbook.createDataFormat().getFormat(format)));
         ifSet(look.background(), background -> {
-            background.color().apply(style::setFillForegroundColor, color -> ((XSSFCellStyle) style).setFillForegroundColor(color));
+            // The other way round, POI adds a fill for the color without the pattern as well, and it searches all of them each time.
             style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            background.color().apply(style::setFillForegroundColor, color -> ((XSSFCellStyle) style).setFillForegroundColor(color));
         });
         if (!look.font().equals(CellStyleSpec.Font.EMPTY)) {
             style.setFont(getFont(workbook, look.font()));
