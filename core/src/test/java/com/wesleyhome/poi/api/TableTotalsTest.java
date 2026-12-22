@@ -2,6 +2,7 @@ package com.wesleyhome.poi.api;
 
 import com.wesleyhome.poi.api.TableTotals.Total;
 import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import org.apache.poi.ss.formula.FormulaParseException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -31,6 +32,7 @@ import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.MAX;
 import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.NONE;
 import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.SUM;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.data.Offset.offset;
@@ -268,6 +270,35 @@ class TableTotalsTest {
 
         assertThatIllegalArgumentException().isThrownBy(sheet::createWorkbook).withMessageContaining("A1:C5")
             .withMessageContaining(cell + " cannot");
+    }
+
+    @Test
+    void belongToTheirColumnsWhereverTheTableStarts() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet();
+        sheet.cell("C3").startTable().havingValue("a").nextCell().havingValue("b").nextCell().havingValue("c");
+        sheet.cell("C4").havingValue(1);
+        sheet.cell("D4").havingValue(2);
+        sheet.cell("E4").havingValue(3).withNumericFormat();
+        // The last value decides about the format, and not the blank cell below it.
+        sheet.cell("E5").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.labeled("All").withFormula(1, "D4*2").with("c", TotalsRowFunction.STD_DEV));
+
+        XSSFSheet written = (XSSFSheet) reopened(sheet);
+
+        CTTableColumn[] columns = written.getTables().get(0).getCTTable().getTableColumns().getTableColumnArray();
+        assertThat(columns[0].getTotalsRowLabel()).isEqualTo("All");
+        assertThat(columns[1].getTotalsRowFormula().getStringValue()).isEqualTo("D4*2");
+        assertThat(columns[2].getTotalsRowFunction()).hasToString("stdDev");
+        assertThat(convertToCell(written, "E6").getCellFormula()).isEqualTo("SUBTOTAL(107,Table1[c])");
+        assertThat(convertToCell(written, "E6").getCellStyle().getDataFormatString()).isEqualTo("#,##0.00");
+    }
+
+    @Test
+    void doNotTurnOffTheCheckOfOtherFormulas() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
+        sheet.endTable(TABLE_STYLE_MEDIUM_2, AMOUNTS);
+        sheet.sheet("Later").nextCell().withFormula("SUM(");
+
+        assertThatExceptionOfType(FormulaParseException.class).isThrownBy(sheet::createWorkbook);
     }
 
     /** The formula that a label looks like is not the label. */

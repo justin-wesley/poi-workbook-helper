@@ -133,6 +133,20 @@ class RgbColorTest {
     }
 
     @Test
+    void goesOnlyToTheCellsAtTheEdgeOfARange() throws IOException {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cellStyler().withAllBorders(BorderStyle.THIN, NAVY).as("box");
+        try (Workbook workbook = generator.createWorkbook()) {
+            Sheet sheet = workbook.getSheetAt(0);
+            generator.cellStyler().applyCellStyle(CellRangeAddress.valueOf("B2:E5"), sheet, "box");
+
+            assertThat(sheet.getRow(2)).extracting(cell -> cell.getAddress().formatAsString()).containsExactly("B3", "E3");
+            assertThat(sheet.getRow(1)).hasSize(4);
+            assertThat(sheet.getRow(4)).hasSize(4);
+        }
+    }
+
+    @Test
     void isRemovedByNull() {
         CellGenerator cell = WorkbookGenerator.createSheet().nextCell().withBackgroundColor(NAVY).withFontColor(NAVY)
             .withAllBorders(BorderStyle.THIN, NAVY);
