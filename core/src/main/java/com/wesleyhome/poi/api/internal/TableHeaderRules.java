@@ -41,7 +41,7 @@ public final class TableHeaderRules {
         return Optional.empty();
     }
 
-    private static String decode(String header) {
+    static String decode(String header) {
         return ESCAPED_CHARACTER.matcher(header)
             .replaceAll(escaped -> Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(escaped.group(1), 16))));
     }

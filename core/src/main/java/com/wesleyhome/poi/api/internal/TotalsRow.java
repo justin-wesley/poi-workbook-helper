@@ -47,7 +47,7 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
         }
 
         void readOrFill(Row row) {
-            if (row.getRowNum() > table.range().getFirstRow() && row.getRowNum() <= table.range().getLastRow()) {
+            if (table.hasData(row.getRowNum())) {
                 columns.forEach((column, values) -> values.add(row.getCell(column)));
             } else if (row.getRowNum() == table.totals().rowNum()) {
                 columns.forEach((column, values) -> fill(row.getCell(column), values));
