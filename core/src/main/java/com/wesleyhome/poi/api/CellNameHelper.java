@@ -10,7 +10,7 @@ import static org.apache.poi.ss.util.CellReference.convertColStringToIndex;
 
 public final class CellNameHelper {
 
-    private static final String CELL_REGEX = "([A-Za-z]{1,2})(\\d+)";
+    private static final String CELL_REGEX = "([A-Za-z]{1,3})(\\d+)";
     public static final Pattern CELL_PATTERN = Pattern.compile(CELL_REGEX);
 
     public static Cell convertToCell(Sheet sheet, String cellCoordinates){

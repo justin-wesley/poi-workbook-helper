@@ -80,7 +80,7 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellGenerator nextCell() {
-        return this.workingCell = cell(getNextColumnNum());
+        return cell(getNextColumnNum());
     }
 
     @Override
@@ -105,7 +105,9 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellGenerator cell(int columnNum) {
-        return cells.computeIfAbsent(columnNum, colNum-> new DefaultCellGenerator(this, colNum));
+        DefaultCellGenerator cell = cells.computeIfAbsent(columnNum, colNum-> new DefaultCellGenerator(this, colNum));
+        this.workingCell = cell;
+        return cell;
     }
 
     @Override

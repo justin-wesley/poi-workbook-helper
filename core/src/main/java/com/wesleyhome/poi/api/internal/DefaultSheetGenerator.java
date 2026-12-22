@@ -4,6 +4,7 @@ import com.wesleyhome.poi.api.*;
 import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFTable;
 import org.apache.poi.xssf.usermodel.XSSFTableStyleInfo;
@@ -154,6 +155,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     public void applySheet(Workbook workbook, Map<Table, TableConfiguration> tables, AtomicInteger tableCount) {
         Sheet sheet = workbook.createSheet(this.sheetName);
+        if (sheet instanceof SXSSFSheet) {
+            // A streamed sheet can only measure the rows that are written after this.
+            ((SXSSFSheet) sheet).trackColumnsForAutoSizing(autosizeColumns);
+        }
         rows.values()
             .forEach(rowGen -> rowGen.applyRow(sheet));
         autosizeColumns.forEach(colNum -> sheet.autoSizeColumn(colNum, true));

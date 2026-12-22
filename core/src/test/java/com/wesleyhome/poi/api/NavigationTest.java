@@ -1,0 +1,181 @@
+package com.wesleyhome.poi.api;
+
+import com.wesleyhome.poi.api.creator.WorkbookCreator;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.io.IOException;
+import java.util.List;
+
+import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
+import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+/** Moving between workbook, sheets, rows and cells while generating. */
+class NavigationTest {
+
+    @ParameterizedTest
+    @CsvSource({"EXCEL_BIN,xls", "EXCEL_OPEN,xlsx", "EXCEL_STREAM,xlsx"})
+    void createsTheKindOfWorkbookAskedFor(WorkbookType type, String extension) throws IOException {
+        Class<?> expected = switch (type) {
+            case EXCEL_BIN -> HSSFWorkbook.class;
+            case EXCEL_OPEN -> XSSFWorkbook.class;
+            case EXCEL_STREAM -> SXSSFWorkbook.class;
+        };
+        CellGenerator cell = WorkbookGenerator.createNewWorkbook(type).sheet().nextCell();
+
+        assertThat(type.getFileExtension()).isEqualTo(extension);
+        assertThat(cell.getWorkbookType()).isEqualTo(type);
+        try (Workbook workbook = cell.createWorkbook()) {
+            assertThat(workbook).isInstanceOf(expected);
+        }
+    }
+
+    @Test
+    void createsSheetsWithOrWithoutANameAndType() {
+        assertThat(onlySheet(WorkbookGenerator.createSheet())).isEqualTo("Sheet1");
+        assertThat(onlySheet(WorkbookGenerator.createNewWorkbook().sheet())).isEqualTo("Sheet1");
+        assertThat(onlySheet(WorkbookGenerator.createSheet("Named"))).isEqualTo("Named");
+        assertThat(onlySheet(WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN))).isEqualTo("Sheet1");
+        assertThat(onlySheet(WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN, "Named"))).isEqualTo("Named");
+        assertThat(onlySheet(WorkbookGenerator.createSheet().withSheetName("Renamed"))).isEqualTo("Renamed");
+    }
+
+    @Test
+    void continuesAfterACellThatWasAddressedDirectly() {
+        Sheet sheet = build(WorkbookGenerator.createSheet()
+            .cell("C3").havingValue(1).nextCell().havingValue(2)
+            .nextRow().cell(4).havingValue(3).nextCell().havingValue(4));
+
+        assertThat(convertToCell(sheet, "C3").getNumericCellValue()).isEqualTo(1);
+        assertThat(convertToCell(sheet, "D3").getNumericCellValue()).isEqualTo(2);
+        assertThat(convertToCell(sheet, "E4").getNumericCellValue()).isEqualTo(3);
+        assertThat(convertToCell(sheet, "F4").getNumericCellValue()).isEqualTo(4);
+    }
+
+    @Test
+    void staysOnTheCurrentRowAfterASum() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.nextCell().havingValue(1)
+            .nextRow().nextCell().havingValue(2)
+            .nextRow().nextCell().sumOfPreviousXRows(2);
+
+        assertThat(generator.rowNum()).isEqualTo(2);
+        generator.nextCell().havingValue("total");
+        Sheet sheet = build(generator);
+        assertThat(convertToCell(sheet, "A3").getCellFormula()).isEqualTo("SUM(A1:A2)");
+        assertThat(convertToCell(sheet, "B3").getStringCellValue()).isEqualTo("total");
+    }
+
+    @Test
+    void returnsTheSameCellForTheSameAddress() {
+        CellGenerator cell = WorkbookGenerator.createSheet().cell("B2");
+
+        assertThat(cell.cell("B2")).isSameAs(cell);
+        assertThat(cell.cell(1, 1)).isSameAs(cell);
+        assertThat(cell.row(1).cell(1)).isSameAs(cell);
+        assertThat(cell.cell()).isSameAs(cell);
+        assertThat(cell.row().cell()).isSameAs(cell);
+        assertThat(cell.sheet().cell()).isSameAs(cell);
+        assertThat(cell.workbook().cell()).isSameAs(cell);
+        assertThat(cell.workbook().cell(1, 1)).isSameAs(cell);
+        assertThat(cell.workbook().row().cell()).isSameAs(cell);
+        assertThat(cell.workbook().row(1).cell()).isSameAs(cell);
+    }
+
+    @Test
+    void reportsTheCurrentPositionAtEveryLevel() {
+        CellGenerator cell = WorkbookGenerator.createSheet().cell("C5");
+
+        for (var level : List.of(cell, cell.row(), cell.sheet(), cell.workbook())) {
+            assertThat(level.rowNum()).isEqualTo(4);
+            assertThat(level.columnNum()).isEqualTo(2);
+        }
+        assertThat(cell.cellAddress().formatAsString()).isEqualTo("C5");
+        assertThat(cell.rangeAddress(9, 3)).isEqualTo(CellRangeAddress.valueOf("C5:D10"));
+    }
+
+    @Test
+    void keepsTheCellWhenItsColumnIsSizedOrHidden() {
+        CellGenerator cell = WorkbookGenerator.createSheet().cell("A1");
+        cell.cell("B2");
+
+        assertThat(cell.autosize()).isSameAs(cell);
+        assertThat(cell.hide()).isSameAs(cell);
+    }
+
+    @Test
+    void movesOnFromTheWorkbook() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        generator.sheet("Data");
+        generator.nextRow();
+        generator.nextCell().havingValue("a");
+        generator.nextCell().havingValue("b");
+        generator.nextRow().nextCell().havingValue("c");
+
+        Sheet sheet = build(generator.sheet());
+        assertThat(convertToCell(sheet, "B1").getStringCellValue()).isEqualTo("b");
+        assertThat(convertToCell(sheet, "A2").getStringCellValue()).isEqualTo("c");
+    }
+
+    @Test
+    void switchesBetweenSheetsFromAnyLevel() {
+        CellGenerator cell = WorkbookGenerator.createSheet("One").nextCell().havingValue(1);
+        cell.sheet("Two").nextCell().havingValue(2);
+        cell.row().sheet("One").nextCell().havingValue(11);
+        cell.sheet().sheet("Two").nextCell().havingValue(22);
+
+        Workbook workbook = saveAndReopen(cell.createWorkbook());
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
+        assertThat(convertToCell(workbook.getSheet("One"), "B1").getNumericCellValue()).isEqualTo(11);
+        assertThat(convertToCell(workbook.getSheet("Two"), "B1").getNumericCellValue()).isEqualTo(22);
+    }
+
+    @Test
+    void addressesColumnsUpToTheLastOne() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cell("AAA1").havingValue("AAA");
+        generator.cell("xfd1048576").havingValue("last");
+
+        Sheet sheet = build(generator);
+        assertThat(sheet.getRow(0).getCell(702).getStringCellValue()).isEqualTo("AAA");
+        assertThat(sheet.getRow(1048575).getCell(16383).getStringCellValue()).isEqualTo("last");
+    }
+
+    @Test
+    void rejectsTextThatIsNotACellName() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.cell("3C")).withMessageContaining("3C");
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.cell("AAAA1")).withMessageContaining("AAAA1");
+    }
+
+    @Test
+    void describesItselfByItsContent() {
+        CellGenerator cell = WorkbookGenerator.createSheet("Data").nextCell().havingValue("a")
+            .nextCell().havingValue("b");
+
+        assertThat(cell).hasToString("[B1]->b");
+        assertThat(cell.row()).hasToString("[A1]->a,[B1]->b");
+        assertThat(cell.sheet()).hasToString("Data");
+        assertThat(cell.workbook()).hasToString("Data");
+    }
+
+    private static Sheet build(WorkbookCreator generator) {
+        return saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+    }
+
+    private static String onlySheet(SheetGenerator generator) {
+        Workbook workbook = saveAndReopen(generator.createWorkbook());
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+        return workbook.getSheetName(0);
+    }
+}

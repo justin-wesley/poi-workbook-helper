@@ -4,6 +4,8 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.List;
 
@@ -61,9 +63,10 @@ class LayoutTest {
         assertThat(convertToCell(sheet, "B2").getStringCellValue()).isEqualTo("d");
     }
 
-    @Test
-    void sizesAndHidesRowsAndColumns() {
-        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void sizesAndHidesRowsAndColumns(WorkbookType type) {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet(type)
             .nextRow().height(30)
             .nextCell().havingValue("fixed").cellWidth(25)
             .nextCell().havingValue("hidden").hide()
@@ -74,6 +77,17 @@ class LayoutTest {
         assertThat(sheet.getColumnWidth(0)).isEqualTo(25 * 256);
         assertThat(sheet.isColumnHidden(1)).isTrue();
         assertThat(sheet.getColumnWidth(2)).isGreaterThan(sheet.getDefaultColumnWidth() * 256);
+    }
+
+    @Test
+    void sizesAndHidesColumnsOfTheSheet() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .autosize(0).hide(1)
+            .nextCell().havingValue("a value much wider than the default column")
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isGreaterThan(sheet.getDefaultColumnWidth() * 256);
+        assertThat(sheet.isColumnHidden(1)).isTrue();
     }
 
     @Test

@@ -8,8 +8,6 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellUtil;
 
 import java.sql.Timestamp;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.time.*;
 import java.util.Date;
 import java.util.Objects;
@@ -120,12 +118,14 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator autosize() {
-        return this.row().sheet().autosize(this.columnNum).cell();
+        this.sheet().autosize(this.columnNum);
+        return this;
     }
 
     @Override
     public CellGenerator hide() {
-        return this.row().sheet().hide(this.columnNum).cell();
+        this.sheet().hide(this.columnNum);
+        return this;
     }
 
     @Override
@@ -198,7 +198,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         int columnNum = this.columnNum;
         int startRow = teamRowNum - numberOfRows;
         int endRow = teamRowNum - 1;
-        CellRangeAddress cellAddress = cell(startRow, columnNum).rangeAddress(endRow, columnNum);
+        CellRangeAddress cellAddress = new CellRangeAddress(startRow, endRow, columnNum, columnNum);
         String cellRange = formatCellRange(cellAddress);
         return withFormula("SUM(%s)", cellRange);
     }
@@ -210,7 +210,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator withFormula(String formulaTemplate, Object... args) {
-        this.cellValue = String.format(formulaTemplate, args);
+        this.cellValue = args.length == 0 ? formulaTemplate : String.format(formulaTemplate, args);
         this.cellType = GeneratorCellType.FORMULA;
         return this;
     }
@@ -418,7 +418,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
                 case TIMESTAMP:
                 case DATE:
                     cell.setCellType(CellType.NUMERIC);
-                    cell.setCellValue(getDateValue());
+                    setDateValue(cell);
                     break;
                 case INTEGER:
                 case NUMERIC:
@@ -495,27 +495,14 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         return Double.NaN;
     }
 
-    private Date getDateValue() {
-        if (cellValue instanceof Date) {
-            return (Date) cellValue;
-        }
+    private void setDateValue(Cell cell) {
         if (cellValue instanceof LocalDate) {
-            LocalDate localDate = (LocalDate) cellValue;
-            return java.sql.Date.valueOf(localDate);
+            cell.setCellValue((LocalDate) cellValue);
+        } else if (cellValue instanceof LocalDateTime) {
+            cell.setCellValue((LocalDateTime) cellValue);
+        } else {
+            cell.setCellValue((Date) cellValue);
         }
-        if (cellValue instanceof LocalDateTime) {
-            LocalDateTime localDateTime = (LocalDateTime) cellValue;
-            return java.sql.Timestamp.valueOf(localDateTime);
-        }
-        if (cellValue instanceof String) {
-            String stringValue = (String) cellValue;
-            try {
-                return new SimpleDateFormat("MM/dd/yyyy").parse(stringValue);
-            } catch (ParseException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        return null;
     }
 
     @Override
