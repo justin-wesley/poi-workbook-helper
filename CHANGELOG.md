@@ -30,7 +30,7 @@ covers these with examples, for code written for 1.6.
   variable were independent, and a change in a statement of its own was lost. Start each style with `usingStyle` (#7).
 - **`cellStyler()` returns a new styler every time**, so nothing carries over from one `generateStyles` to the next. Keep
   it in a variable to define a style in several steps (#7).
-- **`null` as a color needs a type**, because colors can also be an `RgbColor`: `withFontColor((IndexedColors) null)`.
+- **`null` as a color needs a type**, because colors can also be an `RgbColor`: `withFontColor((IndexedColors) null)` (#8).
 - **`reset()` and `mergeWith` change the styler** that they are called on, like all styling. They returned another one (#7).
 - **A style name that does not exist throws**, in `createWorkbook()` for a cell and right away on `CellStyler` (#7).
 - **Styling a cell returns the cell** and not a `CellStyler`, so that a value or `nextCell()` can follow (#7).
@@ -39,7 +39,7 @@ covers these with examples, for code written for 1.6.
   `Hyperlink` is the record `Link` there. `DefaultTableConfiguration` is a record without a builder (#7).
 - **`CellStyler` lost `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`**, and `ExtendedCellStyle` is gone (#7).
 - **Functions in a `DefaultTableConfiguration` add a totals row** below the table. They had no effect. `getTotals()`
-  replaces `getTotalRowFunctions()` of `TableConfiguration`.
+  replaces `getTotalRowFunctions()` of `TableConfiguration` (#8).
 - **Font sizes that Excel does not open throw**, which are those below 1 and above 409 (#7).
 - **`withSheetName` renames the sheet**, so that `sheet(name)` finds it by the new name only (#7).
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
@@ -63,14 +63,14 @@ covers these with examples, for code written for 1.6.
 
 - Names for tables, such as `new DefaultTableConfiguration(style).withName("Sales")`, and formulas that refer to tables, such as
   `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table. `@Report(tableName = "Orders")` does it for a
-  report.
-- Banding of ranges that are not tables, such as `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))`.
+  report (#8).
+- Banding of ranges that are not tables, such as `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` (#8).
 - Totals rows of tables, with labels, functions and formulas for columns by header or position, such as
-  `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`.
+  `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))` (#8).
 - Totals rows of reports: `totalFunction` of `@ReportColumn` had no effect before, and `totalsLabel` of `@Report` sets the
-  text. A report configuration of your own can have one as well.
+  text. A report configuration of your own can have one as well (#8).
 - RGB colors for backgrounds, texts and borders, such as `withBackgroundColor(RgbColor.of("#1F4E79"))`. An `.xls` file
-  gets the nearest of its 56 colors.
+  gets the nearest of its 56 colors (#8).
 - `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows, cells and report generators, which create, save and
   close the workbook.
   A file that is already there is only replaced by a complete one (#7).
@@ -89,7 +89,7 @@ covers these with examples, for code written for 1.6.
 - `autosize()` in streamed workbooks, which used to throw (#2).
 - `ReportGenerator.createReport` and `applyReport` take a report class, without a configuration.
   `createReport` takes a configuration as well (#7).
-- Reports on records without annotations: every component is a column.
+- Reports on records without annotations: every component is a column (#8).
 - `applyReport` refuses texts that are too long, formulas that cannot be read and more records than fit on a
   sheet, and names the property and the record. Names in formulas, and formulas with a `[`, are checked only when the workbook is created, and so
   are the texts and formulas of a report that overrides `applyStyleAndValueToCell` (#7).
@@ -97,10 +97,10 @@ covers these with examples, for code written for 1.6.
 
 ### Changed
 
-- Autosized columns with formulas have room for at least 1,234,567.89, because only Excel knows the results. They showed `###`.
+- Autosized columns with formulas have room for at least 1,234,567.89, because only Excel knows the results. They showed `###` (#8).
 - `autosize` is much faster, because POI only measures the widest cells of a column: a workbook of 10,000 rows and 20 columns
   takes about a third of the time. The widths are the same but for rounding, at most 2/256 of a character. Texts with
-  emoji, combining characters, or scripts such as Arabic take as long as before.
+  emoji, combining characters, or scripts such as Arabic take as long as before (#8).
 - `withSheetName` replaces characters that Excel does not allow, as `sheet(name)` does (#7).
 - Autosized columns are 10% and two characters wider than POI measures, which was too narrow for Excel
   (#1).
