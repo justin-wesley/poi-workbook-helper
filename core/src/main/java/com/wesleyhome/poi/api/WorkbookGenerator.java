@@ -8,7 +8,8 @@ import java.util.function.Consumer;
 
 /**
  * The start of every workbook: its sheets and named styles. Nothing is created in POI before
- * {@link #createWorkbook()} or {@link #writeTo(java.nio.file.Path)}, which can also be called several times.
+ * {@link #createWorkbook()} or {@link #writeTo(java.nio.file.Path)}, which can also be called several times. Reports on
+ * annotated classes can be added with {@link com.wesleyhome.poi.api.report.ReportGenerator#into}.
  */
 public interface WorkbookGenerator extends WorkbookCreator {
 

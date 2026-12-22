@@ -25,6 +25,11 @@ import java.util.stream.Stream;
  * {@link ReportColumn} all its components are columns. Override a method to replace what the annotations say, for example for
  * a title that is only known at runtime.
  *
+ * <p>A Kotlin data class works like a record. Its components are the properties in its primary constructor, also private ones, but
+ * not inherited ones or those in its body. Unsigned numbers and other value classes, such as {@code Duration}, are
+ * refused, because Java only sees the number or object inside. One that has a {@link ReportColumn} itself is written as that
+ * inner value, so annotate a function that returns it as another type.
+ *
  * @param <T> the report class
  */
 public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration<T> {
@@ -36,13 +41,13 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
     /**
      * Reads the {@link Report} annotation of the class.
      *
-     * @throws IllegalArgumentException if the class has none and is not a record
+     * @throws IllegalArgumentException if the class has none and is neither a record nor a Kotlin data class
      */
     public AnnotatedReportConfiguration(Class<T> reportClass) {
         this.reportClass = reportClass;
         Report report = reportClass.getAnnotation(Report.class);
-        if (report == null && !reportClass.isRecord()) {
-            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation, because it is not a record");
+        if (report == null && !AnnotatedProperty.hasComponents(reportClass)) {
+            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation, because it is not a record or a Kotlin data class");
         }
         this.annotation = report == null ? DEFAULTS : report;
     }
@@ -133,6 +138,13 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
         return AnnotatedProperty.withSuperclasses(reportClass).stream()
             .flatMap(type -> Stream.of(type.getDeclaredAnnotationsByType(CalculatedColumn.class)))
             .toList();
+    }
+
+    /** Not done when the columns are created, because a subclass can add some. */
+    void checkHasOtherThanCalculatedColumns() {
+        if (!columns().isEmpty() && columns().stream().allMatch(FormulaColumn.class::isInstance)) {
+            throw new IllegalArgumentException(reportClass.getName() + " has only calculated columns. Add @ReportColumn to the fields and methods that are columns");
+        }
     }
 
     @Override

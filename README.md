@@ -119,6 +119,9 @@ For totals, `sumOfPreviousXRows(3)` sums the three cells above, and `withFormula
 `ReportGenerator.createReport(orders, Order.class)` takes any record: each component becomes a column, and the report is
 named after the record. Annotations change the names, formats and links. As soon as one member has `@ReportColumn`, only
 those that have it are columns. Fields and methods of a class with `@Report` work as well.
+A Kotlin data class works like a record, but not its unsigned numbers and other value classes, which Java cannot tell from the
+number or object inside. Without annotations such a class is refused, and `@ReportColumn val count: UInt` writes the inner
+number, which is negative for a large one. Annotate a function instead, such as `@ReportColumn fun countText() = count.toString()`.
 
 <!-- sample: OrdersQuickStart.java -->
 ```java
@@ -169,6 +172,12 @@ A `description` in `@Report` adds a smaller line below the title. `totalFunction
 `@ReportColumn` adds a totals row to the table; every other component of the record that is to stay a column then needs
 `@ReportColumn` too. To put several reports into one workbook, call `applyReport` for each of the others before
 `writeTo`.
+
+`ReportGenerator.into(workbook).applyReport(orders, Order.class)` adds a report to a `WorkbookGenerator` that also has sheets
+of your own. If it already has a sheet with the name of the report, the report starts below what is there. Afterwards,
+`workbook.nextRow()` goes to the row below the report. A report can use the named styles of the workbook, and formulas can
+refer to the tables and sheets of both. `nextToOtherSheets` in
+[`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java) shows it.
 
 ## Kotlin
 
@@ -238,7 +247,7 @@ fun writeSales(file: Path) {
 | `EXCEL_STREAM` | `.xlsx` | POI keeps only the latest rows in memory. Tables are left out. |
 | `EXCEL_BIN` | `.xls` | The format of Excel 97 to 2003. Tables are left out. |
 
-The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotated reports always use `EXCEL_OPEN`.
+The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports need `EXCEL_OPEN`.
 
 ## Good to know
 
@@ -272,8 +281,8 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
   every other row, also after sorting in Excel. It works in all file formats.
 - **Rows and columns can stay in view.** `sheet.withFrozenRows(1).withFrozenColumns(1)` freezes the top row and the first
-  column. `@Report(freezeHeader = true)` does it for the header of a report and what is above it. That report must be the
-  first one on its sheet.
+  column. `@Report(freezeHeader = true)` does it for the header of a report and what is above it. Nothing can be
+  above that report on its sheet.
 - **Cells can accept only certain values.** `sheet.withValidation("B2:B100", Validation.list("Open", "Closed"))` offers a list.
   Numbers, dates, the length of a text and formulas can be checked too. Excel checks what a user types, not what is written
   or pasted.
@@ -299,7 +308,7 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
-- [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, and several reports on one or more sheets.
+- [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, several reports on one or more sheets, and reports next to other sheets.
 - [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt): an invoice, a table with totals, reports, a form, sheets that refer to each other, and a calendar, all in Kotlin.
 
 ## Building

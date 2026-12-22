@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -45,14 +46,19 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     }
 
     /**
-     * Gives the rows that are created from now on named styles of their own, of which only the {@link BuiltInStyles} are
-     * there yet. {@link #cellStyler()} defines styles for these rows from now on.
+     * Runs an action whose rows can use the named styles of the workbook, but define their own. {@link #cellStyler()} defines
+     * styles for these rows meanwhile.
      *
      * @param owner what the styles belong to, for messages, such as "report"
      */
-    public void startStyleScope(String owner) {
-        cellStyleManager = cellStyleManager.newScope(owner);
-        createBuiltinStyles(cellStyler());
+    public void inStyleScope(String owner, Runnable action) {
+        CellStyleManager outer = cellStyleManager;
+        cellStyleManager = outer.newScope(owner);
+        try {
+            action.run();
+        } finally {
+            cellStyleManager = outer;
+        }
     }
 
     /** Says whether {@link #cellStyler()} knows the named style. */
@@ -126,8 +132,13 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     }
 
 
+    /** Finds the sheet that has the same name as this one in Excel. */
+    public Optional<DefaultSheetGenerator> existingSheet(String sheetName) {
+        return Optional.ofNullable(sheetsByName.get(comparable(sheetName)));
+    }
+
     @Override
-    public SheetGenerator sheet(String sheetName) {
+    public DefaultSheetGenerator sheet(String sheetName) {
         DefaultSheetGenerator sheet = sheetsByName.get(comparable(sheetName));
         if (sheet == null) {
             sheet = new DefaultSheetGenerator(this, sheetName);
@@ -137,6 +148,30 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             throw sameName(sheet, sheetName);
         }
         return workingSheet = sheet;
+    }
+
+    /**
+     * Goes to the sheet and runs an action that adds rows below its last one. If the action fails, these rows are removed
+     * again, and so is the sheet if it is new. The current sheet, row and cell are the same as before then.
+     */
+    public void addRowsOrNone(String sheetName, Consumer<DefaultSheetGenerator> action) {
+        DefaultSheetGenerator sheetBefore = workingSheet;
+        int sheetCount = sheets.size();
+        DefaultSheetGenerator sheet = sheet(sheetName);
+        boolean isNew = sheets.size() > sheetCount;
+        Runnable undo = sheet.undoOfNewRows();
+        try {
+            action.accept(sheet);
+        } catch (Throwable e) {
+            undo.run();
+            if (isNew) {
+                sheets.remove(sheet);
+                sheetsByName.values().remove(sheet);
+            }
+            workingSheet = sheetBefore;
+            tableStart = null;
+            throw e;
+        }
     }
 
     /** Checks the name before the sheet takes it, so that a refused name changes nothing. */
@@ -169,9 +204,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public Workbook createWorkbook() {
-        if (tableStart != null) {
-            throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", tableStart.sheet()));
-        }
+        checkNoOpenTable("createWorkbook");
         // Excel cannot open a file without a sheet. The generator must not keep this one, or it would join later sheets.
         List<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets;
         Workbook workbook = createNewWorkbook();
@@ -307,6 +340,13 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         TableNameRules.check(name);
         if (chosenTableNames.contains(SheetNames.toComparable(name))) {
             throw new IllegalArgumentException(String.format("The workbook already has a table '%s', and Excel ignores case", name));
+        }
+    }
+
+    /** Refuses a method that would come between the start and the end of a table. */
+    public void checkNoOpenTable(String method) {
+        if (tableStart != null) {
+            throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before %s", tableStart.sheet(), method));
         }
     }
 

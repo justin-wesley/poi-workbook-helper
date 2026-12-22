@@ -27,6 +27,8 @@ public class CellStyleManager {
     private static final int MAX_NUMBER_FORMATS = 206;
     private static final Border NO_BORDER = new Border(BorderStyle.NONE, null);
 
+    /** Has the names that this one does not define, or null. */
+    private final CellStyleManager parent;
     /** What the names are valid in, for messages. */
     private final String owner;
     private final Map<String, CellStyleSpec> namedStyles = new HashMap<>();
@@ -49,6 +51,7 @@ public class CellStyleManager {
     }
 
     CellStyleManager() {
+        parent = null;
         owner = "workbook";
         styleNames = new HashMap<>();
         cellStyles = new WeakHashMap<>();
@@ -58,6 +61,7 @@ public class CellStyleManager {
     }
 
     private CellStyleManager(CellStyleManager parent, String owner) {
+        this.parent = parent;
         this.owner = owner;
         styleNames = parent.styleNames;
         cellStyles = parent.cellStyles;
@@ -66,7 +70,10 @@ public class CellStyleManager {
         stylesOfCurrentWorkbook = parent.stylesOfCurrentWorkbook;
     }
 
-    /** Returns a manager without any named styles, whose cells still share their POI styles with those of this one. */
+    /**
+     * Returns a manager that also knows the named styles of this one, but not the other way round. The cells of both share
+     * their POI styles.
+     */
     CellStyleManager newScope(String owner) {
         return new CellStyleManager(this, owner);
     }
@@ -86,7 +93,8 @@ public class CellStyleManager {
 
     /** Returns the named style, or null if there is no such style. */
     CellStyleSpec getStyle(String styleName) {
-        return namedStyles.get(styleName);
+        CellStyleSpec style = namedStyles.get(styleName);
+        return style == null && parent != null ? parent.getStyle(styleName) : style;
     }
 
     /** Returns one shared list for equal lists of names, because many cells use the same styles. */

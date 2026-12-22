@@ -129,12 +129,12 @@ class ReportGeneratorTest {
         assertThat(sheet.getTables()).extracting(table -> table.getArea().formatAsString())
             .containsExactlyInAnyOrder("A4:H7", "A9:H12");
         assertThat(sheet.getTables()).extracting(XSSFTable::getName).doesNotHaveDuplicates();
-        assertThat(sheet.getRow(7).getPhysicalNumberOfCells()).isZero();
+        assertThat((Object) sheet.getRow(7)).isNull();
     }
 
     @Test
     void usesOneSheetForNamesThatAreTheSameToExcel() {
-        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+        XSSFWorkbook workbook = generate(ReportGenerator.createNewWorkbook()
             .applyReport(PEOPLE, named("Stra\u00DFe"))
             .applyReport(PEOPLE, named("STRASSE")));
 
