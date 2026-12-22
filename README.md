@@ -199,9 +199,13 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - **Formulas can refer to tables by name.** `endTable(new DefaultTableConfiguration(style).withName("Sales"))` names a
   table. Then `SUM(Sales[Amount])` works in any cell, and `[@Price]*[@Quantity]` inside the table. Tables without a
   name are `Table1`, `Table2` and so on. Other file formats have no tables, so such a formula throws there.
-- **Reports can calculate columns.** A `ColumnType.FORMULA` column can hold `[@QUANTITY]*[@[UNIT PRICE]]`, with the headers
-  of the report. `@Report(tableName = "Orders")` names its table, for `SUM(Orders[AMOUNT])` in another report. Two reports
-  in one workbook cannot have the same table name.
+- **Reports can calculate columns.**
+  `@CalculatedColumn(header = "AMOUNT", formula = "[@QUANTITY]*[@[UNIT PRICE]]", columnType = ColumnType.CURRENCY)` on the
+  record adds the column `AMOUNT` after the columns of the record. The formula refers to other columns by their headers. It is
+  the same text in every row, so write `[@QUANTITY]` and not `B2`, which would be the cell B2 in all rows. If the formula
+  has to differ from row to row, return it from a column of the type `ColumnType.FORMULA`. `@Report(tableName = "Orders")`
+  names the table of a report, for `SUM(Orders[AMOUNT])` in another one. Two reports in one workbook cannot have the same
+  table name.
 - **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
   every other row, also after sorting in Excel. It works in all file formats.
 - **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow

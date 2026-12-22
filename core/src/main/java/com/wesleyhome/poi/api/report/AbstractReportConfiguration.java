@@ -54,7 +54,7 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
         return columns()
             .stream()
             .filter(c->c.getPropertyName().equals(propertyName))
-            .findFirst()
+            .min(Comparator.comparing(FormulaColumn.class::isInstance))
             .orElseThrow(()->new IllegalArgumentException("Cannot find Property Name "+propertyName));
     }
 
@@ -82,7 +82,7 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
         ColumnType columnType = getColumnType(columnConfiguration, transformedValue);
         String styleName = styleNameOf(columnType);
         CellGenerator cell = cellGenerator.usingStyles(styleName == null ? List.of() : List.of(styleName));
-        if (columnType == ColumnType.FORMULA && transformedValue != null) {
+        if ((columnType == ColumnType.FORMULA || columnConfiguration instanceof FormulaColumn) && transformedValue != null) {
             return cell.withFormula(transformedValue.toString());
         }
         if (columnType == ColumnType.TEXT && transformedValue != null && !(transformedValue instanceof Link)) {

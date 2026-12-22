@@ -26,7 +26,7 @@ public final class LinkAddressRules {
             .map(reason -> String.format("has an invalid address: '%s' %s", abbreviate(address), reason));
     }
 
-    private static String abbreviate(String address) {
+    static String abbreviate(String address) {
         return address.length() <= MAX_LENGTH_IN_MESSAGE ? address : address.substring(0, MAX_LENGTH_IN_MESSAGE - 3) + "...";
     }
 

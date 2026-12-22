@@ -45,6 +45,9 @@ covers these with examples, for code written for 1.6.
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
   merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
   ended without a start.
+- **Formulas that are too long for Excel throw** (#9), because it does not open such a workbook. In `.xlsx` files the limit is
+  8,192 characters, with references to tables in the long form of the file. In `.xls` files it is 8,202 bytes, where a
+  reference such as `A2` takes 5.
 - **Reports with duplicate headers or identifiers throw** (#2), as do those without a column.
 - **Values in `urlFormattingText` are escaped** (#2), except at its start or as `${raw:property}`.
 - **Report formatters are applied** (#2), and also receive null. `formatter` had no effect before.
@@ -64,6 +67,8 @@ covers these with examples, for code written for 1.6.
 - Names for tables, such as `new DefaultTableConfiguration(style).withName("Sales")`, and formulas that refer to tables, such as
   `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table. `@Report(tableName = "Orders")` does it for a
   report (#8).
+- `@CalculatedColumn(header = "AMOUNT", formula = "[@QUANTITY]*[@[UNIT PRICE]]")` on a record or class adds a column that
+  Excel calculates to its report, with a number format and a total (#9).
 - Banding of ranges that are not tables, such as `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` (#8).
 - Totals rows of tables, with labels, functions and formulas for columns by header or position, such as
   `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))` (#8).

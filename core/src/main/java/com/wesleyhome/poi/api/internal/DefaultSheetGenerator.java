@@ -3,6 +3,7 @@ package com.wesleyhome.poi.api.internal;
 import com.wesleyhome.poi.api.*;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.TotalsRowFunction;
+import org.apache.poi.hssf.usermodel.HSSFSheet;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.formula.FormulaParseException;
 import org.apache.poi.ss.usermodel.Cell;
@@ -341,6 +342,9 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     void applyFormula(Cell cell, DefaultCellGenerator generator) {
         Optional<TableFormula> tableFormula = TableFormula.of(generator.text(), generator, writtenTables);
+        if (getWorkbookType() != WorkbookType.EXCEL_BIN) {
+            refuse(generator, tableFormula.map(FormulaLength::problemOf).orElseGet(() -> FormulaLength.problemOf(generator.text())));
+        }
         try {
             cell.setCellFormula(tableFormula.map(TableFormula::withoutRefs).orElseGet(generator::text));
         } catch (FormulaParseException | IllegalArgumentException | IllegalStateException e) {
@@ -349,7 +353,17 @@ public class DefaultSheetGenerator implements SheetGenerator {
             throw new IllegalArgumentException(String.format("The formula '%s' in cell %s on sheet '%s' cannot be read%s", generator.text(),
                 generator.cellAddress(), sheetName, reason), e);
         }
+        if (cell.getSheet() instanceof HSSFSheet) {
+            refuse(generator, FormulaLength.problemOf(generator.text(), (HSSFSheet) cell.getSheet()));
+        }
         tableFormula.ifPresent(formula -> setFormula((XSSFCell) cell, formula.written()));
+    }
+
+    private void refuse(DefaultCellGenerator generator, Optional<String> problem) {
+        problem.ifPresent(text -> {
+            throw new IllegalArgumentException(String.format("The formula '%s' in cell %s on sheet '%s' %s",
+                LinkAddressRules.abbreviate(generator.text()), generator.cellAddress(), sheetName, text));
+        });
     }
 
     /** Shows a total like the last value of its column, unless it is not a value of the same kind. */

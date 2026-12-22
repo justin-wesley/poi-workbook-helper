@@ -40,7 +40,7 @@ final class DefaultReportGenerator implements ReportGenerator {
             ? annotated.completeTableConfiguration()
             : Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
         workbookGenerator.checkTableName(tableConfiguration.getTableName());
-        Collection<Total> totals = ((DefaultTableTotals) Objects.requireNonNull(tableConfiguration.getTotals(), "totals")).resolve(List.copyOf(headers.values())).values();
+        Map<Integer, Total> totals = ((DefaultTableTotals) Objects.requireNonNull(tableConfiguration.getTotals(), "totals")).resolve(List.copyOf(headers.values()));
 
         String comparableName = SheetNames.toComparable(sheetName);
         String usedSheetName = sheetNames.get(comparableName);
@@ -48,8 +48,9 @@ final class DefaultReportGenerator implements ReportGenerator {
         int headerRow = firstRow + (hasTitle ? 1 : 0) + (hasDescription ? 1 : 0) + (hasTitle || hasDescription ? 1 : 0);
         int lastDataRow = SpreadsheetVersion.EXCEL2007.getLastRowIndex() - (totals.isEmpty() ? 0 : 1);
         RecordReader<T> reader = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration));
-        reader.checkTotals(totals);
+        reader.checkTotals(totals.values());
         List<Object[]> rows = reader.read(Objects.requireNonNull(data, "data"), sheetName, lastDataRow - headerRow);
+        checkCalculatedColumns(columns, new FormulaRules.TableOfReport(sheetName, headerRow, headers, tableConfiguration.getTableName(), totals));
         createStyles(reportConfiguration);
         if (hasTitle) {
             checkStyle("title", titleStyleName);
@@ -96,11 +97,49 @@ final class DefaultReportGenerator implements ReportGenerator {
             throw new IllegalArgumentException("The report for sheet '" + reportConfiguration.getReportSheetName() + "' has no displayed columns");
         }
         for (ColumnConfiguration<T> column : columns.values()) {
-            if (column instanceof AnnotatedColumn) {
-                ((AnnotatedColumn<T>) column).checkReferences();
+            if (column instanceof AnnotationColumn<T> annotated) {
+                annotated.check();
             }
         }
         return columns;
+    }
+
+    private static <T> void checkCalculatedColumns(NavigableMap<Integer, ColumnConfiguration<T>> columns, FormulaRules.TableOfReport table) {
+        FormulaRules rules = new FormulaRules();
+        Map<Integer, Set<Integer>> needed = new TreeMap<>();
+        columns.forEach((columnNum, column) -> {
+            if (column instanceof FormulaColumn<T> calculated) {
+                calculated.checkFormula(rules, table);
+                needed.put(columnNum, calculated.neededColumns(table));
+            }
+        });
+        for (Integer columnNum : needed.keySet()) {
+            List<String> circle = circleFrom(columnNum, columnNum, needed, new HashSet<>()).stream().map(table.headers()::get).toList();
+            if (circle.size() == 1) {
+                throw new IllegalArgumentException(String.format("The calculated column '%s' refers to itself, which Excel cannot calculate: '%s'",
+                    circle.get(0), columns.get(columnNum).getColumnValue(null)));
+            }
+            if (!circle.isEmpty()) {
+                throw new IllegalArgumentException(String.format("The calculated columns '%s' refer to each other in a circle, which Excel cannot calculate",
+                    String.join("', '", circle)));
+            }
+        }
+    }
+
+    /** The columns on a way from one column to one that needs the other, or none if there is no way. */
+    private static Deque<Integer> circleFrom(Integer from, Integer to, Map<Integer, Set<Integer>> needed, Set<Integer> visited) {
+        Set<Integer> next = needed.getOrDefault(from, Set.of());
+        if (next.contains(to)) {
+            return new ArrayDeque<>(List.of(from));
+        }
+        for (Integer column : next) {
+            Deque<Integer> way = visited.add(column) ? circleFrom(column, to, needed, visited) : new ArrayDeque<>();
+            if (!way.isEmpty()) {
+                way.addFirst(from);
+                return way;
+            }
+        }
+        return new ArrayDeque<>();
     }
 
     /** The styles of a report are its own, so that reports can use the same names for different looks. */

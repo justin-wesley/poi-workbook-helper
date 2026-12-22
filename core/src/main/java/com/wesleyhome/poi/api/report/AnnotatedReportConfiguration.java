@@ -3,11 +3,13 @@ package com.wesleyhome.poi.api.report;
 import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.TableTotals;
+import com.wesleyhome.poi.api.report.annotations.CalculatedColumn;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.apache.poi.ss.util.CellReference;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -15,12 +17,13 @@ import java.util.Objects;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * The configuration that the {@link Report} and {@link ReportColumn}
- * annotations of a class describe. A record needs neither: without {@link Report} its sheet and title are its name, and
- * without any ReportColumn all its components are columns. Override a method to replace what the annotations say, for
- * example for a title that is only known at runtime.
+ * The configuration that the {@link Report}, {@link ReportColumn} and {@link CalculatedColumn} annotations of a class
+ * describe. A record needs none of them: without {@link Report} its sheet and title are its name, and without any
+ * {@link ReportColumn} all its components are columns. Override a method to replace what the annotations say, for example for
+ * a title that is only known at runtime.
  *
  * @param <T> the report class
  */
@@ -102,7 +105,7 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
         for (Map.Entry<Integer, ColumnConfiguration<T>> entry : columns.entrySet()) {
             // Not the index, because gaps between the columns belong to the table.
             int position = entry.getKey() - columns.firstKey();
-            if (entry.getValue() instanceof AnnotatedColumn<T> column && column.getTotalFunction() != TotalsRowFunction.NONE) {
+            if (entry.getValue() instanceof AnnotationColumn<T> column && column.getTotalFunction() != TotalsRowFunction.NONE) {
                 if (writesByColumnType(this)) {
                     column.checkTotalFunction();
                 }
@@ -120,11 +123,18 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
         return AnnotatedColumn.newInstance(annotation.styler());
     }
 
+    /** The annotations of the class, after those of its superclasses. */
+    List<CalculatedColumn> calculatedColumns() {
+        return AnnotatedProperty.withSuperclasses(reportClass).stream()
+            .flatMap(type -> Stream.of(type.getDeclaredAnnotationsByType(CalculatedColumn.class)))
+            .toList();
+    }
+
     @Override
     protected SortedSet<ColumnConfiguration<T>> initializeColumns() {
-        List<AnnotatedColumn<T>> columns = AnnotatedProperty.of(reportClass).stream()
-            .map(property -> new AnnotatedColumn<>(property, this))
-            .collect(Collectors.toList());
+        List<AnnotationColumn<T>> columns = new ArrayList<>();
+        AnnotatedProperty.of(reportClass).forEach(property -> columns.add(new AnnotatedColumn<>(property, this)));
+        calculatedColumns().forEach(annotation -> columns.add(new FormulaColumn<>(annotation)));
         // Hidden columns take no space, but their identifiers must be valid and unique as well.
         ColumnPlacement.place(columns.stream().filter(ColumnPlacement::hasIdentifier).collect(Collectors.toList()));
         ColumnPlacement.place(columns.stream().filter(ColumnConfiguration::isDisplayed).collect(Collectors.toList()))

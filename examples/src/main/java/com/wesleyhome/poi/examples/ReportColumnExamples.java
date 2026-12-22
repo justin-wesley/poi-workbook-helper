@@ -2,6 +2,7 @@ package com.wesleyhome.poi.examples;
 
 import com.wesleyhome.poi.api.report.ColumnType;
 import com.wesleyhome.poi.api.report.ReportGenerator;
+import com.wesleyhome.poi.api.report.annotations.CalculatedColumn;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.poi.api.TotalsRowFunction;
@@ -189,8 +190,8 @@ final class ReportColumnExamples {
     }
 
     /**
-     * Formulas use the headers of the report, ignoring case, and other reports use the name of its table. A method can
-     * return the formula, so that no record has to hold it.
+     * Calculated columns come after the components, which need no annotations. Formulas use the headers of the report,
+     * ignoring case, and other reports use the name of its table.
      */
     static ReportGenerator calculatedColumns() {
         return report(PricedLine.class, List.of(
@@ -202,15 +203,10 @@ final class ReportColumnExamples {
     }
 
     @Report(sheetName = "Order lines", tableName = "Orders")
-    record PricedLine(
-        @ReportColumn String product,
-        @ReportColumn(totalFunction = TotalsRowFunction.SUM) int quantity,
-        @ReportColumn double unitPrice
-    ) {
-        @ReportColumn(columnType = ColumnType.FORMULA, totalFunction = TotalsRowFunction.SUM)
-        String amount() {
-            return "[@QUANTITY]*[@[UNIT PRICE]]";
-        }
+    @CalculatedColumn(header = "AMOUNT", formula = "[@QUANTITY]*[@[UNIT PRICE]]",
+        columnType = ColumnType.ACCOUNTING, totalFunction = TotalsRowFunction.SUM)
+    @CalculatedColumn(header = "SHARE", formula = "[@AMOUNT]/SUM([AMOUNT])", columnType = ColumnType.DECIMAL)
+    record PricedLine(String product, int quantity, double unitPrice) {
     }
 
     @Report(sheetName = "Figures")

@@ -13,7 +13,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** The column that a {@link ReportColumn} annotation describes. */
-final class AnnotatedColumn<T> implements ColumnConfiguration<T> {
+final class AnnotatedColumn<T> implements AnnotationColumn<T> {
     private static final Pattern REFERENCE = Pattern.compile("\\$\\{(raw:)?([^{}]+)}");
     private static final String THIS = "this";
 
@@ -65,27 +65,20 @@ final class AnnotatedColumn<T> implements ColumnConfiguration<T> {
         return property.isWithoutAnnotation();
     }
 
-    TotalsRowFunction getTotalFunction() {
+    @Override
+    public TotalsRowFunction getTotalFunction() {
         return annotation.totalFunction();
     }
 
-    /** Refuses a function that would ignore the values of this column, so that its total would be zero, or make no sense. */
-    void checkTotalFunction() {
+    @Override
+    public void checkTotalFunction() {
         TotalsRowFunction function = getTotalFunction();
         // The type of what a formatter returns is not known.
         ColumnType valueType = annotation.formatter() == IdentityFormatter.class ? property.expectedType() : ColumnType.DERIVED;
-        if (!canHave(function, getColumnType()) || getColumnType() != ColumnType.FORMULA && !canHave(function, valueType)) {
+        if (!AnnotationColumn.canHave(function, getColumnType()) || getColumnType() != ColumnType.FORMULA && !AnnotationColumn.canHave(function, valueType)) {
             throw new IllegalArgumentException(String.format("Property '%s' cannot have the total %s: its values are %s",
-                property.name(), function, canHave(function, getColumnType()) ? valueType : getColumnType()));
+                property.name(), function, AnnotationColumn.canHave(function, getColumnType()) ? valueType : getColumnType()));
         }
-    }
-
-    private static boolean canHave(TotalsRowFunction function, ColumnType type) {
-        return switch (type) {
-            case TEXT, URL, BOOLEAN, ZIP -> function == TotalsRowFunction.COUNT;
-            case DATE, TIMESTAMP -> function != TotalsRowFunction.SUM;
-            default -> true;
-        };
     }
 
     @Override
@@ -98,7 +91,8 @@ final class AnnotatedColumn<T> implements ColumnConfiguration<T> {
         return column;
     }
 
-    void setColumn(String column) {
+    @Override
+    public void setColumn(String column) {
         this.column = column;
     }
 
@@ -146,13 +140,19 @@ final class AnnotatedColumn<T> implements ColumnConfiguration<T> {
         return URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20").replace("*", "%2A").replace("%7E", "~");
     }
 
-    /** Throws an exception if the address refers to a property that is not a column. */
-    void checkReferences() {
+    /** Throws an exception if the address refers to a property that is not a column, or to a calculated one. */
+    @Override
+    public void check() {
         if (getColumnType() == ColumnType.URL && hasAddressTemplate()) {
             REFERENCE.matcher(annotation.urlFormattingText()).results()
                 .map(reference -> reference.group(2))
                 .filter(propertyName -> !THIS.equals(propertyName))
-                .forEach(reportConfiguration::getColumnConfiguration);
+                .forEach(propertyName -> {
+                    if (reportConfiguration.getColumnConfiguration(propertyName) instanceof FormulaColumn) {
+                        throw new IllegalArgumentException(String.format(
+                            "The link of property '%s' cannot refer to the calculated column '%s', whose values only Excel knows", property.name(), propertyName));
+                    }
+                });
         }
     }
 
