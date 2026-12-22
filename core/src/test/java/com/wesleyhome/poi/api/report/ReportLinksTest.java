@@ -273,7 +273,7 @@ class ReportLinksTest {
     @ParameterizedTest
     @ValueSource(strings = {"localhost:8080", "bücher.example", "user:pw@h.com", "a b"})
     void explainsThatAHostCannotBeEscaped(String host) {
-        assertThatThrownBy(() -> new DefaultReportGenerator().applyReport(List.of(new Host(host)), new AnnotatedReportConfiguration<>(Host.class)))
+        assertThatThrownBy(() -> ReportGenerator.createNewWorkbook().applyReport(List.of(new Host(host)), new AnnotatedReportConfiguration<>(Host.class)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("'host'").hasMessageContaining("https://").hasMessageContaining("%").hasMessageContaining("${raw:...}");
     }
@@ -292,7 +292,7 @@ class ReportLinksTest {
 
     @Test
     void namesAnAddressThatIsTooLong() {
-        assertThatThrownBy(() -> new DefaultReportGenerator().applyReport(List.of(new BlankFormat("https://e.com/" + "x".repeat(8179))), new AnnotatedReportConfiguration<>(BlankFormat.class)))
+        assertThatThrownBy(() -> ReportGenerator.createNewWorkbook().applyReport(List.of(new BlankFormat("https://e.com/" + "x".repeat(8179))), new AnnotatedReportConfiguration<>(BlankFormat.class)))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("'site'").hasMessageContaining("8192").message().hasSizeLessThan(400);
     }

@@ -95,13 +95,13 @@ class ReportFailureTest {
 
     @GeneratedParametersTest
     void leavesNoTraceOfAReportThatFails(Failure failure, boolean afterAnotherReport) {
-        ReportGenerator generator = new DefaultReportGenerator();
+        ReportGenerator generator = ReportGenerator.createNewWorkbook();
         if (afterAnotherReport) {
             generator.applyReport(List.of(new Row("first")), rows());
         }
 
         assertThatThrownBy(() -> failure.report.accept(generator)).isInstanceOf(RuntimeException.class);
-        Workbook workbook = generator.create();
+        Workbook workbook = generator.createWorkbook();
         assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
         assertThat(workbook.getSheetName(0)).isEqualTo(afterAnotherReport ? "Rows" : "Sheet1");
 
@@ -113,7 +113,7 @@ class ReportFailureTest {
 
     @Test
     void staysUsableWhenACellCannotBeWritten() {
-        ReportGenerator generator = new DefaultReportGenerator();
+        ReportGenerator generator = ReportGenerator.createNewWorkbook();
         ReportConfiguration<Row> failing = new AnnotatedReportConfiguration<>(Row.class) {
             @Override
             public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<Row> column, Object value) {
@@ -122,7 +122,7 @@ class ReportFailureTest {
         };
 
         assertThatThrownBy(() -> generator.applyReport(List.of(new Row("a")), failing)).hasMessage("no cell");
-        generator.create();
+        generator.createWorkbook();
 
         XSSFSheet sheet = generate(generator.applyReport(List.of(new Row("next")), rows())).getSheet("Rows");
         assertThat(headers(sheet)).containsExactly("NAME");

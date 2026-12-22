@@ -70,7 +70,7 @@ class ReportLimitsTest {
     void refusesAHeadingThatIsTooLong(String heading) {
         String text = "x".repeat(MAX_LENGTH + 1);
 
-        assertThatThrownBy(() -> new DefaultReportGenerator().applyReport(List.of(), new AnnotatedReportConfiguration<>(Mixed.class) {
+        assertThatThrownBy(() -> ReportGenerator.createNewWorkbook().applyReport(List.of(), new AnnotatedReportConfiguration<>(Mixed.class) {
             @Override
             public String getReportTitle() {
                 return heading.equals("title") ? text : "Title";
@@ -97,7 +97,7 @@ class ReportLimitsTest {
 
     @Test
     void writesFormulasThatReferToOtherSheetsAndTables() {
-        ReportGenerator generator = new DefaultReportGenerator()
+        ReportGenerator generator = ReportGenerator.createNewWorkbook()
             .applyReport(List.of(new Mixed(1, "a")), new AnnotatedReportConfiguration<>(Mixed.class))
             .applyReport(List.of(new Formula("=SUM(Mixed!A4)"), new Formula("SUM(Table1[VALUE])"), new Formula("SUM('Not there'!A1)"), new Formula(null)),
                 new AnnotatedReportConfiguration<>(Formula.class));
@@ -112,12 +112,12 @@ class ReportLimitsTest {
     /** Excel has 1,048,576 rows. One is for the header. */
     @Test
     void stopsAtTheFirstRecordThatDoesNotFit() {
-        assertThat(recordsReadBeforeFailing(new DefaultReportGenerator())).isEqualTo(1_048_576);
+        assertThat(recordsReadBeforeFailing(ReportGenerator.createNewWorkbook())).isEqualTo(1_048_576);
     }
 
     @Test
     void countsTheRowsAboveTheReport() {
-        ReportGenerator generator = new DefaultReportGenerator().applyReport(List.of("a", "b"), counting());
+        ReportGenerator generator = ReportGenerator.createNewWorkbook().applyReport(List.of("a", "b"), counting());
 
         // The first report fills three rows, and one is left blank before the next header.
         assertThat(recordsReadBeforeFailing(generator)).isEqualTo(1_048_572);
@@ -148,6 +148,6 @@ class ReportLimitsTest {
     }
 
     private static <T> void apply(Class<T> reportClass, List<T> records) {
-        new DefaultReportGenerator().applyReport(records, new AnnotatedReportConfiguration<>(reportClass));
+        ReportGenerator.createNewWorkbook().applyReport(records, new AnnotatedReportConfiguration<>(reportClass));
     }
 }

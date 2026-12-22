@@ -16,7 +16,9 @@ import java.util.function.Function;
 @Documented
 public @interface ReportColumn {
 
+    /** Stands for a text that is not set. */
     String NULL = "__NULL__";
+    /** Stands for the value of the column in {@link #urlFormattingText()}. */
     String THIS = "${this}";
 
     /**
@@ -32,9 +34,11 @@ public @interface ReportColumn {
      */
     String columnIdentifier() default NULL;
 
+    /** What to write to the cells, and in which format. By default this follows from each value. */
     ColumnType columnType() default ColumnType.DERIVED;
 
-    TotalsRowFunction totalFunction() default TotalsRowFunction.F_NONE;
+    /** Has no effect yet: reports do not write a totals row. */
+    TotalsRowFunction totalFunction() default TotalsRowFunction.NONE;
 
     /**
      * Converts the property's value, which may be null, before anything else uses it: the cell, a

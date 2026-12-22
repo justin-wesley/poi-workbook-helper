@@ -20,9 +20,9 @@ class Person {
     private final LocalDateTime now;
     @ReportColumn(columnIdentifier = "E")
     private final boolean old;
-    @ReportColumn(columnIdentifier = "F", totalFunction = TotalsRowFunction.F_SUM)
+    @ReportColumn(columnIdentifier = "F", totalFunction = TotalsRowFunction.SUM)
     private final Double averageScore;
-    @ReportColumn(columnIdentifier = "G", totalFunction = TotalsRowFunction.F_AVERAGE)
+    @ReportColumn(columnIdentifier = "G", totalFunction = TotalsRowFunction.AVERAGE)
     private final Double bankBalance;
     @ReportColumn(display = false)
     private final String searchEngineSite;

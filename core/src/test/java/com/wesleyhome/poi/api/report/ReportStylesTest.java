@@ -26,7 +26,7 @@ class ReportStylesTest {
     @GeneratedParametersTest
     void keepsTheStylesOfEachReport(boolean sameSheet, boolean smallFirst) {
         String secondSheet = sameSheet ? "First" : "Second";
-        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+        XSSFWorkbook workbook = generate(ReportGenerator.createNewWorkbook()
             .applyReport(List.of(new Row(1.5)), smallFirst ? small("First") : large("First"))
             .applyReport(List.of(new Row(1.5)), smallFirst ? large(secondSheet) : small(secondSheet)));
 
@@ -109,7 +109,7 @@ class ReportStylesTest {
             }
         };
 
-        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+        XSSFWorkbook workbook = generate(ReportGenerator.createNewWorkbook()
             .applyReport(List.of(new Row(1.5)), large("First"))
             .applyReport(List.of(new Row(1.5)), titleOnly));
 
@@ -170,7 +170,7 @@ class ReportStylesTest {
             }
         };
 
-        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+        XSSFWorkbook workbook = generate(ReportGenerator.createNewWorkbook()
             .applyReport(List.of(new Row(1.5)), redefining)
             .applyReport(List.of(new Row(1.5)), new AnnotatedReportConfiguration<>(Row.class)));
 

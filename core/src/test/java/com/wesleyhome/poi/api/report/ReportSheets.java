@@ -22,11 +22,11 @@ final class ReportSheets {
     }
 
     static XSSFWorkbook generate(ReportGenerator generator) {
-        return (XSSFWorkbook) saveAndReopen(generator.create());
+        return (XSSFWorkbook) saveAndReopen(generator.createWorkbook());
     }
 
     static <T> XSSFSheet sheetOf(ReportConfiguration<T> configuration, List<T> records) {
-        return generate(new DefaultReportGenerator().applyReport(records, configuration)).getSheetAt(0);
+        return generate(ReportGenerator.createNewWorkbook().applyReport(records, configuration)).getSheetAt(0);
     }
 
     @SafeVarargs

@@ -2,8 +2,7 @@ package com.wesleyhome.poi.examples;
 
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
-import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.IndexedColors;
@@ -59,6 +58,7 @@ public final class Examples {
         save(ReportLayoutExamples.withoutHeading(), directory.resolve("report-without-heading.xlsx"));
         save(ReportLayoutExamples.oneSheet(), directory.resolve("reports-on-one-sheet.xlsx"));
         save(ReportLayoutExamples.severalSheets(), directory.resolve("reports-on-several-sheets.xlsx"));
+        save(ReportLayoutExamples.severalClasses(), directory.resolve("reports-of-several-classes.xlsx"));
         save(ReportLayoutExamples.emptyReport(), directory.resolve("report-empty.xlsx"));
     }
 
@@ -85,9 +85,7 @@ public final class Examples {
         List<Order> orders = List.of(
             new Order(1, "Keyboard", LocalDate.of(2026, 1, 5), 79.99),
             new Order(2, "Monitor", LocalDate.of(2026, 1, 9), 249.00));
-        return new DefaultReportGenerator()
-            .applyReport(orders, new AnnotatedReportConfiguration<>(Order.class))
-            .create();
+        return ReportGenerator.createReport(orders, Order.class).createWorkbook();
     }
 
     private static void save(Workbook workbook, Path path) throws IOException {

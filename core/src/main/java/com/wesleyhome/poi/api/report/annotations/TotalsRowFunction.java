@@ -1,26 +1,19 @@
 package com.wesleyhome.poi.api.report.annotations;
 
-import org.openxmlformats.schemas.spreadsheetml.x2006.main.STTotalsRowFunction;
-
-import static org.openxmlformats.schemas.spreadsheetml.x2006.main.STTotalsRowFunction.*;
-
+/** What the last row of a table shows for a column. It has no effect yet, see {@link ReportColumn#totalFunction()}. */
 public enum TotalsRowFunction {
-    F_NONE(NONE),
-    F_SUM(SUM),
-    F_MIN(MIN),
-    F_MAX(MAX),
-    F_AVERAGE(AVERAGE),
-    F_COUNT(COUNT),
-    F_STD_DEV(STD_DEV);
-
-    private final STTotalsRowFunction.Enum functionEnum;
-
-    TotalsRowFunction(STTotalsRowFunction.Enum functionEnum) {
-
-        this.functionEnum = functionEnum;
-    }
-
-    public STTotalsRowFunction.Enum getFunctionEnum() {
-        return functionEnum;
-    }
+    /** Nothing. */
+    NONE,
+    /** The sum of the numbers. */
+    SUM,
+    /** The smallest number. */
+    MIN,
+    /** The largest number. */
+    MAX,
+    /** The mean of the numbers. */
+    AVERAGE,
+    /** How many cells are not blank. */
+    COUNT,
+    /** The standard deviation of the numbers, taking them for a sample. */
+    STD_DEV
 }

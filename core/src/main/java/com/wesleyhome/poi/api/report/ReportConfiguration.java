@@ -9,37 +9,64 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+/**
+ * Describes a report: its columns, its heading and its look. {@link AnnotatedReportConfiguration} reads this from
+ * annotations, and {@link AbstractReportConfiguration} is a start for a report without them.
+ *
+ * @param <T> the type of the records
+ */
 public interface ReportConfiguration<T> {
 
+    /** The sheet to write to. Reports with the same sheet go below each other. */
     String getReportSheetName();
 
+    /** The text above the table. Null or empty for a report without a title. */
     String getReportTitle();
 
+    /** The name of the style of the title. */
     String getReportTitleStyleName();
 
+    /** The text below the title. Null or empty for none. A description that repeats the title is left out as well. */
     String getReportDescriptionDetail();
 
+    /** The name of the style of the description. */
     String getReportDescriptionDetailStyleName();
 
+    /**
+     * Writes a value to its cell.
+     *
+     * @param cellGenerator       the cell
+     * @param columnConfiguration the column of the cell
+     * @param transformedValue    what {@link ColumnConfiguration#getColumnValue} returned, or null
+     * @return the same cell
+     */
     CellGenerator applyStyleAndValueToCell(CellGenerator cellGenerator, ColumnConfiguration<T> columnConfiguration, Object transformedValue);
 
+    /** Defines the named styles of this report. This is called before the report is written. */
     void createStyles(CellStyler cellStyler);
 
+    /** All columns, including the ones that are not displayed. */
     SortedSet<ColumnConfiguration<T>> columns();
 
+    /**
+     * Finds a column that a link refers to.
+     *
+     * @throws IllegalArgumentException if there is no column for this property
+     */
     ColumnConfiguration<T> getColumnConfiguration(String propertyName);
 
+    /** The headers of the {@link #displayedColumns()}, in the same order. */
     default List<String> columnHeaders() {
-        return columns()
+        return displayedColumns()
             .stream()
-            .filter(ColumnConfiguration::isDisplayed)
-            .sorted()
             .map(ColumnConfiguration::getColumnHeader)
             .collect(Collectors.toList());
     }
 
+    /** The look of the table. */
     TableConfiguration getTableConfiguration();
 
+    /** The columns that are written to the sheet. */
     default SortedSet<ColumnConfiguration<T>> displayedColumns() {
         return columns()
             .stream()

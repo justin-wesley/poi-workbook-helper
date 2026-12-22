@@ -1,5 +1,7 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Font;
@@ -16,6 +18,8 @@ import java.util.stream.IntStream;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
+import static com.wesleyhome.poi.api.report.ReportSheets.area;
+import static com.wesleyhome.poi.api.report.ReportSheets.table;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ReportGeneratorTest {
@@ -29,7 +33,7 @@ class ReportGeneratorTest {
 
     @Test
     void writesTitleAndDescriptionAcrossTheTable() {
-        XSSFSheet sheet = generate(new DefaultReportGenerator().applyReport(PEOPLE, configuration)).getSheet("MySheet");
+        XSSFSheet sheet = generate(ReportGenerator.createNewWorkbook().applyReport(PEOPLE, configuration)).getSheet("MySheet");
 
         assertThat(sheet.getMergedRegions())
             .containsExactly(CellRangeAddress.valueOf("A1:H1"), CellRangeAddress.valueOf("A2:H2"));
@@ -43,7 +47,7 @@ class ReportGeneratorTest {
 
     @Test
     void writesOneTableRowPerRecordWithoutTheHiddenColumn() {
-        XSSFSheet sheet = generate(new DefaultReportGenerator().applyReport(PEOPLE, configuration)).getSheet("MySheet");
+        XSSFSheet sheet = generate(ReportGenerator.createNewWorkbook().applyReport(PEOPLE, configuration)).getSheet("MySheet");
 
         assertThat(sheet.getTables()).singleElement().satisfies(table -> {
             assertThat(table.getArea().formatAsString()).isEqualTo("A4:H6");
@@ -67,7 +71,7 @@ class ReportGeneratorTest {
 
     @Test
     void formatsColumnsFromTheirValues() {
-        XSSFSheet sheet = generate(new DefaultReportGenerator().applyReport(PEOPLE, configuration)).getSheet("MySheet");
+        XSSFSheet sheet = generate(ReportGenerator.createNewWorkbook().applyReport(PEOPLE, configuration)).getSheet("MySheet");
 
         assertThat(convertToCell(sheet, "A5").getCellStyle().getDataFormatString()).isEqualTo("0");
         assertThat(convertToCell(sheet, "C5").getCellStyle().getDataFormatString()).isEqualTo("m/d/yy");
@@ -77,7 +81,7 @@ class ReportGeneratorTest {
 
     @Test
     void buildsLinksFromOtherColumns() {
-        XSSFSheet sheet = generate(new DefaultReportGenerator().applyReport(PEOPLE, configuration)).getSheet("MySheet");
+        XSSFSheet sheet = generate(ReportGenerator.createNewWorkbook().applyReport(PEOPLE, configuration)).getSheet("MySheet");
 
         Cell link = convertToCell(sheet, "H5");
         assertThat(link.getStringCellValue()).isEqualTo("fidget spinner");
@@ -87,7 +91,7 @@ class ReportGeneratorTest {
 
     @Test
     void putsReportsWithDifferentSheetNamesOnTheirOwnSheets() {
-        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+        XSSFWorkbook workbook = generate(ReportGenerator.createNewWorkbook()
             .applyReport(PEOPLE, named("First"))
             .applyReport(PEOPLE, named("Second")));
 
@@ -110,7 +114,7 @@ class ReportGeneratorTest {
             }
         };
 
-        XSSFSheet sheet = generate(new DefaultReportGenerator()
+        XSSFSheet sheet = generate(ReportGenerator.createNewWorkbook()
             .applyReport(PEOPLE, configuration)
             .applyReport(PEOPLE, untitled)).getSheet("MySheet");
 
@@ -130,7 +134,7 @@ class ReportGeneratorTest {
     }
 
     private static XSSFWorkbook generate(ReportGenerator generator) {
-        return (XSSFWorkbook) saveAndReopen(generator.create());
+        return (XSSFWorkbook) saveAndReopen(generator.createWorkbook());
     }
 
     private static String text(XSSFSheet sheet, String cell) {
@@ -140,5 +144,38 @@ class ReportGeneratorTest {
     private static Font fontOf(XSSFSheet sheet, String cell) {
         CellStyle style = convertToCell(sheet, cell).getCellStyle();
         return sheet.getWorkbook().getFontAt(style.getFontIndex());
+    }
+
+    @Report(sheetName = "Shapes", title = "")
+    static class Shape {
+        @ReportColumn
+        private final String name;
+
+        Shape(String name) {
+            this.name = name;
+        }
+    }
+
+    static class Circle extends Shape {
+        Circle() {
+            super("circle");
+        }
+    }
+
+    @Report(sheetName = "Colors", title = "")
+    record Color(@ReportColumn String color) {
+    }
+
+    @Test
+    void writesReportsOnSeveralClassesFromTheClassesAlone() {
+        // The records can be of a subclass.
+        List<Circle> circles = List.of(new Circle(), new Circle());
+
+        XSSFWorkbook workbook = generate(ReportGenerator.createReport(circles, Shape.class)
+            .applyReport(List.of(new Color("red")), Color.class));
+
+        assertThat(area(table(workbook.getSheet("Shapes")))).isEqualTo("A1:A3");
+        assertThat(text(workbook.getSheet("Shapes"), "A3")).isEqualTo("circle");
+        assertThat(text(workbook.getSheet("Colors"), "A2")).isEqualTo("red");
     }
 }

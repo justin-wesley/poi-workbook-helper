@@ -1,8 +1,7 @@
 package com.wesleyhome.poi.examples;
 
-import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
 import com.wesleyhome.poi.api.report.ColumnType;
-import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -172,8 +171,6 @@ final class ReportColumnExamples {
     }
 
     private static <T> Workbook report(Class<T> reportClass, List<T> rows) {
-        return new DefaultReportGenerator()
-            .applyReport(rows, new AnnotatedReportConfiguration<>(reportClass))
-            .create();
+        return ReportGenerator.createReport(rows, reportClass).createWorkbook();
     }
 }

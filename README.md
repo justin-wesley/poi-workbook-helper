@@ -127,9 +127,8 @@ Each annotated record component becomes a column. Annotated fields and methods o
 
 <!-- sample: OrdersQuickStart.java -->
 ```java
-import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
 import com.wesleyhome.poi.api.report.ColumnType;
-import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -164,9 +163,7 @@ public class OrdersQuickStart {
             new Order(2, "Keyboard", LocalDate.of(2026, 1, 9), 80),
             new Order(3, "Monitor", LocalDate.of(2026, 1, 12), 249));
 
-        try (Workbook workbook = new DefaultReportGenerator()
-                .applyReport(orders, new AnnotatedReportConfiguration<>(Order.class))
-                .create();
+        try (Workbook workbook = ReportGenerator.createReport(orders, Order.class).createWorkbook();
              OutputStream out = Files.newOutputStream(file)) {
             workbook.write(out);
         }
@@ -174,12 +171,12 @@ public class OrdersQuickStart {
 }
 ```
 
-![A sheet with the title "January orders", the smaller line "Orders", and a purple striped table with the columns NUMBER, PRODUCT, Ordered on and PRICE. The three product names are links.](docs/images/orders.png)
+![A sheet with the title "January orders" and a purple striped table with the columns NUMBER, PRODUCT, Ordered on and PRICE. The three product names are links.](docs/images/orders.png)
 
 `ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
 
-The small line is the description, which is the sheet name unless `@Report` has a `description`. It is left out when it
-would repeat the title. To put several reports into one workbook, call `applyReport` for each before `create()`.
+A `description` in `@Report` adds a smaller line below the title. To put several reports into one workbook, call
+`applyReport` for each of the others before `createWorkbook()`.
 
 ## File formats
 

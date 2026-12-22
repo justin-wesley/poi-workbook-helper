@@ -13,7 +13,7 @@ import org.apache.poi.ss.util.WorkbookUtil;
 
 import java.util.*;
 
-public class DefaultReportGenerator implements ReportGenerator {
+final class DefaultReportGenerator implements ReportGenerator {
 
     private static final String CELL_STYLE = "__REPORT_CELL__";
 
@@ -22,7 +22,7 @@ public class DefaultReportGenerator implements ReportGenerator {
     private final Map<String, String> sheetNames = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final Map<ExtendedCellStyle, String> cellStyleNames = new HashMap<>();
 
-    public DefaultReportGenerator() {
+    DefaultReportGenerator() {
         workbookGenerator = WorkbookGenerator.createNewWorkbook();
     }
 
@@ -74,7 +74,7 @@ public class DefaultReportGenerator implements ReportGenerator {
     }
 
     @Override
-    public Workbook create() {
+    public Workbook createWorkbook() {
         return workbookGenerator.createWorkbook();
     }
 

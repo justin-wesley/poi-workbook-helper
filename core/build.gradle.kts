@@ -14,7 +14,7 @@ dependencies {
     api(libs.poi.ooxml) {
         exclude(group = "org.apache.poi", module = "poi-ooxml-lite")
     }
-    // api, because TotalsRowFunction exposes one of its enums.
+    // api, because the classes of poi-ooxml refer to it in their signatures.
     api(libs.poi.ooxml.full)
     implementation(libs.commons.lang3)
     implementation(libs.guava)

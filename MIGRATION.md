@@ -46,8 +46,28 @@ Most calls compile unchanged. These do not:
 
 - **Your own implementation of `CellStyler`** needs the new methods `withFractionFormat()` and
   `withScientificFormat()`.
-- **Classes in the `internal` package** changed more than this guide lists, and so did `DerivedFormatter`, which is no longer a
-  Guava `Function`.
+- **Classes in the `internal` package** changed more than this guide lists.
+- **`DefaultReportGenerator` is no longer public, and `create()` is `createWorkbook()`.**
+
+  ```java
+  // 1.6
+  new DefaultReportGenerator().applyReport(orders, new AnnotatedReportConfiguration<>(Order.class)).create();
+  // 2.0
+  ReportGenerator.createReport(orders, Order.class).createWorkbook();
+  ReportGenerator.createNewWorkbook().applyReport(orders, configuration).createWorkbook();
+  ```
+
+- **`initializeSheetName`, `initializeReportTitle`, `initializeReportDescription` and `initializeTableConfiguration`**
+  are gone from the report configurations. Override `getReportSheetName`, `getReportTitle`,
+  `getReportDescriptionDetail` and `getTableConfiguration`, which are public, instead.
+- **`hasReportDescriptionDetails()` is gone.** Return null from `getReportDescriptionDetail()` for a report without a
+  description.
+- **`TotalsRowFunction` constants have no prefix**: `F_SUM` is `SUM`. `getFunctionEnum()` is gone. As before,
+  `totalFunction` has no effect.
+- **`createReportTitleStyle()` of `DefaultReportStyler` is gone.** Override `createStyles` instead.
+- **`DerivedFormatter`, `SafeLazyInitializer`, `SupplierInitializer`, `AnnotatedTableConfiguration`,
+  `FieldColumnConfiguration`, `MethodColumnConfiguration` and `AbstractAnnotatedColumnConfiguration`** are gone or no
+  longer public. For a column of your own, implement `ColumnConfiguration`.
 
 ## Throws now
 
@@ -92,6 +112,9 @@ These throw in `applyReport(...)`, before anything of the report is written.
 - **A `urlFormattingText` that refers to a property that is not a column**, even if there is no data.
 - **A value in the host of a `urlFormattingText` that needs escaping**, such as `example.com:8080` for `https://${host}/`,
   unless it is marked as raw. See [Links](#links).
+- **A text of more than 32,767 characters, or a formula that cannot be read.** `create()` used to throw for these, without
+  naming the property and the record.
+- **More records than there are rows** below the header in Excel, which has 1,048,576.
 
 ## Output looks different
 
@@ -143,6 +166,8 @@ the annotation if you do not want the column.
   dollars, so 1234.5 becomes `$1,235`; `ACCOUNTING` shows cents.
 - **`Long` and other whole numbers show no decimals**, like `Integer`: 7 rather than 7.00.
 - **An empty title or description** writes no row. 1.6 wrote a blank one.
+- **A report without a `description`** has no row for it, so its table starts one row higher. 1.6 repeated the sheet
+  name there, unless it was the title as well. To keep the row, set the `description`.
 - **An empty header** becomes `Column1`, or the number of its column in the table.
 
 ### Styles on cells

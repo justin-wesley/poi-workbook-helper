@@ -1,17 +1,34 @@
 package com.wesleyhome.poi.api.report;
 
-public interface ColumnConfiguration<T> extends Comparable<ColumnConfiguration<T>>{
+/**
+ * A column of a report.
+ *
+ * @param <T> the type of the records
+ */
+public interface ColumnConfiguration<T> extends Comparable<ColumnConfiguration<T>> {
 
+    /** False for a column that only links refer to. It takes no space in the sheet. */
     boolean isDisplayed();
 
+    /**
+     * The header, of at most 255 characters and unique within the report ignoring case. Null or empty for a generated one
+     * such as Column1.
+     */
     String getColumnHeader();
 
-    Object getColumnValue(T value) ;
+    /** Reads the value of this column from a record. Null leaves the cell blank. */
+    Object getColumnValue(T value);
 
+    /**
+     * The letters of the sheet column, from "A" to "XFD", or
+     * {@link com.wesleyhome.poi.api.report.annotations.ReportColumn#NULL} to come after the others.
+     */
     String getColumn();
 
+    /** What to write to the cells, and in which format. */
     ColumnType getColumnType();
 
+    /** The name by which links refer to this column, and which messages show. It is unique within the report. */
     String getPropertyName();
 
     /** Orders columns by position. Those without an identifier come last, by property name. */

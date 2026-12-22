@@ -35,6 +35,10 @@ covers these with examples, for code written for 1.6.
   as it was.
 - **Report columns without an identifier follow the declaration order** (#2), inherited ones first.
 - **Two sheet names that Excel would make the same throw** (#2). They used to share a sheet.
+- **`ReportGenerator.createReport(rows, Order.class).createWorkbook()`** replaces `new DefaultReportGenerator()`, and
+  report configurations override getters such as `getReportTitle` rather than `initializeReportTitle`.
+- **A report without a description has no row for it.** It repeated the sheet name.
+- **`TotalsRowFunction` constants lost their prefix**: `SUM`, not `F_SUM`.
 
 ### Added
 
@@ -45,6 +49,9 @@ covers these with examples, for code written for 1.6.
   without parameters (#2).
 - `${raw:property}` in `urlFormattingText` for a value that must not be escaped (#2).
 - `autosize()` in streamed workbooks, which used to throw (#2).
+- `ReportGenerator.createReport` and `applyReport` take a report class, without a configuration.
+- `applyReport` refuses texts that are too long, formulas that cannot be read and more records than fit on a
+  sheet, and names the property and the record.
 
 ### Changed
 

@@ -206,7 +206,7 @@ class ReportColumnPlacementTest {
     void acceptsManyRecordsAroundTheWidestGap() {
         ReportConfiguration<String> report = new CodedReport(CodedColumn.at("A", "one"), CodedColumn.at("XFD", "two"));
 
-        assertThatCode(() -> new DefaultReportGenerator().applyReport(Collections.nCopies(20_000, "x"), report)).doesNotThrowAnyException();
+        assertThatCode(() -> ReportGenerator.createNewWorkbook().applyReport(Collections.nCopies(20_000, "x"), report)).doesNotThrowAnyException();
     }
 
     @Test
