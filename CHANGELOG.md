@@ -1,0 +1,88 @@
+# Changelog
+
+Notable changes to poi-workbook-helper. Each pull request adds its entry under `[Unreleased]`; the
+release workflow renames that section to the released version and uses it as the GitHub release
+notes. Pull requests are also listed by label in each GitHub release.
+
+Sections, when they have entries: **Upgrade notes** (anything that can break or change an existing
+build or workbook, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and docs**.
+
+## [Unreleased]
+
+### Upgrade notes
+
+The [migration guide](https://github.com/wesleyhome-com/poi-workbook-helper/blob/master/MIGRATION.md)
+covers these with examples, for code written for 1.6.
+
+- **Needs Java 17 and Apache POI 6.0.1** (#1). `poi-ooxml-full` replaces `ooxml-schemas`.
+- **`columnIdentifier` is the column a report writes to** (#2). It used to set only the order. A gap
+  becomes blank table columns, and a report that starts at "B" leaves A free.
+- **`withFormula` without arguments takes the formula as it is** (#2). Write `A1*10%` where 1.6 needed
+  `A1*10%%`, which now ends up in the workbook.
+- **Styling set on a cell takes effect** (#2). `withBackgroundColor`, `withAllBorders`, `isBold` and the
+  like were ignored unless the cell was then saved with `as`.
+- **Format methods add to a cell's named style instead of replacing it** (#2), as do `withWrappedText`
+  and `withNoBackgroundColor`.
+- **Named styles belong to one workbook** (#2). They were shared by all workbooks of the program.
+- **`as(name)` on a cell saves exactly that name** (#2), without the name of the style it uses.
+- **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
+  merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
+  ended without a start.
+- **Reports with duplicate headers or identifiers throw** (#2), as do those without a column.
+- **Values in `urlFormattingText` are escaped** (#2), except at its start or as `${raw:property}`.
+- **Report formatters are applied** (#2), and also receive null. `formatter` had no effect before.
+- **`TEXT` columns of reports write text and `FORMULA` columns write formulas** (#2). Both wrote the value
+  as it was.
+- **Report columns without an identifier follow the declaration order** (#2), inherited ones first.
+- **Two sheet names that Excel would make the same throw** (#2). They used to share a sheet.
+
+### Added
+
+- `withFractionFormat()` and `withScientificFormat()` on `CellStyler`, and the built-in styles
+  `FRACTION` and `SCI_NOTATION` (#2).
+- Cells up to column XFD by name, such as `cell("AAA1")`, and `CellNameHelper.parse` (#2).
+- Report columns from record components, from getters that are not public, and from any other method
+  without parameters (#2).
+- `${raw:property}` in `urlFormattingText` for a value that must not be escaped (#2).
+- `autosize()` in streamed workbooks, which used to throw (#2).
+
+### Changed
+
+- Autosized columns are 10% and two characters wider than POI measures, which was too narrow for Excel
+  (#1).
+- `havingValue` can replace a value with one of another type, and removes a formula (#2).
+- `CURRENCY`, `ACCOUNTING`, `FRACTION` and `SCI_NOTATION` columns of reports are formatted, and `Long`
+  and other whole numbers are shown without decimals (#2).
+- The ZIP code format shows five digits as `12345` rather than `00001-2345` (#2).
+- Dates before 1900, which Excel does not have, are written as text such as `1850-01-01` (#2).
+- Links beyond the 65,530 that Excel allows on a sheet are written as text (#2).
+- Spaces in link addresses become `%20` rather than `+` (#2).
+- A formula may start with an equals sign (#2).
+- Tables are numbered in the order they were added (#2).
+- An empty title or description of a report writes no row (#2).
+
+### Fixed
+
+- Workbooks can be garbage collected. The library kept a reference to every workbook it had styled (#2).
+- Cells, rows and sheets start and end tables where they are, not at the workbook's current cell (#2).
+- `nextCell()`, `startTable()` and `autosize()` work after `cell("B2")` on a new row. They threw a
+  `NullPointerException` (#2).
+- Later styles in `usingStyles` keep the bold, italic and wrapping of earlier ones (#2).
+- A style with nothing but an underline is underlined (#2).
+- Merged cells keep their border when a cell inside them is touched (#2).
+- A workbook without sheets gets an empty one, because Excel cannot open it otherwise (#2).
+- A report can go back to a sheet that an earlier report used, and starts below what is there (#2).
+- Null in a `URL` column of a report leaves the cell blank (#2). It threw a `NullPointerException`.
+
+### Build and docs
+
+- Built with Gradle, tested with JUnit, JaCoCo and PIT, and with runnable examples (#1, #2).
+- Snapshots of `master` are published to Maven Central (#3).
+- Javadoc, a changelog and a migration guide.
+
+## Earlier versions
+
+See the repository's [tags](https://github.com/wesleyhome-com/poi-workbook-helper/tags), up to
+`poi-workbook-helper-1.6.4`.
+
+[Unreleased]: https://github.com/wesleyhome-com/poi-workbook-helper/compare/poi-workbook-helper-1.6.4...HEAD
