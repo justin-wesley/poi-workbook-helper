@@ -17,7 +17,8 @@ release {
     }
 }
 
-val publishRelease = ":poi-workbook-helper:publishAndReleaseToMavenCentral"
+// The modules go to Maven Central in one deployment, which it accepts or refuses as a whole.
+val publishRelease = listOf(":poi-workbook-helper", ":poi-workbook-helper-kotlin").map { "$it:publishAndReleaseToMavenCentral" }
 
 // The upload to Maven Central runs when the release build finishes, and only if every task in it succeeded, so this
 // stops the release before anything is published. Running it last narrows the window in which main can move before

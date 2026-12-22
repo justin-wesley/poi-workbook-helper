@@ -44,10 +44,10 @@ jobs:
           fi
       - name: Publish SNAPSHOT artifacts to Maven Central
         if: steps.version.outputs.is_snapshot == 'true'
-        # Only this step gets the secrets.
+        # Both modules, in one deployment. Only this step gets the secrets.
         env:
           ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew :poi-workbook-helper:publishToMavenCentral --no-daemon
+        run: ./gradlew publishToMavenCentral --no-daemon

@@ -5,6 +5,7 @@ plugins {
     id("buildlogic.kotlin-conventions")
     id("buildlogic.coverage-conventions")
     id("buildlogic.mutation-conventions")
+    id("buildlogic.publishing-conventions")
 }
 
 description = "A Kotlin DSL for POI Workbook Helper."
@@ -28,6 +29,12 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.assertj.core)
+}
+
+mavenPublishing {
+    pom {
+        name = "POI Workbook Helper Kotlin DSL"
+    }
 }
 
 tasks.test {
