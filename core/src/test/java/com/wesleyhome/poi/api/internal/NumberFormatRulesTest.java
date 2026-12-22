@@ -69,6 +69,8 @@ class NumberFormatRulesTest {
         "General0        | has General next to digits. Use one of them",
         "0;0@            | has @, which stands for a text, next to digits or a date",
         "@;0             | has @, which stands for a text, before the last part",
+        "TT.MM.JJJJ      | has the letter M after a point or slash, where it stands for a part of a date or time. Excel takes only English letters for them, as in dd.mm.yyyy",
+        "jj/mm/aaaa      | has the letter m after a point or slash, where it stands for a part of a date or time. Excel takes only English letters for them, as in dd.mm.yyyy",
         "0:00            | has a colon before digits, which is only for times. Put it in quotes, as in 00\":\"00"
     })
     void sayWhatIsWrong(String format, String problem) {
@@ -81,7 +83,12 @@ class NumberFormatRulesTest {
 
         assertThat(NumberFormatRules.problemOf("0\"" + text + "\"\\x\\x" + "x".repeat(63))).isEmpty();
         assertThat(NumberFormatRules.problemOf("0\"" + text + "\"\\x\\x" + "x".repeat(64))).isEqualTo(Optional.of("has 126 characters of text, but Excel allows only 125"));
-        assertThat(NumberFormatRules.problemOf("0".repeat(260))).isEmpty();
+    }
+
+    @Test
+    void limitTheLength() {
+        assertThat(NumberFormatRules.problemOf("0".repeat(255))).isEmpty();
+        assertThat(NumberFormatRules.problemOf("0".repeat(256))).hasValue("has 256 characters, but Excel reads only 255");
     }
 
     @ParameterizedTest

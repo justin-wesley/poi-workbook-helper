@@ -23,6 +23,8 @@ import java.util.function.Supplier;
  */
 public class CellStyleManager {
 
+    /** Excel cannot open an .xlsx file with more, and shows General for the others in an .xls file. Its own formats do not count. */
+    private static final int MAX_NUMBER_FORMATS = 206;
     private static final Border NO_BORDER = new Border(BorderStyle.NONE, null);
 
     /** What the names are valid in, for messages. */
@@ -104,7 +106,7 @@ public class CellStyleManager {
      */
     void applyCellStyle(Cell cell, List<String> names, CellStyleSpec inlineStyle, Supplier<CellStyleSpec> look) {
         cell.setCellStyle(stylesOfCurrentWorkbook.computeIfAbsent(new CellLook(this, names, inlineStyle),
-            l -> getCellStyle(cell.getSheet().getWorkbook(), look.get())));
+            l -> getCellStyle(cell, look.get())));
     }
 
     /**
@@ -117,7 +119,8 @@ public class CellStyleManager {
             boolean first = column == firstColumn;
             CellStyleSpec look = (first ? style : CellStyleSpec.EMPTY).withBorders(new Borders(borders.top(), borders.bottom(),
                 first ? borders.left() : null, column == lastColumn ? borders.right() : null));
-            CellUtil.getCell(row, column).setCellStyle(getCellStyle(row.getSheet().getWorkbook(), look));
+            Cell cell = CellUtil.getCell(row, column);
+            cell.setCellStyle(getCellStyle(cell, look));
         }
     }
 
@@ -127,7 +130,7 @@ public class CellStyleManager {
 
     void applyCellStyle(CellRangeAddress range, Sheet sheet, CellStyleSpec style) {
         Cell cell = CellUtil.getCell(CellUtil.getRow(range.getFirstRow(), sheet), range.getFirstColumn());
-        cell.setCellStyle(getCellStyle(sheet.getWorkbook(), style.withBorders(Borders.EMPTY)));
+        cell.setCellStyle(getCellStyle(cell, style.withBorders(Borders.EMPTY)));
         Borders borders = withColorsOf(sheet.getWorkbook(), style).borders();
         for (int rowNum = range.getFirstRow(); rowNum <= range.getLastRow(); rowNum++) {
             boolean outerRow = rowNum == range.getFirstRow() || rowNum == range.getLastRow();
@@ -167,13 +170,14 @@ public class CellStyleManager {
     }
 
     void applyCellStyle(Cell cell, CellStyleSpec style) {
-        cell.setCellStyle(getCellStyle(cell.getSheet().getWorkbook(), style));
+        cell.setCellStyle(getCellStyle(cell, style));
     }
 
-    private CellStyle getCellStyle(Workbook workbook, CellStyleSpec style) {
+    private CellStyle getCellStyle(Cell cell, CellStyleSpec style) {
+        Workbook workbook = cell.getSheet().getWorkbook();
         int index = cellStyles.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(withColorsOf(workbook, style.resolved()),
             // POI returns the index as a short, but a workbook can have more styles than fit into a positive one.
-            look -> Short.toUnsignedInt(createCellStyle(workbook, look).getIndex()));
+            look -> Short.toUnsignedInt(createCellStyle(cell, look).getIndex()));
         return workbook.getCellStyleAt(index);
     }
 
@@ -181,11 +185,12 @@ public class CellStyleManager {
         return workbook instanceof HSSFWorkbook ? style.in(((HSSFWorkbook) workbook).getCustomPalette()) : style;
     }
 
-    private CellStyle createCellStyle(Workbook workbook, CellStyleSpec look) {
+    private CellStyle createCellStyle(Cell cell, CellStyleSpec look) {
+        Workbook workbook = cell.getSheet().getWorkbook();
         CellStyle style = workbook.createCellStyle();
         ifSet(look.alignment(), style::setAlignment);
         ifSet(look.wrappedText(), style::setWrapText);
-        ifSet(look.numberFormat(), format -> style.setDataFormat(workbook.createDataFormat().getFormat(format)));
+        ifSet(look.numberFormat(), format -> style.setDataFormat(getFormat(cell, format)));
         ifSet(look.background(), background -> {
             // The other way round, POI adds a fill for the color without the pattern as well, and it searches all of them each time.
             style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
@@ -196,6 +201,17 @@ public class CellStyleManager {
         }
         applyBorders(style, look.borders());
         return style;
+    }
+
+    private static short getFormat(Cell cell, String format) {
+        Workbook workbook = cell.getSheet().getWorkbook();
+        short index = workbook.createDataFormat().getFormat(EscapedText.in(workbook, format));
+        // POI numbers those that Excel does not have itself from there.
+        if (index >= BuiltinFormats.FIRST_USER_DEFINED_FORMAT_INDEX + MAX_NUMBER_FORMATS) {
+            throw new IllegalArgumentException(String.format("The number format '%s' of cell %s on sheet '%s' is one too many: "
+                + "Excel can read only %d of your own in a workbook", format, cell.getAddress(), cell.getSheet().getSheetName(), MAX_NUMBER_FORMATS));
+        }
+        return index;
     }
 
     private static void applyBorders(CellStyle style, Borders borders) {

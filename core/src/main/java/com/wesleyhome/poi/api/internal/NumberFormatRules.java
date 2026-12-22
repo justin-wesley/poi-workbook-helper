@@ -1,5 +1,6 @@
 package com.wesleyhome.poi.api.internal;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -10,11 +11,15 @@ import java.util.regex.Pattern;
  * out what is not certain.
  */
 public final class NumberFormatRules {
+    /** Excel cuts off the rest in an .xlsx file, and shows General in an .xls file. */
+    private static final int MAX_LENGTH = 255;
     private static final int MAX_PARTS = 4;
     private static final int MAX_TEXT_LENGTH = 125;
     private static final int MAX_FRACTION_OF_SECOND = 3;
     private static final String GENERAL = "General";
     private static final String DATE_LETTERS = "ymdhsegb";
+    /** The name of the day, and the half of the day in English and Chinese. */
+    private static final List<String> OTHER_DATE_PARTS = List.of("aaa", "AM/PM", "A/P", "\u4E0A\u5348/\u4E0B\u5348");
     /** A color, a condition, a time that can be longer than a day, digits of East Asia, or a currency and language. */
     private static final Pattern IN_BRACKETS = Pattern.compile(
         "\\s*(black|blue|cyan|green|magenta|red|white|yellow|colou?r\\s*0*([1-9]|[1-4]\\d|5[0-6]))\\s*|[<=>].*|h+|m+|s+|dbnum\\d|\\$.*",
@@ -49,6 +54,9 @@ public final class NumberFormatRules {
         private boolean general;
         private boolean textValue;
         private String dateLetter;
+        private boolean otherDatePart;
+        /** Whether there is a point or slash before any part of a date, which cannot have one after it then. */
+        private boolean separatorBeforeDate;
         /** The number of zeros after the point behind a time, or -1 elsewhere. */
         private int fraction;
 
@@ -59,6 +67,9 @@ public final class NumberFormatRules {
         String problem() {
             if (REFUSED_CHARACTER.matcher(format).find()) {
                 return "has a character that Excel does not allow";
+            }
+            if (format.length() > MAX_LENGTH) {
+                return String.format("has %d characters, but Excel reads only %d", format.length(), MAX_LENGTH);
             }
             startPart();
             while (position < format.length()) {
@@ -78,6 +89,8 @@ public final class NumberFormatRules {
             general = false;
             textValue = false;
             dateLetter = null;
+            otherDatePart = false;
+            separatorBeforeDate = false;
             fraction = -1;
         }
 
@@ -112,9 +125,11 @@ public final class NumberFormatRules {
                     break;
                 case '.':
                     fraction = dateLetter == null ? -1 : 0;
+                    readSeparator();
                     break;
                 case ':':
                     colon = true;
+                    separatorBeforeDate = false;
                     break;
                 case '@':
                     textValue = true;
@@ -157,23 +172,36 @@ public final class NumberFormatRules {
             if (startsWith(GENERAL)) {
                 general = true;
                 position += GENERAL.length();
-            } else if (startsWith("AM/PM")) {
-                position += 5;
-            } else if (startsWith("A/P")) {
-                position += 3;
+                return null;
+            }
+            Optional<String> datePart = OTHER_DATE_PARTS.stream().filter(this::startsWith).findFirst();
+            if (datePart.isPresent()) {
+                otherDatePart = true;
+                position += datePart.get().length();
             } else if (c == 'E' && digits && (format.startsWith("+", position + 1) || format.startsWith("-", position + 1))) {
                 position += 2;
             } else if (c == 'n' || c == 'N' || c == 'E') {
                 return String.format("has the letter %s outside of quotes, which Excel does not allow. Put text in quotes, as in 0 \"min\"", c);
-            } else {
-                if (DATE_LETTERS.indexOf(Character.toLowerCase(c)) >= 0) {
-                    dateLetter = dateLetter == null ? String.valueOf(c) : dateLetter;
-                } else {
-                    textLength++;
+            } else if (DATE_LETTERS.indexOf(Character.toLowerCase(c)) < 0) {
+                if (c == '/') {
+                    readSeparator();
+                } else if (c == ',') {
+                    separatorBeforeDate = false;
                 }
+                textLength++;
+                position++;
+            } else if (separatorBeforeDate && !digits) {
+                return String.format("has the letter %s after a point or slash, where it stands for a part of a date or time. "
+                    + "Excel takes only English letters for them, as in dd.mm.yyyy", c);
+            } else {
+                dateLetter = dateLetter == null ? String.valueOf(c) : dateLetter;
                 position++;
             }
             return null;
+        }
+
+        private void readSeparator() {
+            separatorBeforeDate |= dateLetter == null && !otherDatePart;
         }
 
         private boolean startsWith(String text) {

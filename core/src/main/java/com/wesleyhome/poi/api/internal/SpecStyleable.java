@@ -36,7 +36,8 @@ interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
     @Override
     default T withNumberFormat(String format) {
         NumberFormatRules.check(format);
-        return withKnownFormat(format);
+        // An empty one hides the value in an .xls file, but not in an .xlsx file.
+        return withKnownFormat(format.isEmpty() ? "General" : format);
     }
 
     @Override

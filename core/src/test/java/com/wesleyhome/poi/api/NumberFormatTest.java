@@ -7,6 +7,7 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.LocalDate;
@@ -133,6 +134,47 @@ class NumberFormatTest {
         Sheet sheet = build();
 
         assertThat(format(sheet, "A4")).isEqualTo(KG);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void isGeneralIfItIsEmpty(WorkbookType type) {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type);
+        generator.nextCell().withNumberFormat(KG).withNumberFormat("").havingValue(1.5);
+        Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+
+        assertThat(format(sheet, "A1")).isEqualTo("General");
+        assertThat(text(sheet, "A1")).isEqualTo("1.5");
+    }
+
+    /** The formats that Excel has itself do not count, and neither does one that is used again. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void canHave206DifferentOnesInAWorkbook(WorkbookType type) {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook(type);
+        SheetGenerator first = workbook.sheet("First");
+        first.nextCell().withNumberFormat("0.00").nextCell().withNumberFormat("m/d/yy").nextCell().withNumberFormat("General");
+        first.nextRow();
+        for (int i = 1; i <= 206; i++) {
+            first.nextCell().withNumberFormat("0 \"no. " + i + "\"").havingValue(i);
+        }
+        SheetGenerator second = workbook.sheet("Second");
+        second.nextCell().withNumberFormat("0 \"no. 1\"").withBoldFont().havingValue(1);
+
+        assertThat(format(saveAndReopen(workbook.createWorkbook()).getSheet("First"), "GX2")).isEqualTo("0 \"no. 206\"");
+        second.nextRow().nextCell().nextCell().withNumberFormat("0 \"one more\"").havingValue(1);
+        assertThatIllegalArgumentException().isThrownBy(workbook::createWorkbook).withMessage(
+            "The number format '0 \"one more\"' of cell B2 on sheet 'Second' is one too many: Excel can read only 206 of your own in a workbook");
+    }
+
+    /** An .xlsx file takes _x0041_ for the letter A. */
+    @ParameterizedTest
+    @CsvSource({"EXCEL_BIN, _x0041_", "EXCEL_OPEN, _x005F_x0041_", "EXCEL_STREAM, _x005F_x0041_"})
+    void isNoCodeOfACharacter(WorkbookType type, String inFile) {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type);
+        generator.nextCell().withNumberFormat("0\"_x0041_\"").havingValue(1);
+
+        assertThat(format(saveAndReopen(generator.createWorkbook()).getSheetAt(0), "A1")).isEqualTo("0\"" + inFile + "\"");
     }
 
     @GeneratedParametersTest

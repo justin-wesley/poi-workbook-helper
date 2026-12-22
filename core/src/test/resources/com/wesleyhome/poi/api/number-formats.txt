@@ -2,12 +2,15 @@ accepted ""
 accepted "0"
 accepted "Yes";"Yes";"No"
 accepted "\"0
+accepted "_x0041_"0
 accepted "a""b"0
 accepted "a\"0
 accepted "kg"
 accepted "n"0
+accepted "x"
 accepted "x"@
 accepted "x"[Red]0
+accepted "x."d
 accepted "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 accepted #
 accepted # ##0,00
@@ -42,15 +45,19 @@ accepted * *0
 accepted * 0
 accepted ** 0
 accepted *-0*-
+accepted *.d
 accepted *n0
 accepted *x*y0
 accepted +0%;-0%;0%
 accepted +0;-0
 accepted ,
+accepted , d
 accepted ,0
+accepted ,d
 accepted -
 accepted .
 accepted .00
+accepted .;d.m
 accepted 0 " h"
 accepted 0 "General"
 accepted 0 "a" 0
@@ -174,6 +181,8 @@ accepted 0😀
 accepted 1234
 accepted 5
 accepted :
+accepted :/,e
+accepted :d
 accepted ;
 accepted ;;;
 accepted ;@
@@ -183,8 +192,12 @@ accepted ?E+0
 accepted @
 accepted @ @
 accepted @ x
+accepted A/P.h
+accepted A/P/d
 accepted AM/PM
 accepted AM/PM h
+accepted AM/PM.d
+accepted AM/PM.h
 accepted AMPM
 accepted B2yyyy
 accepted GENERAL
@@ -201,17 +214,47 @@ accepted General;@
 accepted General;General;General;General
 accepted Generalx
 accepted HH:mm:ss.SSS
+accepted J
+accepted J 0
+accepted J yyyy
+accepted JJ
+accepted JJ yyyy
+accepted JJJJ
+accepted JJJJ-MM-TT
+accepted JJJJ.
+accepted JJJJ.0
+accepted M T
+accepted M.
+accepted M.M
+accepted M.x
+accepted MM J
+accepted MM T
+accepted MM.J
+accepted MM.JJJJ
+accepted MM/TT
 accepted MMM
 accepted Q yyyy
+accepted T
+accepted T M
+accepted T h
+accepted T-M
+accepted T.
+accepted T:mm
+accepted TT
+accepted TT MM
+accepted TT-MM
 accepted YYYY-MM-DD
 accepted [$"x"]0
 accepted [$-1000000]0
 accepted [$-2000401]0
 accepted [$-404]e/m/d
+accepted [$-404]上午/下午h:mm
 accepted [$-407]
 accepted [$-407]0
+accepted [$-407]d.m
 accepted [$-407]dddd, d. mmmm yyyy
 accepted [$-409]h:mm AM/PM
+accepted [$-409]h:mm a.m.
 accepted [$-F800]dddd, mmmm dd, yyyy
 accepted [$-FFFF]d
 accepted [$-ZZZ]d
@@ -284,6 +327,8 @@ accepted [black]0
 accepted [color3]0
 accepted [h]"x"
 accepted [h].00
+accepted [h].mm
+accepted [h]/d
 accepted [h]:mm:ss
 accepted [hh]
 accepted [hh]:mm
@@ -293,33 +338,51 @@ accepted [red]0
 accepted [s].00
 accepted [ss]
 accepted [ss].000
+accepted \.d
 accepted \k\g
 accepted ]0
 accepted _ 0
 accepted _(0_)
 accepted _-* #,##0.00\ "€"_-;\-* #,##0.00\ "€"_-;_-* "-"??\ "€"_-;_-@_-
 accepted _-[$£-809]* #,##0.00_-;-[$£-809]* #,##0.00_-;_-[$£-809]* "-"??_-;_-@_-
+accepted _.d
 accepted _n0
+accepted a
+accepted aa
+accepted aaa
+accepted aaa.d
+accepted aaa/d
 accepted aaaa
+accepted aaaa d
+accepted aaaa, d mmm
+accepted aaaa.d
+accepted aaaa/m
 accepted am/PM
+accepted b.m
 accepted b1yyyy
 accepted bbbb
+accepted d aaaa
 accepted d mmm yyyy
+accepted d.
 accepted d. mmmm yyyy
 accepted d.m.yy "um" h:mm "Uhr"
 accepted d/m
 accepted d/m/yyyy;@
+accepted d/x
 accepted dd.mm.yyyy
 accepted dd/mm/yyyy hh:mm AM/PM
 accepted ddd d
 accepted ddddd
 accepted e
+accepted e.m
 accepted ee
 accepted genERAL
 accepted general
+accepted gg.m
 accepted gge
 accepted h "h" mm "min"
 accepted h General
+accepted h T
 accepted h.00
 accepted h:mm AM
 accepted h:mm P
@@ -329,8 +392,24 @@ accepted h:mm a/p
 accepted h:mm am/pm
 accepted h:mm:ss tt
 accepted h\h mm
+accepted hh:mm T
 accepted hh:mm:ss.00
 accepted hhh
+accepted j
+accepted jj
+accepted jj h
+accepted kk mm
+accepted l m
+accepted mm a
+accepted mm aa
+accepted mm aaa
+accepted mm c
+accepted mm f
+accepted mm i
+accepted mm x
+accepted mm xx
+accepted mm.aaaa
+accepted mm/aaaa
 accepted mm:ss.0
 accepted mm:ss.0"x"
 accepted mm:ss.00 "x"
@@ -343,9 +422,21 @@ accepted s.0
 accepted ss.00.00
 accepted sss
 accepted uuuu-MM-dd
+accepted x mm
+accepted x,d
+accepted x-M
+accepted x.;d
+accepted x.\d
+accepted x.am/pm
+accepted x:d
 accepted xGeneral
+accepted xx mm
 accepted y
 accepted yyy
+accepted yyyy J
+accepted yyyy T
+accepted yyyy TT
+accepted yyyy k
 accepted yyyy"年"m"月"d"日"
 accepted yyyy-MM-dd HH:mm:ss
 accepted yyyy-mm-dd
@@ -362,17 +453,26 @@ accepted € #,##0.00
 accepted €0
 accepted ▲0;▼0
 accepted ✓;;✗
+accepted 上午/下午h:mm
 accepted ０
+refused  "T"T.MM
 refused  "a":0
 refused  "x"n
 missed   #/#/#
 refused  #:00
 refused  *
 refused  *"0"
+refused  . M
+refused  ..d
+refused  ./d
 refused  .0 s
 refused  .00 h
+refused  .M
+refused  .MM
+refused  .x d
 missed   /
 missed   /0
+refused  /d
 refused  0 "kg
 refused  0 "x" N
 refused  0 "x";0 d
@@ -489,6 +589,7 @@ missed   @ 1
 refused  @ General
 refused  @ yyyy
 refused  @"x";@
+refused  @.d
 refused  @0
 refused  @;
 refused  @;0
@@ -504,16 +605,26 @@ refused  EUR #,##0.00
 refused  General @
 missed   General General
 refused  General.0
+refused  General.d
 refused  General0
 refused  Generaln
+refused  J.M
+refused  JJJJ/MM
 refused  N0
 refused  No 0
 refused  Nr. 0
 refused  Order 0
 refused  Standard
+refused  T.M.J
+refused  TT.MM
+refused  TT.MM.JJ
+refused  TT.MM.JJJJ
+refused  TT.MM.YYYY
+refused  TT/MM
 refused  US$ 0
 missed   [ Red]0
 refused  [#]0
+refused  [$-407].d
 missed   [$USD]0 [$EUR]
 refused  [$a]b]0
 refused  [0]0
@@ -558,6 +669,7 @@ refused  [€]0
 refused  \
 refused  _
 refused  _"0"
+refused  aa.d
 refused  d n
 refused  d/0
 refused  dd 00
@@ -567,6 +679,8 @@ refused  h: "x" 0
 refused  h:0
 refused  h:mm #
 refused  h:mm ?
+refused  jj/mm
+refused  jj/mm/aaaa
 refused  mm:ss,0
 refused  mm:ss,000
 refused  mm:ss.#
@@ -576,6 +690,22 @@ refused  n
 refused  n;0
 refused  s 0
 refused  ss0
+refused  tt.mm.jjjj
+refused  x /d
+refused  x."y"d
+refused  x.M
+missed   x.[h]
+missed   x.aaa
+missed   x.aaaa
+refused  x.b
+refused  x.e
+refused  x.g
+refused  x.h
+refused  x.n
+refused  x.y.z
+missed   x/aaa
+refused  x/y
+refused  x;.d
 refused  yyyy 0
 refused  yyyy @
 refused  yyyy n
