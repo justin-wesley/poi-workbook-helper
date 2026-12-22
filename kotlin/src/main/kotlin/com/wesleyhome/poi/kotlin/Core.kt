@@ -13,6 +13,9 @@ internal fun WorkbookGenerator.hasStyle(name: String): Boolean = (this as Defaul
 /** The index of the row below all others, whoever added them. */
 internal val SheetGenerator.rowBelowAll: Int get() = (this as DefaultSheetGenerator).nextRowNum()
 
+/** Whether the cell has a value, is one of several merged ones, or is in a table, whoever added them. */
+internal fun SheetGenerator.isTaken(row: Int, column: Int): Boolean = (this as DefaultSheetGenerator).isTaken(row, column)
+
 /** Runs an action that starts and ends a table, and leaves none open if it fails. */
 internal fun SheetGenerator.withoutOpenTable(action: () -> Unit) {
     val name = (this as DefaultSheetGenerator).givenName()

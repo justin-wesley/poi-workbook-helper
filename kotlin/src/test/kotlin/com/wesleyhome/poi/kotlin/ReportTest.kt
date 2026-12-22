@@ -177,4 +177,23 @@ class ReportTest {
         assertThat(sheet.contents().keys).containsExactly("A1", "B1", "C1", "A2", "B2", "C2")
         assertThat(listOf("B2", "C2").map(sheet::calculate)).containsExactly(8.0, 12.0)
     }
+
+    @Test
+    fun `merged and blank cells of a report cannot be written either`() {
+        // The title covers A1 and B1, and Atlantis has no number of people in B5.
+        for (address in listOf("B1", "B5")) {
+            var reached = false
+            assertThatIllegalStateException().isThrownBy { sheet { report(cities); sheet("City") { cell(address, 1); reached = true } } }
+                .withMessage("$address on sheet 'City' is taken already. Use skipRows or another address")
+            assertThat(reached).isFalse()
+        }
+        assertThatIllegalStateException().isThrownBy { sheet { sheet("City") { cell("C1", 1) }; report(cities); sheet("City") { cell("A5", 1) } } }
+    }
+
+    @Test
+    fun `the cells around a report are free`() {
+        val sheet = sheet { report(cities); sheet("City") { cell("C1", "right"); cell("A2", "between") { span(3) }; cell("C5", "beside") } }
+
+        assertThat(sheet.contents()).containsEntry("C1", "right").containsEntry("A2", "between").containsEntry("C5", "beside")
+    }
 }
