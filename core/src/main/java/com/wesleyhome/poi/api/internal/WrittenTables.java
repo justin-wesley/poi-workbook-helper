@@ -49,7 +49,7 @@ final class WrittenTables {
 
     private void add(String name, DefaultSheetGenerator sheet, Table table) {
         Map<String, String> headers = new LinkedHashMap<>();
-        sheet.headersOf(table).forEach(header -> headers.put(TableHeaderRules.toComparable(header), TableHeaderRules.decode(header)));
+        sheet.headersOf(table).forEach(header -> headers.put(TableHeaderRules.toComparable(header), header));
         NamedTable named = new NamedTable(name, sheet, table, headers);
         byTable.put(table, named);
         byName.put(SheetNames.toComparable(name), named);

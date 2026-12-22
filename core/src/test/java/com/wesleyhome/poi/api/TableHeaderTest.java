@@ -108,17 +108,10 @@ class TableHeaderTest {
         return sheet.getTables().get(0).getArea().formatAsString();
     }
 
-    /** The file format reads _x0041_ as the letter A, once. */
     @ParameterizedTest
-    @ValueSource(strings = {"_x0001_", "_xD83D_", "a_xDE00_", "\uD83D_xDE00_", "_xFFFF_", "_x005F_x0041_", "_x005f_x005F_", "a\uD83Db", "a\uDE00b"})
-    void cannotHaveEscapesOrSurrogatesThatExcelRefuses(String header) {
+    @ValueSource(strings = {"\u0001", "\uD83D_xDE00_", "\uFFFF", "a\uD83Db", "a\uDE00b"})
+    void cannotHaveCharactersThatExcelRefuses(String header) {
         assertThatIllegalArgumentException().isThrownBy(() -> tableOf("A", header)).withMessageContaining("B1");
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"_x0041_", "_x000A_", "_xD83D__xDE00_", "_x005F_", "_x005F_abc", "_x0041_x0042_"})
-    void canHaveOtherEscapes(String header) {
-        assertThat(tableOf(header, "B").getTables()).hasSize(1);
     }
 
     @Test

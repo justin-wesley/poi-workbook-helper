@@ -92,7 +92,7 @@ record TableFormula(String written, String withoutRefs, boolean relative) {
             }
             // Texts and names of sheets can make this true by mistake, which only leaves out a hint for Excel.
             boolean relative = RELATIVE_ROW.matcher(withoutRefs).find();
-            return Optional.of(new TableFormula(written.toString(), withoutRefs.toString(), relative));
+            return Optional.of(new TableFormula(EscapedText.escape(written.toString()), withoutRefs.toString(), relative));
         }
 
         private void copyTo(int end) {

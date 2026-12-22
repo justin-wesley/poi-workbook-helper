@@ -29,8 +29,7 @@ class ReportHeadersTest {
             arguments("ς", "σ"),
             arguments("ﬁt", "FIT"),
             arguments("\u212a", "k"),
-            arguments("caf\u00e9", "cafe\u0301"),
-            arguments("a\nb", "A_x000a_B"));
+            arguments("caf\u00e9", "cafe\u0301"));
     }
 
     @ParameterizedTest
@@ -61,6 +60,8 @@ class ReportHeadersTest {
             arguments("resume", "résumé"),
             arguments("\uff21", "A"),
             arguments("first\nline", "first\tline"),
+            arguments("a\nb", "A_x000a_B"),
+            arguments("A", "_x0041_"),
             arguments("x".repeat(255), "\ud83d\ude00"));
     }
 
@@ -74,7 +75,7 @@ class ReportHeadersTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"a\u0000b", "a\u0001b", "a\u001fb", "a\uffffb", "_x0001_", "a\ud83db"})
+    @ValueSource(strings = {"a\u0000b", "a\u0001b", "a\u001fb", "a\uffffb", "a\ud83db"})
     void rejectsAHeaderWithACharacterThatExcelRefuses(String header) {
         assertThatThrownBy(() -> sheetWithHeaders("fine", header))
             .isInstanceOf(IllegalArgumentException.class)

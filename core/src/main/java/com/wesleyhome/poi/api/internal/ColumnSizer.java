@@ -128,11 +128,7 @@ final class ColumnSizer {
         return switch (type) {
             case NUMERIC -> formatter.formatRawCellContents(cell.getNumericCellValue(), widest.format, widest.formatString);
             case BOOLEAN -> cell.getBooleanCellValue() ? "TRUE" : "FALSE";
-            default -> {
-                String text = cell.getStringCellValue();
-                // Only a streamed cell still has the code of a character here, such as _x0041_, which POI measures as the character.
-                yield text.contains("_x") && cell.getCellType() == CellType.STRING ? cell.getRichStringCellValue().getString() : text;
-            }
+            default -> cell.getStringCellValue();
         };
     }
 

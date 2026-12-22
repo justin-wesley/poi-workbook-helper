@@ -417,8 +417,9 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     void applyFormula(Cell cell, DefaultCellGenerator generator) {
         Optional<TableFormula> tableFormula = TableFormula.of(generator.text(), generator, writtenTables);
+        String text = EscapedText.in(cell.getSheet().getWorkbook(), generator.text());
         if (getWorkbookType() != WorkbookType.EXCEL_BIN) {
-            refuse(generator, tableFormula.map(FormulaLength::problemOf).orElseGet(() -> FormulaLength.problemOf(generator.text())));
+            refuse(generator, tableFormula.map(FormulaLength::problemOf).orElseGet(() -> FormulaLength.problemOf(text)));
         }
         try {
             cell.setCellFormula(tableFormula.map(TableFormula::withoutRefs).orElseGet(generator::text));
@@ -431,7 +432,16 @@ public class DefaultSheetGenerator implements SheetGenerator {
         if (cell.getSheet() instanceof HSSFSheet) {
             refuse(generator, FormulaLength.problemOf(generator.text(), (HSSFSheet) cell.getSheet()));
         }
-        tableFormula.ifPresent(formula -> setFormula((XSSFCell) cell, formula.written()));
+        if (tableFormula.isPresent()) {
+            setFormula((XSSFCell) cell, tableFormula.get().written());
+        } else if (!text.equals(generator.text())) {
+            // Not before, because POI would not find a sheet with an escaped name.
+            if (cell instanceof XSSFCell) {
+                setFormula((XSSFCell) cell, text);
+            } else {
+                cell.setCellFormula(text);
+            }
+        }
     }
 
     private void refuse(DefaultCellGenerator generator, Optional<String> problem) {
@@ -482,8 +492,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
             if (cell == null || cell.getCellType() != CellType.STRING || cell.getStringCellValue().isEmpty()) {
                 throw invalidTable(table, "needs a text as the header in " + address);
             }
-            // Not getStringCellValue, which decodes escape sequences that the file will contain.
-            String header = ((XSSFCell) cell).getRichStringCellValue().getCTRst().getT();
+            String header = cell.getStringCellValue();
             TableHeaderRules.problemOf(header).ifPresent(problem -> {
                 throw invalidTable(table, String.format("cannot have the header in %s, which %s", address, problem));
             });
@@ -522,7 +531,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
         XSSFTable written = sheet.createTable(sheet.getWorkbook().getCreationHelper().createAreaReference(
             new CellReference(range.getFirstRow(), range.getFirstColumn()), new CellReference(range.getLastRow(), range.getLastColumn())));
         written.getCTTable().addNewAutoFilter().setRef(table.range().formatAsString());
-        String name = writtenTables.get(table).name();
+        String name = EscapedText.escape(writtenTables.get(table).name());
         written.setName(name);
         written.setDisplayName(name);
         writeCalculatedColumns(written, table);
@@ -573,7 +582,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
         table.totals().totals().forEach((column, total) -> {
             CTTableColumn description = written.getCTTable().getTableColumns().getTableColumnArray(column - firstColumn);
             if (total.label() != null) {
-                description.setTotalsRowLabel(total.label());
+                description.setTotalsRowLabel(EscapedText.escape(total.label()));
             } else if (total.formula() != null) {
                 description.setTotalsRowFunction(STTotalsRowFunction.CUSTOM);
                 description.addNewTotalsRowFormula().setStringValue(row.getCell(column).getCellFormula());
