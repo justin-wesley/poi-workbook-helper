@@ -32,11 +32,6 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
         return this;
     }
 
-    /** Returns the styling so far. */
-    public CellStyleSpec getCellStyle() {
-        return this.currentCellStyle;
-    }
-
     @Override
     public CellStyler as(String cellStyleName) {
         cellStyleManager.saveStyle(cellStyleName, this.currentCellStyle);

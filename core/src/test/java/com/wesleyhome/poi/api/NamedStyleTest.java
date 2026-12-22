@@ -230,12 +230,14 @@ class NamedStyleTest {
         SheetGenerator generator = sheetWith(styles -> styles
             .applyEach(List.of(IndexedColors.RED, IndexedColors.BLUE),
                 (style, color) -> style.withBackgroundColor(color).as(color.name()))
-            .applyEach(new Integer[]{8, 20}, (style, size) -> style.withFontSize(size).as("size" + size)));
+            .applyEach(new Integer[]{8, 20}, (style, size) -> style.withFontSize(size).as("size" + size))
+            .withItalicFont().as("after"));
 
         assertThat(style(generator, "RED").getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
         assertThat(style(generator, "BLUE").getFillForegroundColor()).isEqualTo(IndexedColors.BLUE.getIndex());
         assertThat(font(style(generator, "size8")).getFontHeightInPoints()).isEqualTo((short) 8);
         assertThat(font(style(generator, "size20")).getFontHeightInPoints()).isEqualTo((short) 20);
+        assertThat(font(style(generator, "after")).getItalic()).isTrue();
     }
 
     @Test
