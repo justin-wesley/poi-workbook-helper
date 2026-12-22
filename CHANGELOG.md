@@ -178,8 +178,8 @@ covers these with examples, for code written for 1.6.
 - The main branch is called `main`, no longer `master` (#8).
 - Pull requests only run the mutation tests for the classes that they change. All of them run after each merge (#10).
 - Javadoc, a changelog and a migration guide (#7).
-- The Javadoc jar of `poi-workbook-helper-kotlin` has the documentation of its API. It was empty.
-- `./gradlew apiSite` writes a site with the API of both modules.
+- The Javadoc jar of `poi-workbook-helper-kotlin` has the documentation of its API. It was empty (#18).
+- `./gradlew apiSite` writes a site with the API of both modules (#18).
 
 ## Earlier versions
 
