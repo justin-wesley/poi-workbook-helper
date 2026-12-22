@@ -149,7 +149,7 @@ public class DefaultRowGenerator implements RowGenerator {
         }
     }
 
-    void applyRow(Sheet sheet) {
+    void applyRow(Sheet sheet, ColumnSizer columnSizer) {
         Row row = sheet.createRow(this.rowNum);
         if (this.rowHeight != null) {
             row.setHeightInPoints(this.rowHeight);
@@ -163,7 +163,11 @@ public class DefaultRowGenerator implements RowGenerator {
                 }
                 cell.applyMerge(row);
                 lastMergedColumn = cell.columnNum() + cell.getCellsToMerge();
+            } else if (cell.columnNum() <= lastMergedColumn) {
+                // This cell is below the merged ones and does not show.
+                continue;
             }
+            columnSizer.add(row.getCell(cell.columnNum()), cell.getCellsToMerge());
         }
     }
 

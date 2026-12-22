@@ -1,0 +1,132 @@
+package com.wesleyhome.poi.api.internal;
+
+import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.SheetGenerator;
+import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.WorkbookType;
+import com.wesleyhome.poi.api.internal.ColumnSizer.TextWidths;
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import java.awt.Font;
+import java.time.LocalDate;
+import java.util.function.Consumer;
+
+import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+/** Columns are as wide as POI makes them, which measures every cell. */
+class ColumnSizerTest {
+
+    /** Columns whose widest cell is not the one with the longest text, or whose text is not the value. */
+    enum Column {
+        WIDE_LETTERS(sheet -> texts(sheet, "WWWWWWWWWW", "iiiiiiiiiiiiiiiiiiii", "llllllllllllllllllll")),
+        EQUALLY_LONG_TEXTS(sheet -> texts(sheet, "illicit", "MAMMOTH", "limited")),
+        LINES(sheet -> texts(sheet, "a line\nand a much longer second line\nend", "a text that is a bit longer than each")),
+        ONLY_LINE_BREAKS(sheet -> texts(sheet, "\n\n", "a")),
+        TRAILING_SPACES(sheet -> texts(sheet, "text                    ", "a longer text")),
+        LARGE_FONT(sheet -> {
+            texts(sheet, "the longest text in this column");
+            sheet.nextRow().nextCell().havingValue("large letters").withFontSize(40);
+        }),
+        BOLD(sheet -> {
+            texts(sheet, "the text of this column");
+            sheet.nextRow().nextCell().havingValue("the text of this column").withBoldFont();
+        }),
+        ITALIC(sheet -> {
+            texts(sheet, "short");
+            sheet.nextRow().nextCell().havingValue("the text of this column").withItalicFont();
+        }),
+        NUMBERS(sheet -> {
+            sheet.nextRow().nextCell().havingValue(1.0 / 3).withIntegerFormat();
+            sheet.nextRow().nextCell().havingValue(123456789).withAccountingFormat();
+            sheet.nextRow().nextCell().havingValue(-0.0000123).withScientificFormat();
+            sheet.nextRow().nextCell().havingValue(-9876543).withAccountingFormat();
+        }),
+        DATES(sheet -> {
+            for (int month = 1; month <= 12; month++) {
+                sheet.nextRow().nextCell().havingValue(LocalDate.of(2026, month, 25).atTime(month, 30)).withDateTimeFormat();
+            }
+        }),
+        BOOLEANS(sheet -> {
+            sheet.nextRow().nextCell().havingValue(true);
+            sheet.nextRow().nextCell().havingValue(false);
+        }),
+        LINKS(sheet -> sheet.nextRow().nextCell().havingValue(new Link("https://example.com", "the text of a link"))),
+        FORMULA(sheet -> sheet.nextRow().nextCell().withFormula("SUM(1,2,3,4,5,6,7,8)").withAccountingFormat()),
+        COMBINING_CHARACTERS(sheet -> texts(sheet, "e\u0301".repeat(20), "x".repeat(21))),
+        JOINED_LETTERS(sheet -> texts(sheet, "\u0644\u0627".repeat(12), "x".repeat(12))),
+        CHINESE(sheet -> texts(sheet, "\u6f22\u5b57".repeat(6), "x".repeat(16))),
+        EMOJI(sheet -> texts(sheet, "\ud83d\ude00".repeat(8), "x".repeat(10))),
+        MERGED(sheet -> {
+            texts(sheet, "short");
+            sheet.nextRow().nextCell().havingValue("0".repeat(90)).withBoldFont().mergeWithNextXCells(2);
+        }),
+        BELOW_MERGED(sheet -> {
+            texts(sheet, "short");
+            sheet.nextRow().nextCell().havingValue("0".repeat(30)).mergeWithNextXCells(1);
+            sheet.row().cell(1).havingValue("0".repeat(90));
+            sheet.row(5).cell(1).havingValue("0".repeat(40));
+        });
+
+        private final Consumer<SheetGenerator> cells;
+
+        Column(Consumer<SheetGenerator> cells) {
+            this.cells = cells;
+        }
+
+        private static void texts(SheetGenerator sheet, String... texts) {
+            for (String text : texts) {
+                sheet.nextRow().nextCell().havingValue(text);
+            }
+        }
+    }
+
+    @GeneratedParametersTest
+    void makesAColumnAsWideAsItsWidestCell(Column column, WorkbookType type) {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type).autosize(0, 1, 2);
+        column.cells.accept(generator);
+        Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+
+        for (int columnNum = 0; columnNum < 3; columnNum++) {
+            int width = sheet.getColumnWidth(columnNum);
+            sheet.setColumnWidth(columnNum, sheet.getDefaultColumnWidth() * 256);
+            sheet.autoSizeColumn(columnNum, true);
+            // The formats round widths differently.
+            assertThat(width).as("column %d", columnNum).isCloseTo(sheet.getColumnWidth(columnNum) * 11 / 10 + 512, within(2));
+        }
+    }
+
+    /** A streamed sheet keeps only its last 100 rows. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void measuresRowsThatWereAlreadyStreamed(WorkbookType type) {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type).autosize(0);
+        generator.nextCell().havingValue("0".repeat(50));
+        for (int i = 0; i < 300; i++) {
+            generator.nextRow().nextCell().havingValue(i);
+        }
+
+        assertThat(saveAndReopen(generator.createWorkbook()).getSheetAt(0).getColumnWidth(0)).isBetween(50 * 256, 60 * 256);
+    }
+
+    @Test
+    void ranksTextsByLengthOnASystemWithoutFonts() {
+        TextWidths widths = new TextWidths(null);
+
+        assertThat(widths.of("ab\nabcd\nabc")).isEqualTo(4);
+        assertThat(widths.of("")).isZero();
+    }
+
+    @Test
+    void addsUpTheWidthsOfCharacters() {
+        TextWidths widths = new TextWidths(new Font(Font.DIALOG, Font.PLAIN, 10));
+
+        assertThat(widths.of("aa")).isEqualTo(2 * widths.of("a"));
+        assertThat(widths.of("W")).isGreaterThan(widths.of("i"));
+    }
+}

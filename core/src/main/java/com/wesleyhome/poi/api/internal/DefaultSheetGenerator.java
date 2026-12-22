@@ -10,7 +10,6 @@ import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.ss.util.WorkbookUtil;
-import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFTable;
@@ -19,7 +18,6 @@ import org.apache.poi.xssf.usermodel.XSSFTableStyleInfo;
 import java.util.*;
 
 public class DefaultSheetGenerator implements SheetGenerator {
-    private static final int MAX_COLUMN_WIDTH = 255 * 256;
     /** Excel refuses to open a file with more links on one sheet. */
     private static final int MAX_HYPERLINKS = 65_530;
     /** The default of {@link com.wesleyhome.poi.api.report.annotations.Report#tableStyle()} as well. */
@@ -213,14 +211,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
     void applySheet(Workbook workbook) {
         Sheet sheet = workbook.createSheet(this.sheetName);
         hyperlinkCount = 0;
-        Set<Integer> columnsToAutosize = columnsToAutosize();
-        if (sheet instanceof SXSSFSheet) {
-            // A streamed sheet can only measure the rows that are written after this.
-            ((SXSSFSheet) sheet).trackColumnsForAutoSizing(columnsToAutosize);
-        }
+        ColumnSizer columnSizer = new ColumnSizer(columnsToAutosize());
         rows.values()
-            .forEach(rowGen -> rowGen.applyRow(sheet));
-        columnsToAutosize.forEach(colNum -> autosize(sheet, colNum));
+            .forEach(rowGen -> rowGen.applyRow(sheet, columnSizer));
+        columnSizer.apply(sheet);
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
         if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
             tables.forEach(table -> createTable((XSSFSheet) sheet, table));
@@ -230,14 +224,6 @@ public class DefaultSheetGenerator implements SheetGenerator {
     /** Counts one more link, and returns whether the sheet can still hold it. */
     boolean addHyperlink() {
         return ++hyperlinkCount <= MAX_HYPERLINKS;
-    }
-
-    private static void autosize(Sheet sheet, int colNum) {
-        sheet.autoSizeColumn(colNum, true);
-        // POI measures about 10% narrower than Excel. The two characters are for dates, which Excel may show with a
-        // four-digit year where POI measures two.
-        int width = sheet.getColumnWidth(colNum) * 11 / 10 + 2 * 256;
-        sheet.setColumnWidth(colNum, Math.min(width, MAX_COLUMN_WIDTH));
     }
 
     /** Excel refuses, or offers to repair, a file with a table that breaks one of these rules. */
