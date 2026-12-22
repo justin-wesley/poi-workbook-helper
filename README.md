@@ -237,6 +237,10 @@ fun writeSales(file: Path) {
 - **`report(orders)` adds a report** on a data class, with a column for each property in its constructor. It goes to the sheet
   with the name of the class, and a `sheet` block with that name goes on below it. Annotations change the columns, as in
   `@ReportColumn(numberFormat = "0.0") val weight: Double`. Then only the properties that have one are columns.
+- **Name the table of a report to use it in formulas.** `SUM(Orders[AMOUNT])` needs `@Report(tableName = "Orders")` on the data
+  class, because otherwise the table is called `Table1`, `Table2` and so on. All properties stay columns. For a class that you
+  cannot annotate, pass a configuration that names the table, as `orders` in
+  [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt) does for its customers.
 - **Pass the value inside a value class** to a cell, as in `cell(price.cents)`. The object itself is refused. Unsigned numbers
   work in cells, but a data class with one needs a function with `@ReportColumn` that returns it as another type.
 - **`generator` is the Java API** of a workbook, sheet, row or cell, for everything else. There rows and columns count from 0.

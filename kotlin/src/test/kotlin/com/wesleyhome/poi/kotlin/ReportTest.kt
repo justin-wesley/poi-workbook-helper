@@ -1,5 +1,7 @@
 package com.wesleyhome.poi.kotlin
 
+import com.wesleyhome.poi.api.DefaultTableConfiguration
+import com.wesleyhome.poi.api.TableStyle
 import com.wesleyhome.poi.api.TotalsRowFunction
 import com.wesleyhome.poi.api.WorkbookType
 import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration
@@ -195,5 +197,31 @@ class ReportTest {
         val sheet = sheet { report(cities); sheet("City") { cell("C1", "right"); cell("A2", "between") { span(3) }; cell("C5", "beside") } }
 
         assertThat(sheet.contents()).containsEntry("C1", "right").containsEntry("A2", "between").containsEntry("C5", "beside")
+    }
+
+    @Test
+    fun `a configuration can name the table of a class without annotations`() {
+        val configuration = object : AnnotatedReportConfiguration<City>(City::class.java) {
+            override fun getTableConfiguration() = DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_6).withName("Cities")
+        }
+        val workbook = workbook {
+            report(cities, configuration)
+            sheet("Summary") { row { formula("SUM(Cities[PEOPLE])") } }
+        }.reopen()
+
+        assertThat(workbook.getSheet("Summary").calculate("A1")).isEqualTo(700_000.0)
+    }
+
+    @Test
+    fun `an annotation that only names the table keeps all columns`() {
+        @Report(tableName = "Prices") data class Price(val item: String, val dollars: Int)
+
+        val workbook = workbook {
+            report(listOf(Price("Pen", 2), Price("Book", 9)))
+            sheet("Summary") { row { formula("SUM(Prices[DOLLARS])") } }
+        }.reopen()
+
+        assertThat(workbook.getSheet("Price").contents()).containsEntry("A3", "ITEM").containsEntry("B3", "DOLLARS")
+        assertThat(workbook.getSheet("Summary").calculate("A1")).isEqualTo(11.0)
     }
 }
