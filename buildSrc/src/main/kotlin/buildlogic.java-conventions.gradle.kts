@@ -24,3 +24,8 @@ tasks.withType<Test>().configureEach {
     // Nothing here may need a display: autosizing columns has to work on a server.
     systemProperty("java.awt.headless", "true")
 }
+
+// Generated test names then read `type=EXCEL_BIN` rather than `arg0=EXCEL_BIN`.
+tasks.named<JavaCompile>("compileTestJava") {
+    options.compilerArgs.add("-parameters")
+}
