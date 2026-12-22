@@ -199,6 +199,9 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - **Formulas can refer to tables by name.** `endTable(new DefaultTableConfiguration(style).withName("Sales"))` names a
   table. Then `SUM(Sales[Amount])` works in any cell, and `[@Price]*[@Quantity]` inside the table. Tables without a
   name are `Table1`, `Table2` and so on. Other file formats have no tables, so such a formula throws there.
+- **Reports can calculate columns.** A `ColumnType.FORMULA` column can hold `[@QUANTITY]*[@[UNIT PRICE]]`, with the headers
+  of the report. `@Report(tableName = "Orders")` names its table, for `SUM(Orders[AMOUNT])` in another report. Two reports
+  in one workbook cannot have the same table name.
 - **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
   every other row, also after sorting in Excel. It works in all file formats.
 - **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow
@@ -219,7 +222,7 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, and sheets and rows from data.
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
-- [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, column order, columns from methods, and records without annotations.
+- [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
 - [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, and several reports on one or more sheets.
 
 ## Building

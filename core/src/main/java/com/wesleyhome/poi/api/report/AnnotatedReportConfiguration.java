@@ -71,21 +71,28 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
     }
 
     /**
-     * The table style and the totals of the annotations. An override that returns no totals, for example to choose the colors
-     * at runtime, keeps those of the annotations, and one that returns any replaces them all. To add a total with a formula,
+     * The table style, the table name and the totals of the annotations. An override that returns no name or no totals, for
+     * example to choose the colors at runtime, keeps those of the annotations. One that returns any totals replaces all of
+     * them. To add a total with a formula,
      * return a {@link DefaultTableConfiguration} with {@code super.getTableConfiguration().getTotals().withFormula(...)}.
      *
      * @throws IllegalArgumentException if a column cannot have its {@link ReportColumn#totalFunction()}
      */
     @Override
     public TableConfiguration getTableConfiguration() {
-        return new DefaultTableConfiguration(annotation.tableStyle(), totals());
+        return new DefaultTableConfiguration(annotation.tableStyle(), totals(), tableName());
     }
 
-    /** The table configuration, which an override may have replaced, with the totals of the annotations if it has none. */
-    TableConfiguration tableConfigurationWithTotals() {
+    private String tableName() {
+        return orElse(annotation.tableName(), null);
+    }
+
+    /** The table configuration, which an override may have replaced, with what it lacks taken from the annotations. */
+    TableConfiguration completeTableConfiguration() {
         TableConfiguration configuration = Objects.requireNonNull(getTableConfiguration(), "tableConfiguration");
-        return configuration.getTotals().equals(TableTotals.NONE) ? new DefaultTableConfiguration(configuration.getTableStyle(), totals()) : configuration;
+        TableTotals totals = configuration.getTotals();
+        return new DefaultTableConfiguration(configuration.getTableStyle(), totals.equals(TableTotals.NONE) ? totals() : totals,
+            configuration.getTableName() == null ? tableName() : configuration.getTableName());
     }
 
     private TableTotals totals() {

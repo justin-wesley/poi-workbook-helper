@@ -101,7 +101,7 @@ class ReportLimitsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SUM(1", "1+", "UNKNOWN_NAME+1", ""})
+    @ValueSource(strings = {"SUM(1", "1+", "UNKNOWN_NAME+", "SUM(UNKNOWN_NAME", ""})
     void namesTheRecordWithAFormulaThatCannotBeRead(String formula) {
         assertThatThrownBy(() -> apply(Formula.class, List.of(new Formula("1+1"), new Formula(formula))))
             .isInstanceOf(IllegalArgumentException.class)

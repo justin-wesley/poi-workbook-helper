@@ -43,6 +43,14 @@ public @interface Report {
      */
     String totalsLabel() default "Total";
 
+    /**
+     * The name of the table for formulas, such as {@code SUM(Orders[TOTAL])} in another report. By default it is the next free
+     * one of Table1, Table2 and so on. For the rules see {@link com.wesleyhome.poi.api.TableConfiguration#getTableName()}. Every
+     * table of a workbook needs a different name, so to write this report twice, override {@code getTableConfiguration()} of
+     * its {@link com.wesleyhome.poi.api.report.AnnotatedReportConfiguration}.
+     */
+    String tableName() default NULL;
+
     /** The colors of the table. */
     TableStyle tableStyle() default TABLE_STYLE_MEDIUM_6;
 }

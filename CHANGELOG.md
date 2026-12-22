@@ -62,7 +62,8 @@ covers these with examples, for code written for 1.6.
 ### Added
 
 - Names for tables, such as `new DefaultTableConfiguration(style).withName("Sales")`, and formulas that refer to tables, such as
-  `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table.
+  `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table. `@Report(tableName = "Orders")` does it for a
+  report.
 - Banding of ranges that are not tables, such as `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))`.
 - Totals rows of tables, with labels, functions and formulas for columns by header or position, such as
   `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`.
@@ -90,7 +91,7 @@ covers these with examples, for code written for 1.6.
   `createReport` takes a configuration as well (#7).
 - Reports on records without annotations: every component is a column.
 - `applyReport` refuses texts that are too long, formulas that cannot be read and more records than fit on a
-  sheet, and names the property and the record. Formulas with a `[` are checked only when the workbook is created, and so
+  sheet, and names the property and the record. Names in formulas, and formulas with a `[`, are checked only when the workbook is created, and so
   are the texts and formulas of a report that overrides `applyStyleAndValueToCell` (#7).
 - `applyReport` refuses a title or description whose style does not exist (#7).
 

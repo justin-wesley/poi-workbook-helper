@@ -188,6 +188,38 @@ final class ReportColumnExamples {
     ) {
     }
 
+    /**
+     * Formulas use the headers of the report, ignoring case, and other reports use the name of its table. A method can
+     * return the formula, so that no record has to hold it.
+     */
+    static ReportGenerator calculatedColumns() {
+        return report(PricedLine.class, List.of(
+            new PricedLine("Keyboard", 3, 79.5),
+            new PricedLine("Monitor", 2, 249)))
+            .applyReport(List.of(
+                new Figure("Total of all orders", "SUM(Orders[AMOUNT])"),
+                new Figure("Number of orders", "ROWS(Orders)")), Figure.class);
+    }
+
+    @Report(sheetName = "Order lines", tableName = "Orders")
+    record PricedLine(
+        @ReportColumn String product,
+        @ReportColumn(totalFunction = TotalsRowFunction.SUM) int quantity,
+        @ReportColumn double unitPrice
+    ) {
+        @ReportColumn(columnType = ColumnType.FORMULA, totalFunction = TotalsRowFunction.SUM)
+        String amount() {
+            return "[@QUANTITY]*[@[UNIT PRICE]]";
+        }
+    }
+
+    @Report(sheetName = "Figures")
+    record Figure(
+        @ReportColumn String figure,
+        @ReportColumn(columnType = ColumnType.FORMULA) String value
+    ) {
+    }
+
     /** Without annotations, every component is a column and the sheet is called "Product Review". */
     static ReportGenerator plainRecords() {
         return report(ProductReview.class, List.of(

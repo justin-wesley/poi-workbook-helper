@@ -37,8 +37,9 @@ final class DefaultReportGenerator implements ReportGenerator {
         // A description that repeats the title says nothing.
         boolean hasDescription = isPresent(description) && !description.equals(title);
         TableConfiguration tableConfiguration = reportConfiguration instanceof AnnotatedReportConfiguration<T> annotated
-            ? annotated.tableConfigurationWithTotals()
+            ? annotated.completeTableConfiguration()
             : Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
+        workbookGenerator.checkTableName(tableConfiguration.getTableName());
         Collection<Total> totals = ((DefaultTableTotals) tableConfiguration.getTotals()).resolve(List.copyOf(headers.values())).values();
 
         String comparableName = SheetNames.toComparable(sheetName);

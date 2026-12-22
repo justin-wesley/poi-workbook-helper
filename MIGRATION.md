@@ -177,8 +177,8 @@ These throw in `applyReport(...)`, before anything of the report is written.
   unless it is marked as raw. See [Links](#links).
 - **A text of more than 32,767 characters.** `create()` used to throw for these, without naming the property and the
   record.
-- **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Those with a `[` are only checked by
-  `createWorkbook()`, because the table that they refer to may be added later.
+- **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Names, and formulas with a `[`, are only
+  checked by `createWorkbook()`, because the table that they refer to may be added later.
 - **A title or description style that does not exist** in the report. See [Named styles](#named-styles-belong-to-one-workbook).
 - **More records than there are rows** below the header in Excel, which has 1,048,576.
 - **A `totalFunction` that needs numbers on a column of texts, links, booleans or ZIP codes**, and `SUM` on dates.
