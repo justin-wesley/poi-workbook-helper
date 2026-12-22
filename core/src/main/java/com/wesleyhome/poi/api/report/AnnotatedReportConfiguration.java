@@ -140,15 +140,18 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
             .toList();
     }
 
+    /** Not done when the columns are created, because a subclass can add some. */
+    void checkHasOtherThanCalculatedColumns() {
+        if (!columns().isEmpty() && columns().stream().allMatch(FormulaColumn.class::isInstance)) {
+            throw new IllegalArgumentException(reportClass.getName() + " has only calculated columns. Add @ReportColumn to the fields and methods that are columns");
+        }
+    }
+
     @Override
     protected SortedSet<ColumnConfiguration<T>> initializeColumns() {
         List<AnnotationColumn<T>> columns = new ArrayList<>();
         AnnotatedProperty.of(reportClass).forEach(property -> columns.add(new AnnotatedColumn<>(property, this)));
-        List<CalculatedColumn> calculated = calculatedColumns();
-        if (columns.isEmpty() && !calculated.isEmpty()) {
-            throw new IllegalArgumentException(reportClass.getName() + " has only calculated columns. Add @ReportColumn to the fields and methods that are columns");
-        }
-        calculated.forEach(annotation -> columns.add(new FormulaColumn<>(annotation)));
+        calculatedColumns().forEach(annotation -> columns.add(new FormulaColumn<>(annotation)));
         // Hidden columns take no space, but their identifiers must be valid and unique as well.
         ColumnPlacement.place(columns.stream().filter(ColumnPlacement::hasIdentifier).collect(Collectors.toList()));
         ColumnPlacement.place(columns.stream().filter(ColumnConfiguration::isDisplayed).collect(Collectors.toList()))

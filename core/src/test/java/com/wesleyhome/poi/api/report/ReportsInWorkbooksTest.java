@@ -340,6 +340,57 @@ class ReportsInWorkbooksTest {
         }
     }
 
+    /** The method can do anything, so it is only called when everything else is known to work. */
+    @GeneratedParametersTest
+    void removesAReportWhoseCellCannotBeWritten(boolean sheetExists, boolean opensATable) {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+        if (sheetExists) {
+            workbook.sheet("Orders").withStartRow(2).nextCell().havingValue("A text that is wider than a column").row().nextCell().havingValue("next to it").cell("A1").havingValue("top");
+        }
+        workbook.sheet("Notes").nextCell().havingValue("note");
+        ReportConfiguration<Order> failing = new AnnotatedReportConfiguration<>(Order.class) {
+            private int cells;
+
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<Order> column, Object value) {
+                if (++cells == 2) {
+                    if (opensATable) {
+                        cell.startTable();
+                    }
+                    throw new IllegalStateException("no cell");
+                }
+                return super.applyStyleAndValueToCell(cell, column, value);
+            }
+        };
+        ReportGenerator reports = ReportGenerator.into(workbook);
+
+        assertThatIllegalStateException().isThrownBy(() -> reports.applyReport(ORDERS, failing)).withMessage("no cell");
+        workbook.nextCell().havingValue("next");
+
+        XSSFWorkbook written = generate(workbook);
+        assertThat(written).extracting(Sheet::getSheetName).isEqualTo(sheetExists ? List.of("Orders", "Notes") : List.of("Notes"));
+        assertThat(text(written.getSheet("Notes"), "B1")).isEqualTo("next");
+        if (sheetExists) {
+            XSSFSheet sheet = written.getSheet("Orders");
+            assertThat(sheet.getPhysicalNumberOfRows()).isEqualTo(2);
+            assertThat(sheet.getColumnWidth(0)).isEqualTo(sheet.getDefaultColumnWidth() * 256);
+            workbook.sheet("Orders").nextCell().havingValue("below the top");
+            assertThat(text(generate(workbook).getSheet("Orders"), "B1")).isEqualTo("below the top");
+        }
+        reports.applyReport(ORDERS, Order.class);
+        assertThat(area(table(generate(workbook).getSheet("Orders")))).isEqualTo(sheetExists ? "A5:A7" : "A1:A3");
+    }
+
+    @Test
+    void replacesTheFrozenRowsOfAnEmptySheet() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+        workbook.sheet("Orders").withFrozenRows(9);
+
+        ReportGenerator.into(workbook).applyReport(List.of(new Frozen(1)), Frozen.class);
+
+        assertThat(generate(workbook).getSheet("Orders").getPaneInformation().getHorizontalSplitPosition()).isEqualTo((short) 3);
+    }
+
     @Test
     void refusesAReportInsideAnOpenTable() {
         WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();

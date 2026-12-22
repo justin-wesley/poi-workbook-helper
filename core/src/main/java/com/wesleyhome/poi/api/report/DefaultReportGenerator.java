@@ -78,24 +78,26 @@ final class DefaultReportGenerator implements ReportGenerator {
             checkStyle("description", descriptionStyleName);
         }
 
-        DefaultSheetGenerator sheet = workbookGenerator.sheet(existingSheet.map(DefaultSheetGenerator::givenName).orElse(givenName));
-        RowGenerator row = sheet.row(firstRow);
-        if (hasTitle) {
-            row = writeHeading(row, headers, titleStyleName, title);
-        }
-        if (hasDescription) {
-            row = writeHeading(row, headers, descriptionStyleName, description);
-        }
-        if (hasTitle || hasDescription) {
-            row = row.nextRow();
-        }
-        CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
-        CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
-        if (headerFrozen) {
-            sheet.withFrozenRows(headerRow + 1);
-        }
-        firstCell.startTable();
-        lastCell.endTable(tableConfiguration);
+        // An override of applyStyleAndValueToCell can still fail.
+        workbookGenerator.addRowsOrNone(existingSheet.map(DefaultSheetGenerator::givenName).orElse(givenName), sheet -> {
+            RowGenerator row = sheet.row(firstRow);
+            if (hasTitle) {
+                row = writeHeading(row, headers, titleStyleName, title);
+            }
+            if (hasDescription) {
+                row = writeHeading(row, headers, descriptionStyleName, description);
+            }
+            if (hasTitle || hasDescription) {
+                row = row.nextRow();
+            }
+            CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
+            CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
+            if (headerFrozen) {
+                sheet.withFrozenRows(headerRow + 1);
+            }
+            firstCell.startTable();
+            lastCell.endTable(tableConfiguration);
+        });
     }
 
     private static boolean isPresent(String text) {
@@ -108,6 +110,9 @@ final class DefaultReportGenerator implements ReportGenerator {
     }
 
     private static <T> NavigableMap<Integer, ColumnConfiguration<T>> placeColumns(ReportConfiguration<T> reportConfiguration) {
+        if (reportConfiguration instanceof AnnotatedReportConfiguration<T> annotated) {
+            annotated.checkHasOtherThanCalculatedColumns();
+        }
         NavigableMap<Integer, ColumnConfiguration<T>> columns = ColumnPlacement.place(reportConfiguration.displayedColumns());
         if (columns.isEmpty()) {
             throw new IllegalArgumentException("The report for sheet '" + reportConfiguration.getReportSheetName() + "' has no displayed columns");

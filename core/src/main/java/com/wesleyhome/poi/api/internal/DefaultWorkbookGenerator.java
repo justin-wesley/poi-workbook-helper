@@ -150,6 +150,30 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         return workingSheet = sheet;
     }
 
+    /**
+     * Goes to the sheet and runs an action that adds rows below its last one. If the action fails, these rows are removed
+     * again, and so is the sheet if it is new. The current sheet, row and cell are the same as before then.
+     */
+    public void addRowsOrNone(String sheetName, Consumer<DefaultSheetGenerator> action) {
+        DefaultSheetGenerator sheetBefore = workingSheet;
+        int sheetCount = sheets.size();
+        DefaultSheetGenerator sheet = sheet(sheetName);
+        boolean isNew = sheets.size() > sheetCount;
+        Runnable undo = sheet.undoOfNewRows();
+        try {
+            action.accept(sheet);
+        } catch (Throwable e) {
+            undo.run();
+            if (isNew) {
+                sheets.remove(sheet);
+                sheetsByName.values().remove(sheet);
+            }
+            workingSheet = sheetBefore;
+            tableStart = null;
+            throw e;
+        }
+    }
+
     /** Checks the name before the sheet takes it, so that a refused name changes nothing. */
     void moveToName(DefaultSheetGenerator sheet, String givenName) {
         String newName = comparable(givenName);

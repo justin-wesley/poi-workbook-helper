@@ -53,7 +53,9 @@ public interface ReportGenerator {
      * <li>After a report, its sheet is the current one, so {@code workbook.nextRow()} goes to the row below it.</li>
      * <li>The table names of both must differ, and tables without a name are counted together. Formulas can refer to the
      *     tables and sheets of both.</li>
-     * <li>A report can use the named styles of the workbook. Those that it defines itself are its own.</li>
+     * <li>A report finds a style by its name first among those that it defines itself, which nothing else sees, and then among
+     *     those of the workbook. So a built-in style such as DATE that the workbook redefined changes the columns of the
+     *     report as well. The default styles of the title and the description are the own ones of the report.</li>
      * <li>The columns of a report become as wide as the widest cell in them that is not merged, also above the report.</li>
      * </ul>
      *
@@ -78,12 +80,13 @@ public interface ReportGenerator {
     }
 
     /**
-     * Adds a report. An exception from the caller's code, such as a formatter, leaves the generator usable as well, but
-     * one from {@link ReportConfiguration#applyStyleAndValueToCell} can leave a part of the report on the sheet.
+     * Adds a report. If the caller's code throws an exception, such as a formatter or an override of
+     * {@link ReportConfiguration#applyStyleAndValueToCell}, nothing of the report is left and the generator can still be used.
      *
-     * <p>Texts that are too long and formulas that cannot be read are refused as well, but not if applyStyleAndValueToCell
-     * is overridden, since it may write something else. {@link #createWorkbook()} fails for those. It is also what checks
-     * formulas with a square bracket, which can refer to tables that come later.
+     * <p>Texts that are too long, formulas that cannot be read and names of styles that do not exist are not refused here if
+     * applyStyleAndValueToCell is overridden, since it may write anything. {@link #createWorkbook()} fails for those, and then
+     * also for everything else in the workbook. It is also what checks formulas with a square bracket, which can refer to
+     * tables that come later.
      *
      * @param data                the records, one for each row
      * @param reportConfiguration describes the columns, the heading and the look

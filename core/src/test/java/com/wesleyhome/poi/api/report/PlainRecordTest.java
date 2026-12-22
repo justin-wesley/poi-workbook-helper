@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.SortedSet;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -160,6 +161,52 @@ class PlainRecordTest {
         assertThatThrownBy(() -> ReportGenerator.createReport(List.of(), reportClass))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage(reportClass.getName() + " has only calculated columns. Add @ReportColumn to the fields and methods that are columns");
+    }
+
+    private record NameColumn() implements ColumnConfiguration<OnlyCalculated> {
+        @Override
+        public String getColumn() {
+            return "B";
+        }
+
+        @Override
+        public String getPropertyName() {
+            return "name";
+        }
+
+        @Override
+        public ColumnType getColumnType() {
+            return ColumnType.TEXT;
+        }
+
+        @Override
+        public boolean isDisplayed() {
+            return true;
+        }
+
+        @Override
+        public String getColumnHeader() {
+            return "NAME";
+        }
+
+        @Override
+        public Object getColumnValue(OnlyCalculated record) {
+            return record.name;
+        }
+    }
+
+    @Test
+    void takesColumnsThatASubclassAddsToCalculatedOnes() {
+        ReportConfiguration<OnlyCalculated> report = new AnnotatedReportConfiguration<>(OnlyCalculated.class) {
+            @Override
+            protected SortedSet<ColumnConfiguration<OnlyCalculated>> initializeColumns() {
+                SortedSet<ColumnConfiguration<OnlyCalculated>> columns = super.initializeColumns();
+                columns.add(new NameColumn());
+                return columns;
+            }
+        };
+
+        assertThat(headers(sheetOf(report, List.of(new OnlyCalculated())))).containsExactly("DOUBLE", "NAME");
     }
 
     @Report

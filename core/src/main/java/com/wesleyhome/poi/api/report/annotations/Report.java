@@ -54,7 +54,7 @@ public @interface Report {
     /**
      * Whether the header stays in view while the records scroll, together with the title and description above it. Excel can
      * freeze only the top of a sheet, so this makes the report fail if there are rows above it already. Reports that follow on the
-     * same sheet scroll below this header.
+     * same sheet scroll below this header. It replaces rows that were frozen with {@code withFrozenRows}, but not columns.
      */
     boolean freezeHeader() default false;
 

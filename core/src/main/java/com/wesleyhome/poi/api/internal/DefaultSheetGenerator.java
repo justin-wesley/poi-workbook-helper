@@ -197,6 +197,18 @@ public class DefaultSheetGenerator implements SheetGenerator {
         return row(nextRowNum());
     }
 
+    /** Returns what removes the rows from {@link #nextRowNum()} on that are created after this call. */
+    Runnable undoOfNewRows() {
+        int firstNewRow = nextRowNum();
+        RowGenerator rowBefore = workingRow;
+        Set<Integer> autosizedBefore = Set.copyOf(autosizeColumns);
+        return () -> {
+            rows.tailMap(firstNewRow).clear();
+            workingRow = rowBefore;
+            autosizeColumns.retainAll(autosizedBefore);
+        };
+    }
+
     /** Returns the number of the row that {@link #nextRow()} creates. */
     public int nextRowNum() {
         if (rows.isEmpty()) {
