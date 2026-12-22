@@ -353,7 +353,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
                     applyHyperlink(cell);
                     break;
                 default:
-                    cell.setCellValue(cellValue.toString());
+                    EscapedText.setText(cell, cellValue.toString());
                     break;
             }
         }
@@ -378,7 +378,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     private void applyHyperlink(Cell cell) {
         Link value = (Link) cellValue;
-        cell.setCellValue(value.text());
+        EscapedText.setText(cell, value.text());
         String address = value.address();
         if (address == null || address.isEmpty() || !((DefaultSheetGenerator) sheet()).addHyperlink()) {
             return;

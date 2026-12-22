@@ -3,7 +3,6 @@ package com.wesleyhome.poi.api.internal;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** What Excel demands of the headers of a table. It does not open a file with a table that breaks one of these rules. */
@@ -14,8 +13,6 @@ public final class TableHeaderRules {
     private static final String REFUSED = "has a character that Excel does not allow";
     /** A surrogate matches only without its other half, because the pattern looks at whole characters. */
     private static final Pattern REFUSED_CHARACTER = Pattern.compile("[\\x00-\\x1F\\uD800-\\uDFFF\\uFFFE\\uFFFF&&[^\\t\\n\\r]]");
-    /** How the file format writes characters that XML does not allow, which it reads back in any text. */
-    private static final Pattern ESCAPED_CHARACTER = Pattern.compile("_x([0-9A-Fa-f]{4})_");
     /**
      * Excel ignores these when it compares names: the soft hyphen, joiners, marks of the writing direction and some newer
      * currency signs, such as those of the ruble and of Bitcoin. The list cannot be complete, because Excel ignores every
@@ -33,7 +30,7 @@ public final class TableHeaderRules {
         if (label.length() > MAX_LABEL_LENGTH) {
             return Optional.of(tooLong(MAX_LABEL_LENGTH));
         }
-        return REFUSED_CHARACTER.matcher(label).find() ? Optional.of(REFUSED) : Optional.empty();
+        return problemOfCharacters(label);
     }
 
     private static String tooLong(int maxLength) {
@@ -45,20 +42,11 @@ public final class TableHeaderRules {
         if (header.length() > MAX_LENGTH) {
             return Optional.of(tooLong(MAX_LENGTH));
         }
-        String text = decode(header);
-        if (REFUSED_CHARACTER.matcher(header).find() || REFUSED_CHARACTER.matcher(text).find()) {
-            return Optional.of(REFUSED);
-        }
-        // POI decodes the header to name the table's column, and Excel decodes that name again, so it differs from the cell.
-        if (ESCAPED_CHARACTER.matcher(text).find()) {
-            return Optional.of("has an escaped escape sequence, which Excel does not allow");
-        }
-        return Optional.empty();
+        return problemOfCharacters(header);
     }
 
-    static String decode(String header) {
-        return ESCAPED_CHARACTER.matcher(header)
-            .replaceAll(escaped -> Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(escaped.group(1), 16))));
+    private static Optional<String> problemOfCharacters(String text) {
+        return REFUSED_CHARACTER.matcher(text).find() ? Optional.of(REFUSED) : Optional.empty();
     }
 
     /**
@@ -66,7 +54,7 @@ public final class TableHeaderRules {
      * apart are equal as well, such as the micro sign and the Greek letter mu.
      */
     public static String toComparable(String header) {
-        String text = INVISIBLE_CHARACTER.matcher(decode(header)).replaceAll("");
+        String text = INVISIBLE_CHARACTER.matcher(header).replaceAll("");
         // To lower case first, because the capital ẞ has no other upper case.
         return Normalizer.normalize(text, Normalizer.Form.NFC).toLowerCase(Locale.ROOT).toUpperCase(Locale.ROOT);
     }

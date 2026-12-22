@@ -37,8 +37,8 @@ class ColumnSizerTest {
         EQUALLY_LONG_TEXTS(sheet -> texts(sheet, "illicit", "MAMMOTH", "limited")),
         LINES(sheet -> texts(sheet, "a line\nand a much longer second line\nend", "a text that is a bit longer than each")),
         ONLY_LINE_BREAKS(sheet -> texts(sheet, "\n\n", "a")),
-        /** POI writes the code of a character for these, and measures the character. */
-        ESCAPED_CHARACTERS(sheet -> texts(sheet, "_x0041__x0041__x0041__x0041_", "customer name")),
+        /** Not the character that this is the code of in the file. */
+        CODES_OF_CHARACTERS(sheet -> texts(sheet, "_x0041_", "name", "id")),
         TRAILING_SPACES(sheet -> texts(sheet, "text                    ", "a longer text")),
         LARGE_FONT(sheet -> {
             texts(sheet, "the longest text in this column");

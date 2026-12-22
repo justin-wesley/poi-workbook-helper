@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  * A formula that refers to tables by name. POI cannot read all such references, and none to a table that it did not create
  * yet, so they are checked here.
  *
- * @param written     the formula for the file, with every reference in the long form that the file format demands
+ * @param written     the formula for the file, with every reference in the long form that the file format demands, but not escaped
  * @param withoutRefs the formula with a cell in place of each reference, which POI can check
  * @param relative    whether it also refers to rows by a number that would be another one in the next row
  */

@@ -10,9 +10,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.streaming.SXSSFFormulaEvaluator;
-import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -187,6 +185,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             }
             writtenSheets.forEach(sheet -> sheet.applyValidations(workbook));
             DefaultSheetGenerator.applyPrintSetups(writtenSheets, workbook);
+            EscapedText.escapeSheetNames(workbook);
         } catch (Throwable e) {
             // Deletes the temporary files of a streamed workbook.
             try {
@@ -206,9 +205,9 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             case EXCEL_BIN:
                 return new HSSFWorkbook();
             case EXCEL_STREAM:
-                return new SXSSFWorkbook();
+                return EscapedText.newStreamedWorkbook();
             default:
-                return new XSSFWorkbook();
+                return EscapedText.newWorkbook();
         }
     }
 

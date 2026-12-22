@@ -298,7 +298,7 @@ class TableTotalsTest {
     @CsvSource(quoteCharacter = '|', value = {"Price [$], Price '[$']", "# of items, '# of items", "Year's, Year''s", "A b, A b",
         "#, '#", "#All, '#All", "@x, '@x", "a@b, a'@b", "', ''", "'', ''''", "[, '[", "], ']", "a'b[c]#d, a''b'[c']'#d", "| lead|, [ lead]", "|trail |, [trail ]",
         "|a,b|, |a,b|", "a:b, a:b", "{x}, {x}", "=x, =x", "A1, A1", "TRUE, TRUE", "\u65e5\u672c, \u65e5\u672c", "\u00a0nb, \u00a0nb", "|line\nbreak|, line_x000a_break",
-        "_x0041_, A", "|&<>|, |&<>|", "|\"q\"|, |\"q\"|"})
+        "_x0041_, _x005F_x0041_", "|&<>|, |&<>|", "|\"q\"|, |\"q\"|"})
     void referToColumnsWithSpecialCharacters(String header, String written) {
         SheetGenerator sheet = WorkbookGenerator.createSheet();
         sheet.startTable().havingValue(header).nextRow().nextCell().havingValue(1)
