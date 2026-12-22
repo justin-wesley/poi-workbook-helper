@@ -102,7 +102,7 @@ public class DefaultReportGenerator implements ReportGenerator {
     private static void checkAddress(ColumnConfiguration<?> column, String address) {
         try {
             if (address != null) {
-                new URI(address.replace(" ", "+"));
+                new URI(address.replace(" ", "%20"));
                 return;
             }
         } catch (URISyntaxException e) {

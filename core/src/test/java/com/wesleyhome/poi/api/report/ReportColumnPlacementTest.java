@@ -210,6 +210,12 @@ class ReportColumnPlacementTest {
     }
 
     @Test
+    void placesAColumnWithoutAnIdentifierInTheLastColumn() {
+        assertThat(ColumnPlacement.place(List.of(CodedColumn.at("XFC", "one"), CodedColumn.at(ReportColumn.NULL, "two"))))
+            .containsOnlyKeys(16382, 16383);
+    }
+
+    @Test
     void placesCodedColumnsWithoutAnIdentifierLast() {
         XSSFSheet sheet = sheetOf(new CodedReport(CodedColumn.at(ReportColumn.NULL, "y"), CodedColumn.at("C", "c"),
             CodedColumn.at(ReportColumn.NULL, "x"), CodedColumn.at("B", "b")), List.of("1"));

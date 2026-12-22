@@ -143,10 +143,10 @@ class ReportStylesTest {
             }
         };
 
-        XSSFSheet sheet = sheetOf(highlighting, List.of(new Mixed(1), new Mixed(-1), new Mixed(2)));
+        XSSFSheet sheet = sheetOf(highlighting, List.of(new Mixed(-1), new Mixed(1), new Mixed(-2)));
 
         assertThat(IntStream.rangeClosed(4, 6).mapToObj(row -> (int) cell(sheet, "A" + row).getCellStyle().getFillForegroundColor()))
-            .containsExactly((int) IndexedColors.AUTOMATIC.getIndex(), (int) IndexedColors.RED.getIndex(), (int) IndexedColors.AUTOMATIC.getIndex());
+            .containsExactly((int) IndexedColors.RED.getIndex(), (int) IndexedColors.AUTOMATIC.getIndex(), (int) IndexedColors.RED.getIndex());
         assertThat(format(sheet, "A5")).isEqualTo("0");
     }
 }
