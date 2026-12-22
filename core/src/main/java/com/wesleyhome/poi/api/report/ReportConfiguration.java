@@ -5,7 +5,6 @@ import com.wesleyhome.poi.api.CellStyler;
 import com.wesleyhome.poi.api.TableConfiguration;
 
 import java.util.List;
-import java.util.Map;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -39,8 +38,6 @@ public interface ReportConfiguration<T> {
             .collect(Collectors.toList());
     }
 
-    boolean hasReportDescriptionDetails();
-
     TableConfiguration getTableConfiguration();
 
     default SortedSet<ColumnConfiguration<T>> displayedColumns() {
@@ -48,5 +45,5 @@ public interface ReportConfiguration<T> {
             .stream()
             .filter(ColumnConfiguration::isDisplayed)
             .collect(Collectors.toCollection(TreeSet::new));
-    };
+    }
 }

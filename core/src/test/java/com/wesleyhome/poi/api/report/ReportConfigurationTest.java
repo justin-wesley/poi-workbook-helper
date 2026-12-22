@@ -8,14 +8,19 @@ import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
 import java.util.SortedSet;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 class ReportConfigurationTest {
 
@@ -76,17 +81,17 @@ class ReportConfigurationTest {
     void letsASubclassReplaceWhatTheAnnotationsSay() {
         ReportConfiguration<Plain> configuration = new AnnotatedReportConfiguration<>(Plain.class) {
             @Override
-            protected String initializeSheetName() {
+            public String getReportSheetName() {
                 return "Other";
             }
 
             @Override
-            protected String initializeReportTitle() {
+            public String getReportTitle() {
                 return "Other title";
             }
 
             @Override
-            protected String initializeReportDescription() {
+            public String getReportDescriptionDetail() {
                 return "Other details";
             }
 
@@ -96,7 +101,7 @@ class ReportConfigurationTest {
             }
 
             @Override
-            protected TableConfiguration initializeTableConfiguration() {
+            public TableConfiguration getTableConfiguration() {
                 return () -> TableStyle.TABLE_STYLE_LIGHT_1;
             }
 
@@ -123,14 +128,14 @@ class ReportConfigurationTest {
     }
 
     /** A report configured in code, without annotations. */
-    private static class Words extends AbstractReportConfiguration<String> {
+    private abstract static class Words extends AbstractReportConfiguration<String> {
         @Override
-        protected String initializeSheetName() {
+        public String getReportSheetName() {
             return "Words";
         }
 
         @Override
-        protected String initializeReportDescription() {
+        public String getReportDescriptionDetail() {
             return null;
         }
 
@@ -181,12 +186,7 @@ class ReportConfigurationTest {
             }
 
             @Override
-            protected String initializeReportTitle() {
-                return null;
-            }
-
-            @Override
-            protected TableConfiguration initializeTableConfiguration() {
+            public TableConfiguration getTableConfiguration() {
                 return () -> TableStyle.TABLE_STYLE_LIGHT_1;
             }
         }, List.of("hi", "yo"));
@@ -194,14 +194,6 @@ class ReportConfigurationTest {
         assertThat(area(table(sheet))).isEqualTo("A1:B3");
         assertThat(headers(sheet)).containsExactly("Letter 0", "Letter 1");
         assertThat(text(sheet, "B3")).isEqualTo("o");
-    }
-
-    @Test
-    void saysWhichMethodToOverrideWhenTheTitleOrTableIsMissing() {
-        assertThatThrownBy(() -> new Words().getReportTitle())
-            .hasStackTraceContaining("You must override getReportTitle or initializeReportTitle");
-        assertThatThrownBy(() -> new Words().getTableConfiguration())
-            .hasStackTraceContaining("You must override getTableConfiguration or initializeTableConfiguration");
     }
 
     record NotAReport(@ReportColumn String name) {
@@ -213,5 +205,59 @@ class ReportConfigurationTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining(NotAReport.class.getName())
             .hasMessageContaining("@Report");
+    }
+
+    static Stream<Arguments> propertyNames() {
+        return Stream.of(
+            arguments("name", "NAME"),
+            arguments("firstName", "FIRST NAME"),
+            arguments("URL", "U R L"),
+            arguments("url", "URL"),
+            arguments("homeURL", "HOME U R L"),
+            arguments("aB", "A B"),
+            arguments("A", "A"),
+            arguments("x", "X"),
+            arguments("address2", "ADDRESS2"),
+            arguments("line2Text", "LINE2 TEXT"),
+            arguments("iso8601Date", "ISO8601 DATE"),
+            arguments("a1B2", "A1 B2"),
+            arguments("first_name", "FIRST NAME"),
+            arguments("_hidden", " HIDDEN"),
+            arguments("trailing_", "TRAILING "),
+            arguments("MAX_VALUE", "M A X  V A L U E"),
+            arguments("snake_Case", "SNAKE  CASE"),
+            arguments("x_Y", "X  Y"),
+            arguments("__double", "  DOUBLE"),
+            arguments("$dollar", "$DOLLAR"),
+            arguments("über", "ÜBER"),
+            arguments("straßeName", "STRAßE NAME"),
+            arguments("éCole", "É COLE"),
+            arguments("ǆabc", "ǅABC"),
+            arguments("isActive", "IS ACTIVE"),
+            arguments("HTMLPage", "H T M L PAGE"),
+            arguments("aÉb", "AÉB"),
+            arguments("foo_über", "FOO ÜBER"),
+            arguments("aBC", "A B C"),
+            arguments("x1", "X1"),
+            arguments("öÄü", "ÖÄü"),
+            arguments("naïveName", "NAïVE NAME"),
+            arguments("?x", "?X"));
+    }
+
+    /** The headers are those that Guava and Apache Commons made, which the library used before. */
+    @ParameterizedTest
+    @MethodSource("propertyNames")
+    void turnsAPropertyNameIntoAHeader(String propertyName, String header) {
+        assertThat(new AnnotatedProperty(propertyName, null, null).defaultHeader()).isEqualTo(header);
+    }
+
+    @Report
+    record Tricky(@ReportColumn int homeURL, @ReportColumn int first_name, @ReportColumn int MAX_VALUE, @ReportColumn int iso8601Date) {
+    }
+
+    @Test
+    void writesHeadersOfTrickyPropertyNames() {
+        assertThat(headers(sheetOf(Tricky.class, new Tricky(1, 2, 3, 4))))
+            .containsExactly("HOME U R L", "FIRST NAME", "M A X  V A L U E", "ISO8601 DATE");
     }
 }

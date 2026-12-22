@@ -69,12 +69,12 @@ final class ReportLayoutExamples {
     private static ReportConfiguration<Sale> titled(String title, IndexedColors color) {
         return new AnnotatedReportConfiguration<>(Sale.class) {
             @Override
-            protected String initializeReportTitle() {
+            public String getReportTitle() {
                 return title;
             }
 
             @Override
-            protected String initializeReportDescription() {
+            public String getReportDescriptionDetail() {
                 return null;
             }
 
@@ -129,17 +129,17 @@ final class ReportLayoutExamples {
     private static ReportConfiguration<Sale> sales(String sheetName, String title) {
         return new AnnotatedReportConfiguration<>(Sale.class) {
             @Override
-            protected String initializeSheetName() {
+            public String getReportSheetName() {
                 return sheetName;
             }
 
             @Override
-            protected String initializeReportTitle() {
+            public String getReportTitle() {
                 return title;
             }
 
             @Override
-            protected String initializeReportDescription() {
+            public String getReportDescriptionDetail() {
                 return null;
             }
         };

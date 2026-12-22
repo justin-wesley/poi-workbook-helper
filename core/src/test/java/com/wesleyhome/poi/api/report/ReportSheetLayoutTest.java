@@ -87,7 +87,7 @@ class ReportSheetLayoutTest {
     private static ReportConfiguration<Row> on(String sheetName) {
         return new AnnotatedReportConfiguration<>(Row.class) {
             @Override
-            protected String initializeSheetName() {
+            public String getReportSheetName() {
                 return sheetName;
             }
         };

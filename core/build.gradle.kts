@@ -17,7 +17,6 @@ dependencies {
     // api, because TotalsRowFunction exposes one of its enums.
     api(libs.poi.ooxml.full)
     implementation(libs.commons.lang3)
-    implementation(libs.commons.text)
     implementation(libs.guava)
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)

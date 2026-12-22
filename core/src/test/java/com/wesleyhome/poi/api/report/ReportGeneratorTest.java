@@ -100,12 +100,12 @@ class ReportGeneratorTest {
     void stacksReportsOnTheSameSheetWithAGapBetweenTables() {
         ReportConfiguration<Person> untitled = new AnnotatedReportConfiguration<>(Person.class) {
             @Override
-            protected String initializeReportTitle() {
+            public String getReportTitle() {
                 return null;
             }
 
             @Override
-            protected String initializeReportDescription() {
+            public String getReportDescriptionDetail() {
                 return null;
             }
         };

@@ -9,7 +9,6 @@ import com.wesleyhome.poi.api.internal.ExtendedCellStyle;
 import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
 import com.wesleyhome.poi.api.TableConfiguration;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
 
@@ -36,8 +35,10 @@ public class DefaultReportGenerator implements ReportGenerator {
         String sheetName = WorkbookUtil.createSafeSheetName(reportConfiguration.getReportSheetName());
         String title = reportConfiguration.getReportTitle();
         String titleStyleName = reportConfiguration.getReportTitleStyleName();
-        boolean hasDescription = reportConfiguration.hasReportDescriptionDetails();
         String description = reportConfiguration.getReportDescriptionDetail();
+        boolean hasTitle = isPresent(title);
+        // A description that repeats the title says nothing.
+        boolean hasDescription = isPresent(description) && !description.equals(title);
         String descriptionStyleName = reportConfiguration.getReportDescriptionDetailStyleName();
         TableConfiguration tableConfiguration = Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
         List<Object[]> rows = readRows(Objects.requireNonNull(data, "data"), columns.values());
@@ -46,13 +47,13 @@ public class DefaultReportGenerator implements ReportGenerator {
         String usedSheetName = sheetNames.putIfAbsent(sheetName, sheetName);
         SheetGenerator sheet = workbookGenerator.sheet(usedSheetName == null ? sheetName : usedSheetName);
         RowGenerator row = usedSheetName == null ? sheet.row() : sheet.nextRow().nextRow();
-        if (!StringUtils.isEmpty(title)) {
+        if (hasTitle) {
             row = writeHeading(row, headers, titleStyleName, title);
         }
         if (hasDescription) {
             row = writeHeading(row, headers, descriptionStyleName, description);
         }
-        if (!StringUtils.isEmpty(title) || hasDescription) {
+        if (hasTitle || hasDescription) {
             row = row.nextRow();
         }
 
@@ -61,6 +62,10 @@ public class DefaultReportGenerator implements ReportGenerator {
         firstCell.startTable();
         lastCell.endTable(tableConfiguration);
         return this;
+    }
+
+    private static boolean isPresent(String text) {
+        return text != null && !text.isEmpty();
     }
 
     @Override
@@ -74,8 +79,8 @@ public class DefaultReportGenerator implements ReportGenerator {
             throw new IllegalArgumentException("The report for sheet '" + reportConfiguration.getReportSheetName() + "' has no displayed columns");
         }
         for (ColumnConfiguration<T> column : columns.values()) {
-            if (column instanceof AbstractAnnotatedColumnConfiguration) {
-                ((AbstractAnnotatedColumnConfiguration<T, ?>) column).checkReferences();
+            if (column instanceof AnnotatedColumn) {
+                ((AnnotatedColumn<T>) column).checkReferences();
             }
         }
         return columns;
@@ -100,7 +105,7 @@ public class DefaultReportGenerator implements ReportGenerator {
 
     /** The same check is made when the workbook is created, but that is too late to say where the address came from. */
     private static void checkAddress(ColumnConfiguration<?> column, Link link) {
-        if (StringUtils.isEmpty(link.address())) {
+        if (!isPresent(link.address())) {
             return;
         }
         LinkAddressRules.problemOf(link.address()).ifPresent(problem -> {

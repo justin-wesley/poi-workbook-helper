@@ -1,7 +1,6 @@
 [versions]
 poi = "6.0.1"
 commons-lang3 = "3.22.0"
-commons-text = "1.15.0"
 guava = "33.8.0-jre"
 lombok = "1.18.48"
 junit = "6.1.3"
@@ -17,7 +16,6 @@ pitest-gradle-plugin = "1.19.0"
 poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
 poi-ooxml-full = { module = "org.apache.poi:poi-ooxml-full", version.ref = "poi" }
 commons-lang3 = { module = "org.apache.commons:commons-lang3", version.ref = "commons-lang3" }
-commons-text = { module = "org.apache.commons:commons-text", version.ref = "commons-text" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }

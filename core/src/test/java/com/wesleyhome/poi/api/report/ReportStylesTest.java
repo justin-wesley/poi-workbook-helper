@@ -71,7 +71,7 @@ class ReportStylesTest {
     private static ReportConfiguration<Row> styled(String sheetName, int size) {
         return new AnnotatedReportConfiguration<>(Row.class) {
             @Override
-            protected String initializeSheetName() {
+            public String getReportSheetName() {
                 return sheetName;
             }
 
@@ -154,7 +154,7 @@ class ReportStylesTest {
     void restoresTheBuiltInStylesForEachReport() {
         ReportConfiguration<Row> redefining = new AnnotatedReportConfiguration<>(Row.class) {
             @Override
-            protected String initializeSheetName() {
+            public String getReportSheetName() {
                 return "Redefined";
             }
 

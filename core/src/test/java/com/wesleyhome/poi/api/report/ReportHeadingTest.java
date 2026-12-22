@@ -37,12 +37,12 @@ class ReportHeadingTest {
     ) {
         XSSFSheet sheet = sheetOf(new AnnotatedReportConfiguration<>(Row.class) {
             @Override
-            protected String initializeReportTitle() {
+            public String getReportTitle() {
                 return title;
             }
 
             @Override
-            protected String initializeReportDescription() {
+            public String getReportDescriptionDetail() {
                 return description;
             }
         }, Collections.nCopies(recordCount, new Row("value")));
