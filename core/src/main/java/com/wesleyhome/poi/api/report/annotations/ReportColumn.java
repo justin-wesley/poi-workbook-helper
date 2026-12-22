@@ -22,8 +22,8 @@ public @interface ReportColumn {
     String THIS = "${this}";
 
     /**
-     * The header, unique within the report ignoring case and of at most 255 characters. By default the property name in
-     * capitals.
+     * The header, unique within the report ignoring case and of at most 255 characters. By default the words of
+     * the property name in capitals: HOME URL for homeURL, and MAX VALUE for MAX_VALUE.
      */
     String columnHeader() default NULL;
 

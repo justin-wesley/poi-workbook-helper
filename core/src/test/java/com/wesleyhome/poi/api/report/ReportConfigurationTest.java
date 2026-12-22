@@ -212,9 +212,9 @@ class ReportConfigurationTest {
         return Stream.of(
             arguments("name", "NAME"),
             arguments("firstName", "FIRST NAME"),
-            arguments("URL", "U R L"),
+            arguments("URL", "URL"),
             arguments("url", "URL"),
-            arguments("homeURL", "HOME U R L"),
+            arguments("homeURL", "HOME URL"),
             arguments("aB", "A B"),
             arguments("A", "A"),
             arguments("x", "X"),
@@ -223,32 +223,41 @@ class ReportConfigurationTest {
             arguments("iso8601Date", "ISO8601 DATE"),
             arguments("a1B2", "A1 B2"),
             arguments("first_name", "FIRST NAME"),
-            arguments("_hidden", " HIDDEN"),
-            arguments("trailing_", "TRAILING "),
-            arguments("MAX_VALUE", "M A X  V A L U E"),
-            arguments("snake_Case", "SNAKE  CASE"),
-            arguments("x_Y", "X  Y"),
-            arguments("__double", "  DOUBLE"),
+            arguments("_hidden", "HIDDEN"),
+            arguments("trailing_", "TRAILING"),
+            arguments("MAX_VALUE", "MAX VALUE"),
+            arguments("snake_Case", "SNAKE CASE"),
+            arguments("x_Y", "X Y"),
+            arguments("__double", "DOUBLE"),
             arguments("$dollar", "$DOLLAR"),
             arguments("über", "ÜBER"),
-            arguments("straßeName", "STRAßE NAME"),
+            arguments("straßeName", "STRASSE NAME"),
             arguments("éCole", "É COLE"),
-            arguments("ǆabc", "ǅABC"),
+            arguments("ǆabc", "ǄABC"),
             arguments("isActive", "IS ACTIVE"),
-            arguments("HTMLPage", "H T M L PAGE"),
-            arguments("aÉb", "AÉB"),
+            arguments("HTMLPage", "HTML PAGE"),
+            arguments("aÉb", "A ÉB"),
             arguments("foo_über", "FOO ÜBER"),
-            arguments("aBC", "A B C"),
+            arguments("aBC", "A BC"),
             arguments("x1", "X1"),
-            arguments("öÄü", "ÖÄü"),
-            arguments("naïveName", "NAïVE NAME"),
+            arguments("öÄü", "Ö ÄÜ"),
+            arguments("naïveName", "NAÏVE NAME"),
             arguments("𐐨x", "𐐀X"),
             arguments("aZebra", "A ZEBRA"),
             arguments("fizz", "FIZZ"),
-            arguments("zZz", "Z ZZ"));
+            arguments("zZz", "Z ZZ"),
+            arguments("URLPath", "URL PATH"),
+            arguments("ÉCOLEName", "ÉCOLE NAME"),
+            arguments("homeURL2", "HOME URL2"),
+            arguments("HTML5Page", "HTML5 PAGE"),
+            arguments("userIDs", "USER IDS"),
+            arguments("URLsFound", "URLS FOUND"),
+            arguments("aSample", "A SAMPLE"),
+            arguments("URLSample", "URL SAMPLE"),
+            arguments("MAX__VALUE_", "MAX VALUE"),
+            arguments("__", ""));
     }
 
-    /** The headers are those that Guava and Apache Commons made, which the library used before. */
     @ParameterizedTest
     @MethodSource("propertyNames")
     void turnsAPropertyNameIntoAHeader(String propertyName, String header) {
@@ -262,7 +271,7 @@ class ReportConfigurationTest {
     @Test
     void writesHeadersOfTrickyPropertyNames() {
         assertThat(headers(sheetOf(Tricky.class, new Tricky(1, 2, 3, 4))))
-            .containsExactly("HOME U R L", "FIRST NAME", "M A X  V A L U E", "ISO8601 DATE");
+            .containsExactly("HOME URL", "FIRST NAME", "MAX VALUE", "ISO8601 DATE");
     }
 
     @Report

@@ -5,10 +5,20 @@ import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import java.beans.Introspector;
 import java.lang.reflect.*;
 import java.util.*;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** A property of a report class whose field, record component or method is annotated. */
 record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject member) {
+
+    private static final String CAPITAL = "[\\p{Lu}\\p{Lt}]";
+    /**
+     * Underscores, the place before a capital that follows another character, and the place before the last of several
+     * capitals if a word starts there, as in "URLPath". In "userIDs" none does: a single s belongs to the capitals.
+     */
+    private static final Pattern WORD_BREAK = Pattern.compile(
+        "_+|(?<=[^\\p{Lu}\\p{Lt}_])(?=" + CAPITAL + ")|(?<=" + CAPITAL + ")(?=" + CAPITAL + "\\p{Ll})(?!" + CAPITAL + "s(?!\\p{Ll}))");
 
     /**
      * One property per name, fields before methods and inherited members before the class's own. Fields are in
@@ -88,25 +98,13 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
     }
 
     /**
-     * The name in capitals, with a space for an underscore and before every capital letter: "firstName" becomes "FIRST
-     * NAME", and "homeURL" becomes "HOME U R L". Of the letters outside A to Z, only the first one of a word changes.
+     * The words of the name in capitals: "firstName" becomes "FIRST NAME", "homeURL" becomes "HOME URL", "URLPath" becomes
+     * "URL PATH" and "MAX_VALUE" becomes "MAX VALUE".
      */
     String defaultHeader() {
-        StringBuilder header = new StringBuilder();
-        boolean startsWord = true;
-        for (int i = 0; i < name.length(); i += Character.charCount(name.codePointAt(i))) {
-            int letter = name.codePointAt(i);
-            boolean isCapital = letter >= 'A' && letter <= 'Z';
-            if (letter == '_') {
-                header.append(' ');
-            } else if (isCapital) {
-                header.append(i > 0 ? " " : "").appendCodePoint(letter);
-            } else {
-                boolean isLowerCase = letter >= 'a' && letter <= 'z';
-                header.appendCodePoint(startsWord || isLowerCase ? Character.toTitleCase(letter) : letter);
-            }
-            startsWord = letter == '_';
-        }
-        return header.toString();
+        return WORD_BREAK.splitAsStream(name)
+            .filter(word -> !word.isEmpty())
+            .map(word -> word.toUpperCase(Locale.ROOT))
+            .collect(Collectors.joining(" "));
     }
 }

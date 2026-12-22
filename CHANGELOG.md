@@ -67,6 +67,8 @@ covers these with examples, for code written for 1.6.
 - A formula may start with an equals sign (#2).
 - Tables are numbered in the order they were added (#2).
 - An empty title or description of a report writes no row (#2).
+- Default headers of report columns are split into words: `HOME URL` rather than `HOME U R L` for `homeURL`, and
+  `MAX VALUE` for `MAX_VALUE`.
 
 ### Fixed
 
