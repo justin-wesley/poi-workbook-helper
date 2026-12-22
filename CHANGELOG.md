@@ -38,8 +38,8 @@ covers these with examples, for code written for 1.6.
 - **`TableConfiguration`, `DefaultTableConfiguration` and `TotalsRowFunction` moved** to `com.wesleyhome.poi.api`, and
   `Hyperlink` is the record `Link` there. `DefaultTableConfiguration` is a record without a builder (#7).
 - **`CellStyler` lost `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`**, and `ExtendedCellStyle` is gone (#7).
-- **Functions in a `DefaultTableConfiguration` add a totals row** below the table. They had no effect, and neither has
-  an overridden `getTotalRowFunctions()`, which `getTotals()` replaces.
+- **Functions in a `DefaultTableConfiguration` add a totals row** below the table. They had no effect. `getTotals()`
+  replaces `getTotalRowFunctions()` of `TableConfiguration`.
 - **Font sizes that Excel does not open throw**, which are those below 1 and above 409 (#7).
 - **`withSheetName` renames the sheet**, so that `sheet(name)` finds it by the new name only (#7).
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,

@@ -261,6 +261,16 @@ class TableTest {
         return (XSSFWorkbook) saveAndReopen(generator.createWorkbook());
     }
 
+    @Test
+    void sayWhichPartsOfTheirStyleTheyShow() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet();
+        sheet.startTable().havingValue("Amount").nextRow().nextCell().havingValue(1).endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+
+        // Excel writes all of them as well, and does not leave out those that are false.
+        assertThat(((XSSFSheet) saveAndReopen(sheet.createWorkbook()).getSheetAt(0)).getTables().get(0).getCTTable().getTableStyleInfo().xmlText())
+            .contains("showFirstColumn=\"false\"", "showLastColumn=\"false\"", "showRowStripes=\"true\"", "showColumnStripes=\"false\"");
+    }
+
     /** Neither has a text, so the first cell stays empty and only the address of the link is known. */
     private static List<Object> valuesWithoutText() {
         return List.of(new Link("https://example.com", null), new Object() {
