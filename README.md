@@ -19,7 +19,7 @@ It needs Java 17 or newer and brings Apache POI 6.0.1.
 There is no release yet. Every change on `main` publishes a snapshot to Maven Central's snapshot repository, which has
 to be added by name:
 
-```kotlin
+```kts
 repositories {
     mavenCentral()
     maven("https://central.sonatype.com/repository/maven-snapshots/") {
@@ -170,6 +170,66 @@ A `description` in `@Report` adds a smaller line below the title. `totalFunction
 `@ReportColumn` too. To put several reports into one workbook, call `applyReport` for each of the others before
 `writeTo`.
 
+## Kotlin
+
+With the module `poi-workbook-helper-kotlin`, nested blocks describe a workbook. It needs Kotlin 2.2 or newer, and brings the
+Java library with it:
+
+```kts
+implementation("com.wesleyhome.poi:poi-workbook-helper-kotlin:2.0.0-SNAPSHOT")
+```
+
+<!-- sample: KotlinQuickStart.kt -->
+```kotlin
+import com.wesleyhome.poi.api.TableStyle
+import com.wesleyhome.poi.kotlin.CellRef
+import com.wesleyhome.poi.kotlin.rgb
+import com.wesleyhome.poi.kotlin.workbook
+import java.nio.file.Path
+
+fun writeSales(file: Path) {
+    val sales = mapOf("North" to 1200, "South" to 950, "West" to null)
+
+    workbook {
+        val title = style("title") { bold(); fontSize(16); fontColor(rgb("#1F4E79")) }
+        val rate: CellRef
+
+        sheet("Rates") {
+            row { cell("Euros for a dollar"); rate = cell(0.92) }
+        }
+        sheet("Sales") {
+            row { cell("January sales", title) }
+            skipRows()
+            table("Sales", TableStyle.TABLE_STYLE_MEDIUM_2) {
+                header("Region", "Dollars", "Euros")
+                for ((region, amount) in sales) {
+                    row {
+                        cell(region)
+                        val dollars = cell(amount) { currency() }
+                        formula("$dollars*$rate") { format("#,##0.00") }
+                    }
+                }
+                totals("Total") { sum("Dollars"); sum("Euros") }
+            }
+            autosize()
+        }
+    }.writeTo(file)
+}
+```
+
+- **Positions are those that Excel shows.** Rows count from 1, and columns are letters, as in `row(from = "C")`,
+  `cell("H1", "Best sale")` and `autosize("A", "B")`.
+- **Every row and table goes below the last one**, also after a cell at an address. A cell that is written twice throws.
+- **`cell` and `formula` return where the cell is**, for the text of a formula. On another sheet, its name comes with it:
+  `$rate` above becomes `Rates!B1`.
+- **Tables start with their `header`**, and `totals` refer to its texts. A wrong one throws in the line where it is.
+- **Reports take data classes**: `reports { report(orders) }.writeTo(file)`. The class needs `@Report`, and the properties
+  `@ReportColumn val name: String`. A `@JvmRecord data class` needs neither.
+- **Pass the value inside a value class** to a cell, as in `cell(price.cents)`. The object itself is refused. Unsigned numbers work
+  in cells, but not in reports, where large ones become negative.
+- **`generator` is the Java API** of a workbook, sheet, row or cell, for everything else. There rows and columns count from 0.
+  The blocks do not know what is written that way, so call `skipRows()` for each row to go on below it.
+
 ## File formats
 
 | `WorkbookType` | File | Notes |
@@ -240,6 +300,7 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
 - [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, and several reports on one or more sheets.
+- [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt): an invoice, a table with totals, reports, a form, sheets that refer to each other, and a calendar, all in Kotlin.
 
 ## Building
 
@@ -255,7 +316,7 @@ workbooks to `examples/build/workbooks`.
 ## Mutation tests
 
 [PIT](https://pitest.org) changes the library one small step at a time and checks that a test fails. It is not part of
-`build`, but CI runs it on every pull request and fails below the score set in `buildlogic.mutation-conventions`.
+`build`, but CI runs it on every pull request and fails below the score set in the `build.gradle.kts` of the module.
 
 ```
 ./gradlew pitest && bash .github/scripts/pitest-summary.sh
