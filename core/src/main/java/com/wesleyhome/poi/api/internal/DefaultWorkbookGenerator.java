@@ -156,7 +156,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         try {
             writtenSheets
                 .forEach(sheetGen -> sheetGen.applySheet(workbook));
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             // Deletes the temporary files of a streamed workbook.
             try {
                 workbook.close();

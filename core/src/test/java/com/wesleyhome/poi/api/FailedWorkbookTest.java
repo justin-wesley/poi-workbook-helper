@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FailedWorkbookTest {
 
@@ -24,6 +25,25 @@ class FailedWorkbookTest {
 
         TempFile.withStrategy(new DefaultTempFileCreationStrategy(directory.toFile()), () -> {
             assertThatIllegalStateException().isThrownBy(generator::createWorkbook);
+            return null;
+        });
+
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    @Test
+    void leavesNoTemporaryFilesAfterAnError(@TempDir Path directory) {
+        Error error = new StackOverflowError();
+        Object value = new Object() {
+            @Override
+            public String toString() {
+                throw error;
+            }
+        };
+        CellGenerator cell = WorkbookGenerator.createSheet(WorkbookType.EXCEL_STREAM).nextCell().havingValue(value);
+
+        TempFile.withStrategy(new DefaultTempFileCreationStrategy(directory.toFile()), () -> {
+            assertThatThrownBy(cell::createWorkbook).isSameAs(error);
             return null;
         });
 
