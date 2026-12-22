@@ -92,11 +92,11 @@ final class DefaultReportGenerator implements ReportGenerator {
             }
             CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
             CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
+            firstCell.startTable();
+            lastCell.endTable(tableConfiguration);
             if (headerFrozen) {
                 sheet.withFrozenRows(headerRow + 1);
             }
-            firstCell.startTable();
-            lastCell.endTable(tableConfiguration);
         });
     }
 

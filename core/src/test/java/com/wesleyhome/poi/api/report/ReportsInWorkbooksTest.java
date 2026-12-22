@@ -381,6 +381,44 @@ class ReportsInWorkbooksTest {
         assertThat(area(table(generate(workbook).getSheet("Orders")))).isEqualTo(sheetExists ? "A5:A7" : "A1:A3");
     }
 
+    private static ReportConfiguration<Frozen> writing(UnaryOperator<CellGenerator> override) {
+        return new AnnotatedReportConfiguration<>(Frozen.class) {
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<Frozen> column, Object value) {
+                return override.apply(super.applyStyleAndValueToCell(cell, column, value));
+            }
+        };
+    }
+
+    @Test
+    void removesATableThatACellOfAFailedReportWrote() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+        workbook.sheet("Orders").cell("A1").havingValue("Kept").startTable().cell("A2").havingValue(1).endTable(TableStyle.NONE);
+        ReportConfiguration<Order> failing = new AnnotatedReportConfiguration<>(Order.class) {
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<Order> column, Object value) {
+                cell.cell("F20").havingValue("Removed").startTable().cell("F21").havingValue(1).endTable(TableStyle.NONE);
+                throw new IllegalStateException("no cell");
+            }
+        };
+
+        assertThatIllegalStateException().isThrownBy(() -> ReportGenerator.into(workbook).applyReport(ORDERS, failing)).withMessage("no cell");
+
+        assertThat(area(table(generate(workbook).getSheet("Orders")))).isEqualTo("A1:A2");
+    }
+
+    @Test
+    void doesNotFreezeTheRowsOfAFailedReport() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+        workbook.sheet("Orders").withFrozenRows(9);
+
+        assertThatIllegalStateException().isThrownBy(() -> ReportGenerator.into(workbook)
+            .applyReport(List.of(new Frozen(1)), writing(CellGenerator::startTable)));
+        workbook.sheet("Orders").nextCell().havingValue("next");
+
+        assertThat(generate(workbook).getSheet("Orders").getPaneInformation().getHorizontalSplitPosition()).isEqualTo((short) 9);
+    }
+
     @Test
     void replacesTheFrozenRowsOfAnEmptySheet() {
         WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
