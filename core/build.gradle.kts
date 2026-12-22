@@ -18,6 +18,11 @@ dependencies {
     testImplementation(libs.junit.params.generated)
 }
 
+pitest {
+    // The score when this was added, rounded down. Raise it as tests are added.
+    mutationThreshold = 97
+}
+
 tasks.jacocoTestCoverageVerification {
     violationRules {
         // Current coverage on Windows, which cannot run some tests, rounded down to the percent. Raise it as tests are added.

@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 plugins {
     `java-library`
     id("buildlogic.kotlin-conventions")
+    id("buildlogic.coverage-conventions")
+    id("buildlogic.mutation-conventions")
 }
 
 description = "A Kotlin DSL for POI Workbook Helper."
@@ -31,4 +33,24 @@ dependencies {
 tasks.test {
     val classpath = compilerClasspath.map { it.asPath }
     jvmArgumentProviders.add { listOf("-Dcompiler.classpath=${classpath.get()}") }
+}
+
+pitest {
+    // Most of what survives are null checks that the Kotlin compiler adds, and lambdas that return Unit or null.
+    mutationThreshold = 77
+}
+
+tasks.jacocoTestCoverageVerification {
+    violationRules {
+        rule {
+            limit {
+                counter = "LINE"
+                minimum = "0.99".toBigDecimal()
+            }
+            limit {
+                counter = "BRANCH"
+                minimum = "0.99".toBigDecimal()
+            }
+        }
+    }
 }
