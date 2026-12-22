@@ -1,11 +1,9 @@
 package com.wesleyhome.poi.examples;
 
-import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
 import com.wesleyhome.poi.api.report.ColumnType;
-import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import org.apache.poi.ss.usermodel.Workbook;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -20,7 +18,7 @@ final class ReportColumnExamples {
     }
 
     /** Without a column type the format follows from the value; a column type chooses another one. */
-    static Workbook columnTypes() {
+    static ReportGenerator columnTypes() {
         return report(ColumnTypes.class, List.of(
             new ColumnTypes("derived", 1200L, 1999.5, 1999.5, 0.75, 602_200_000.0, 2134, 123456789, 1001,
                 LocalDate.of(2026, 1, 5), LocalDateTime.of(2026, 1, 5, 14, 30), true, "19.99*3")));
@@ -46,7 +44,7 @@ final class ReportColumnExamples {
     }
 
     /** A formatter converts the value before it is written. Here a duration becomes a number of hours. */
-    static Workbook formatter() {
+    static ReportGenerator formatter() {
         return report(Shift.class, List.of(
             new Shift("Ada", Duration.ofMinutes(450)),
             new Shift("Grace", null)));
@@ -68,7 +66,7 @@ final class ReportColumnExamples {
     }
 
     /** The address of a link can use its own text and the values of other columns, even hidden ones. */
-    static Workbook links() {
+    static ReportGenerator links() {
         return report(Issue.class, List.of(
             new Issue("apache/poi", 101, "https://github.com/apache/poi"),
             new Issue("junit-team/junit-framework", 202, "https://github.com/junit-team/junit-framework")));
@@ -89,7 +87,7 @@ final class ReportColumnExamples {
      * A template turns a value into an address. Values are escaped, except at the very start, where they supply the
      * beginning of the address, and with "raw:", for values that contain a path or are escaped already.
      */
-    static Workbook linkEscaping() {
+    static ReportGenerator linkEscaping() {
         return report(Search.class, List.of(
             new Search("C&A 100%", "https://www.bing.com/search?q=", "guides/getting started", "guides/getting%20started", "ann@example.com", "localhost:8080")));
     }
@@ -113,7 +111,7 @@ final class ReportColumnExamples {
      * Identifiers place columns. Nothing is written to column B, so the table gets a blank column there with a
      * generated header. The column without an identifier comes last, and the hidden one is left out.
      */
-    static Workbook columnPlacement() {
+    static ReportGenerator columnPlacement() {
         return report(Placed.class, List.of(new Placed("last", "C", "A", "never written")));
     }
 
@@ -127,7 +125,7 @@ final class ReportColumnExamples {
     }
 
     /** Annotated getters become columns too, after the annotated fields. */
-    static Workbook getters() {
+    static ReportGenerator getters() {
         return report(Employee.class, List.of(new Employee("Ada", "Lovelace"), new Employee("Grace", "Hopper")));
     }
 
@@ -150,7 +148,7 @@ final class ReportColumnExamples {
     }
 
     /** Any method without parameters can be a column, which suits values that a record computes. */
-    static Workbook computedColumns() {
+    static ReportGenerator computedColumns() {
         return report(OrderLine.class, List.of(new OrderLine("Keyboard", 2, 79.99), new OrderLine("Monitor", 1, 249)));
     }
 
@@ -163,7 +161,7 @@ final class ReportColumnExamples {
     }
 
     /** A record needs nothing but the annotations; its components are the columns, in order. */
-    static Workbook records() {
+    static ReportGenerator records() {
         return report(City.class, List.of(new City("Oslo", 717_000), new City("Bergen", 291_000)));
     }
 
@@ -171,9 +169,7 @@ final class ReportColumnExamples {
     record City(@ReportColumn String name, @ReportColumn int population) {
     }
 
-    private static <T> Workbook report(Class<T> reportClass, List<T> rows) {
-        return new DefaultReportGenerator()
-            .applyReport(rows, new AnnotatedReportConfiguration<>(reportClass))
-            .create();
+    private static <T> ReportGenerator report(Class<T> reportClass, List<T> rows) {
+        return ReportGenerator.createReport(rows, reportClass);
     }
 }

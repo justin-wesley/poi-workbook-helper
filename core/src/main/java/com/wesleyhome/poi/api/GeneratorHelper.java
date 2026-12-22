@@ -1,13 +1,16 @@
 package com.wesleyhome.poi.api;
 
-
 import java.util.Iterator;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-public class GeneratorHelper {
+final class GeneratorHelper {
 
-    public static <G, T> G iterate(G currentGenerator, Iterable<T> iterable, BiFunction<G, T, G> generatorFunction, Function<G, G> nextFunction) {
+    private GeneratorHelper() {
+    }
+
+    /** Calls the function with each value, and moves on between them. Returns what it returned for the last one. */
+    static <G, T> G iterate(G currentGenerator, Iterable<T> iterable, BiFunction<G, T, G> generatorFunction, Function<G, G> nextFunction) {
         G gen = currentGenerator;
         Iterator<T> iterator = iterable.iterator();
         while(iterator.hasNext()) {
@@ -19,4 +22,4 @@ public class GeneratorHelper {
         }
         return gen;
     }
- }
+}

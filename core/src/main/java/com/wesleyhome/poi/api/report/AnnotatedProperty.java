@@ -1,0 +1,110 @@
+package com.wesleyhome.poi.api.report;
+
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+
+import java.beans.Introspector;
+import java.lang.reflect.*;
+import java.util.*;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** A property of a report class whose field, record component or method is annotated. */
+record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject member) {
+
+    private static final String CAPITAL = "[\\p{Lu}\\p{Lt}]";
+    /**
+     * Underscores, the place before a capital that follows another character, and the place before the last of several
+     * capitals if a word starts there, as in "URLPath". In "userIDs" none does: a single s belongs to the capitals.
+     */
+    private static final Pattern WORD_BREAK = Pattern.compile(
+        "_+|(?<=[^\\p{Lu}\\p{Lt}_])(?=" + CAPITAL + ")|(?<=" + CAPITAL + ")(?=" + CAPITAL + "\\p{Ll})(?!" + CAPITAL + "s(?!\\p{Ll}))");
+
+    /**
+     * One property per name, fields before methods and inherited members before the class's own. Fields are in
+     * declaration order, but the JVM lists methods in no fixed order, so those are sorted by property name.
+     * A subclass member replaces the inherited one, and a field wins over its getter.
+     */
+    static List<AnnotatedProperty> of(Class<?> reportClass) {
+        Map<String, AnnotatedProperty> fields = new LinkedHashMap<>();
+        Map<String, AnnotatedProperty> methods = new LinkedHashMap<>();
+        for (Class<?> type : withSuperclasses(reportClass)) {
+            Stream.of(type.getDeclaredFields())
+                .filter(field -> field.isAnnotationPresent(ReportColumn.class))
+                .forEach(field -> fields.put(field.getName(), of(field.getName(), field)));
+        }
+        for (Class<?> type : withSuperclasses(reportClass)) {
+            Stream.of(type.getDeclaredMethods())
+                // The compiler copies annotations to the bridge methods it adds, for example for a generic superclass.
+                .filter(method -> method.isAnnotationPresent(ReportColumn.class) && !method.isBridge())
+                .sorted(Comparator.comparing(AnnotatedProperty::nameOf).thenComparing(Method::getName))
+                .forEach(method -> addMethod(method, fields, methods));
+        }
+        List<AnnotatedProperty> properties = new ArrayList<>(fields.values());
+        properties.addAll(methods.values());
+        return properties;
+    }
+
+    private static AnnotatedProperty of(String name, AccessibleObject member) {
+        member.setAccessible(true);
+        return new AnnotatedProperty(name, member.getAnnotation(ReportColumn.class), member);
+    }
+
+    private static List<Class<?>> withSuperclasses(Class<?> reportClass) {
+        LinkedList<Class<?>> classes = new LinkedList<>();
+        for (Class<?> type = reportClass; type != null; type = type.getSuperclass()) {
+            classes.addFirst(type);
+        }
+        return classes;
+    }
+
+    private static void addMethod(Method method, Map<String, AnnotatedProperty> fields, Map<String, AnnotatedProperty> methods) {
+        if (method.getParameterCount() > 0 || method.getReturnType().equals(Void.TYPE)) {
+            throw new IllegalArgumentException("Only a method without parameters that returns a value can be a column: " + method);
+        }
+        String name = nameOf(method);
+        // The accessor of a record component or field such as isActive has the same name as the field.
+        if (fields.containsKey(name) || fields.containsKey(method.getName())) {
+            return;
+        }
+        AnnotatedProperty other = methods.put(name, of(name, method));
+        if (other != null && !((Method) other.member).getName().equals(method.getName())) {
+            throw new IllegalArgumentException(String.format("Property '%s' has two annotated methods: %s and %s", name, other.member, method));
+        }
+    }
+
+    /** The name without its prefix for a getter, and the method's own name for any other method. */
+    private static String nameOf(Method method) {
+        String name = method.getName();
+        if (hasPrefix(name, "get")) {
+            return Introspector.decapitalize(name.substring(3));
+        }
+        if (hasPrefix(name, "is") && method.getReturnType().equals(Boolean.TYPE)) {
+            return Introspector.decapitalize(name.substring(2));
+        }
+        return name;
+    }
+
+    private static boolean hasPrefix(String name, String prefix) {
+        return name.length() > prefix.length() && name.startsWith(prefix) && !Character.isLowerCase(name.charAt(prefix.length()));
+    }
+
+    Object read(Object record) {
+        try {
+            return member instanceof Field ? ((Field) member).get(record) : ((Method) member).invoke(record);
+        } catch (IllegalAccessException | InvocationTargetException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * The words of the name in capitals: "firstName" becomes "FIRST NAME", "homeURL" becomes "HOME URL", "URLPath" becomes
+     * "URL PATH" and "MAX_VALUE" becomes "MAX VALUE".
+     */
+    String defaultHeader() {
+        return WORD_BREAK.splitAsStream(name)
+            .filter(word -> !word.isEmpty())
+            .map(word -> word.toUpperCase(Locale.ROOT))
+            .collect(Collectors.joining(" "));
+    }
+}

@@ -8,20 +8,30 @@ import java.lang.annotation.*;
 
 import static com.wesleyhome.poi.api.TableStyle.TABLE_STYLE_MEDIUM_6;
 
+/** Describes the report that a class or record stands for. Its columns are the members with {@link ReportColumn}. */
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface Report {
 
+    /** Stands for a text that is not set. */
     String NULL = "__NULL__";
 
+    /**
+     * The sheet to write to, by default the simple name of the class. Excel shows at most 31 characters, and spaces for
+     * characters it does not allow.
+     */
     String sheetName() default NULL;
 
+    /** The text above the table, by default the name of the sheet. Empty for a report without a title. */
     String title() default NULL;
 
+    /** The text below the title. By default there is none. */
     String description() default NULL;
 
+    /** Defines the styles of the title and the description, and can redefine the formats. Needs a no-argument constructor. */
     Class<? extends ReportStyler> styler() default DefaultReportStyler.class;
 
+    /** The colors of the table. */
     TableStyle tableStyle() default TABLE_STYLE_MEDIUM_6;
 }

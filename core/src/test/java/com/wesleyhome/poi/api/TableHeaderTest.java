@@ -1,7 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
@@ -19,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 class TableHeaderTest {
 
     private static final TableConfiguration BLUE =
-        DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build();
+        new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2);
 
     @Test
     void canHave255Characters() {
@@ -46,7 +44,7 @@ class TableHeaderTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"Name, NAME", "stra\u00DFe, STRASSE", "\uFB01, fi", "\u00E9, e\u0301", "A\u00ADB, AB", "\u03C3, \u03C2"})
+    @CsvSource({"Name, NAME", "stra\u00DFe, STRASSE", "\uFB01, fi", "\u00E9, e\u0301", "A\u00ADB, AB", "A\u200EB, AB", "A\uFE0FB, AB", "A\u20B6B, AB", "A\u20BFB, \u20BBAB", "\u03C3, \u03C2"})
     void cannotBeTheSameToExcel(String first, String second) {
         assertThatIllegalArgumentException().isThrownBy(() -> tableOf(first, second))
             .withMessageContaining("same header").withMessageContaining("B1");

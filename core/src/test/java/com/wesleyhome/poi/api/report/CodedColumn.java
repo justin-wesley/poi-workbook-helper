@@ -1,7 +1,7 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.TableStyle;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
+import com.wesleyhome.poi.api.TableConfiguration;
 
 import java.util.List;
 import java.util.SortedSet;
@@ -41,17 +41,17 @@ record CodedColumn(String getColumn, String getPropertyName, ColumnType getColum
         }
 
         @Override
-        protected String initializeSheetName() {
+        public String getReportSheetName() {
             return "Coded";
         }
 
         @Override
-        protected String initializeReportTitle() {
+        public String getReportTitle() {
             return null;
         }
 
         @Override
-        protected String initializeReportDescription() {
+        public String getReportDescriptionDetail() {
             return null;
         }
 
@@ -66,7 +66,7 @@ record CodedColumn(String getColumn, String getPropertyName, ColumnType getColum
         }
 
         @Override
-        protected TableConfiguration initializeTableConfiguration() {
+        public TableConfiguration getTableConfiguration() {
             return () -> TableStyle.TABLE_STYLE_LIGHT_1;
         }
     }

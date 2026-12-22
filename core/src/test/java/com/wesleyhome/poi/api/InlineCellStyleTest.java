@@ -2,6 +2,7 @@ package com.wesleyhome.poi.api;
 
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom;
+import com.wesleyhome.test.jupiter.annotations.number.IntSource;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
@@ -12,13 +13,18 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.lang.reflect.Method;
+import java.util.Comparator;
 import java.util.List;
-import java.util.function.Function;
+import java.util.Map;
+import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /** Styling set on a cell itself rather than through a named style. */
 class InlineCellStyleTest {
@@ -43,7 +49,7 @@ class InlineCellStyleTest {
     @Test
     void appliesFontAndAlignment() {
         generator.nextCell().withFontColor(IndexedColors.GREEN);
-        generator.nextCell().isBold();
+        generator.nextCell().withBoldFont();
         generator.nextCell().withHorizontalAlignment(HorizontalAlignment.RIGHT);
         Sheet sheet = build(generator);
 
@@ -82,6 +88,49 @@ class InlineCellStyleTest {
     }
 
     @Test
+    void turnsOffItalicAndUnderlineOfTheNamedStyle() {
+        generator.cellStyler().withItalicFont().withUnderline().as("fancy");
+        generator.nextCell().usingStyle("fancy").notItalic();
+        generator.nextCell().usingStyle("fancy").notUnderlined();
+        Sheet sheet = build(generator);
+
+        assertThat(font(sheet, "A1").getItalic()).isFalse();
+        assertThat(font(sheet, "A1").getUnderline()).isEqualTo(Font.U_SINGLE);
+        assertThat(font(sheet, "B1").getItalic()).isTrue();
+        assertThat(font(sheet, "B1").getUnderline()).isEqualTo(Font.U_NONE);
+    }
+
+    @Test
+    void canBeRemovedFromACellThatKeepsItsNamedStyle() {
+        CellGenerator cell = generator.nextCell().usingStyle("note").withFontColor(IndexedColors.RED).withDateFormat();
+
+        assertThat(cell.withoutOwnStyling()).isSameAs(cell);
+        generator.nextCell().usingStyle("note");
+        generator.nextCell().usingStyle("note").withBoldFont().withoutOwnStyling().withItalicFont();
+        Sheet sheet = build(generator);
+
+        assertThat(style(sheet, "A1").getIndex()).isEqualTo(style(sheet, "B1").getIndex());
+        assertThat(font(sheet, "C1").getItalic()).isTrue();
+        assertThat(style(sheet, "C1").getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
+    }
+
+    @GeneratedParametersTest
+    void refusesFontSizesThatExcelCannotOpen(@IntSource(values = {-1, 0, 410}) int size, boolean cell) {
+        Styleable<?> target = cell ? generator.nextCell() : generator.cellStyler();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> target.withFontSize(size)).withMessageContaining(" " + size)
+            .withMessageContaining("1 to 409");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 409})
+    void takesTheSmallestAndTheLargestFontSize(int size) {
+        generator.nextCell().withFontSize(size);
+
+        assertThat(font(build(generator), "A1").getFontHeightInPoints()).isEqualTo((short) size);
+    }
+
+    @Test
     void winsOverANamedStyleSetAfterwards() {
         generator.nextCell().withoutWrappedText().usingStyle("note");
         Sheet sheet = build(generator);
@@ -110,7 +159,7 @@ class InlineCellStyleTest {
     }
 
     @Test
-    void continuesOnTheReturnedStyler() {
+    void canBeChained() {
         generator.nextCell().withBackgroundColor(IndexedColors.RED).withBoldFont().withFontSize(20);
         generator.nextCell().usingStyle("note").withFontColor(IndexedColors.RED).withItalicFont();
         Sheet sheet = build(generator);
@@ -123,44 +172,14 @@ class InlineCellStyleTest {
     }
 
     @Test
-    void choosesNamedStylesOnTheReturnedStyler() {
-        CellStyler styler = generator.nextCell().withFontColor(IndexedColors.RED);
-        styler.usingStyle("note").withItalicFont();
-        styler = generator.nextCell().withFontColor(IndexedColors.RED);
-        styler.usingStyles(List.of("note", "CURRENCY")).withItalicFont();
-        Sheet sheet = build(generator);
-
-        for (String cell : List.of("A1", "B1")) {
-            assertThat(style(sheet, cell).getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
-            assertThat(font(sheet, cell).getColor()).isEqualTo(IndexedColors.RED.getIndex());
-            assertThat(font(sheet, cell).getItalic()).isTrue();
-        }
-        assertThat(style(sheet, "B1").getDataFormatString()).contains("$");
-    }
-
-    @Test
-    void mergesANamedStyleIntoTheCellWithoutChangingTheStyle() {
-        generator.nextCell().withFontColor(IndexedColors.RED).mergeWith(generator.cellStyler().usingStyle("note"));
-        generator.nextCell().usingStyle("note");
-        Sheet sheet = build(generator);
-
-        assertThat(font(sheet, "A1").getColor()).isEqualTo(IndexedColors.RED.getIndex());
-        assertThat(font(sheet, "A1").getBold()).isTrue();
-        assertThat(font(sheet, "B1").getColor()).isNotEqualTo(IndexedColors.RED.getIndex());
-    }
-
-    @Test
-    void reachesTheCellAfterTheStylerWasFrozenOrSaved() {
-        generator.nextCell().withBackgroundColor(IndexedColors.RED).immutable().withBoldFont();
+    void canGoOnAfterItWasSaved() {
         generator.nextCell().withBackgroundColor(IndexedColors.RED).as("alert").withBoldFont();
         generator.nextCell().usingStyle("alert");
         Sheet sheet = build(generator);
 
         assertThat(font(sheet, "A1").getBold()).isTrue();
-        assertThat(style(sheet, "A1").getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
-        assertThat(font(sheet, "B1").getBold()).isTrue();
-        assertThat(style(sheet, "C1").getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
-        assertThat(font(sheet, "C1").getBold()).isFalse();
+        assertThat(style(sheet, "B1").getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
+        assertThat(font(sheet, "B1").getBold()).isFalse();
     }
 
     @Test
@@ -196,86 +215,52 @@ class InlineCellStyleTest {
         assertThat(font(sheet, "D1").getItalic()).isTrue();
     }
 
-    @Test
-    void namesTheStyleItWasSavedAsOrTheOneItUses() {
-        CellGenerator cell = generator.nextCell();
-        assertThat(cell.isBold().name()).isEqualTo(cell.workbook().cellStyler().reset().name());
-        assertThat(cell.usingStyle("note").isBold().name()).isEqualTo("note");
-        assertThat(cell.isBold().as("saved").name()).isEqualTo("saved");
+    static List<Method> stylingMethods() {
+        return Stream.of(Styleable.class.getMethods()).sorted(Comparator.comparing(Method::getName)).toList();
     }
 
-    @Test
-    void isClearedByResetWhichKeepsTheNamedStyle() {
-        CellStyler styler = generator.nextCell().usingStyle("note").withFontColor(IndexedColors.RED);
-
-        styler.reset().withItalicFont();
-
-        Sheet sheet = build(generator);
-        assertThat(style(sheet, "A1").getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
-        assertThat(font(sheet, "A1").getColor()).isNotEqualTo(IndexedColors.RED.getIndex());
-        assertThat(font(sheet, "A1").getItalic()).isTrue();
-    }
-
-    @Test
-    void appliesEachToTheCellSoThatTheLastOneStays() {
-        generator.nextCell().usingStyle("note").isBold().applyEach(List.of(IndexedColors.RED, IndexedColors.BLUE),
-            (style, color) -> style.withFontColor(color).as(color.name()));
-        generator.nextCell().usingStyle("RED");
-        Sheet sheet = build(generator);
-
-        assertThat(font(sheet, "A1").getColor()).isEqualTo(IndexedColors.BLUE.getIndex());
-        assertThat(font(sheet, "B1").getColor()).isEqualTo(IndexedColors.RED.getIndex());
-        assertThat(style(sheet, "B1").getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
-    }
-
-    @Test
-    void doesNotChangeWithAStylerThatWasMergedIntoIt() {
-        CellStyler loose = generator.cellStyler().reset().withFontColor(IndexedColors.RED);
-        generator.nextCell().isBold().reset().mergeWith(loose);
-        loose.withItalicFont();
-        Sheet sheet = build(generator);
-
-        assertThat(font(sheet, "A1").getColor()).isEqualTo(IndexedColors.RED.getIndex());
-        assertThat(font(sheet, "A1").getItalic()).isFalse();
-    }
-
-    record Change(String name, Function<CellGenerator, CellStyler> change) {
-        @Override
-        public String toString() {
-            return name;
-        }
-    }
-
-    static List<Change> changes() {
-        return List.of(
-            new Change("alignment", cell -> cell.withHorizontalAlignment(HorizontalAlignment.LEFT)),
-            new Change("top border", cell -> cell.withTopBorder(BorderStyle.THIN, IndexedColors.RED)),
-            new Change("bottom border", cell -> cell.withBottomBorder(BorderStyle.THIN, IndexedColors.RED)),
-            new Change("left border", cell -> cell.withLeftBorder(BorderStyle.THIN, IndexedColors.RED)),
-            new Change("right border", cell -> cell.withRightBorder(BorderStyle.THIN, IndexedColors.RED)),
-            new Change("all borders", cell -> cell.withAllBorders(BorderStyle.THIN, IndexedColors.RED)),
-            new Change("background", cell -> cell.withBackgroundColor(IndexedColors.RED)),
-            new Change("font color", cell -> cell.withFontColor(IndexedColors.RED)),
-            new Change("bold", CellGenerator::isBold),
-            new Change("not bold", CellGenerator::notBold),
-            new Change("merge", cell -> cell.isBold().mergeWith(cell.cellStyler().usingStyle("DATE"))),
-            new Change("reset", cell -> cell.isBold().reset()));
+    /** Calls the method with arguments that show. */
+    private static Object callOn(Object target, Method method) throws ReflectiveOperationException {
+        Map<Class<?>, Object> arguments = Map.of(IndexedColors.class, IndexedColors.RED, BorderStyle.class, BorderStyle.THIN,
+            HorizontalAlignment.class, HorizontalAlignment.CENTER, int.class, 20);
+        return method.invoke(target, Stream.of(method.getParameterTypes()).map(arguments::get).toArray());
     }
 
     @GeneratedParametersTest
-    void canBeContinuedAfterEveryChange(@ValuesFrom("changes") Change change) {
-        change.change().apply(generator.nextCell()).withItalicFont();
+    void looksTheSameAsANamedStyleAndGoesOnWithTheCell(@ValuesFrom("stylingMethods") Method method, boolean onTopOfAStyle)
+        throws ReflectiveOperationException {
+        List<String> base = onTopOfAStyle ? List.of("note") : List.of();
+        ((CellStyler) callOn(generator.cellStyler().usingStyles(base), method)).as("named");
+        CellGenerator cell = generator.nextCell().usingStyles(base);
 
-        assertThat(font(build(generator), "A1").getItalic()).isTrue();
+        assertThat(callOn(cell, method)).isSameAs(cell);
+        generator.cell("B1").usingStyle("named");
+        Sheet sheet = build(generator);
+
+        assertThat(style(sheet, "A1").getIndex()).isEqualTo(style(sheet, "B1").getIndex());
     }
 
     @Test
-    void goesOnWithTheCellAfterChangesThatReturnIt() {
-        CellGenerator cell = generator.nextCell();
+    void isFollowedByAValueOrTheNextCell() {
+        generator.nextCell().withFontColor(IndexedColors.RED).withFontSize(20).havingValue("first")
+            .nextCell().withAllBorders(BorderStyle.THIN, IndexedColors.RED).withItalicFont().havingValue("second")
+            .nextRow().nextCell().withBoldFont().havingValue("third");
+        Sheet sheet = build(generator);
 
-        assertThat(cell.withNoBackgroundColor()).isSameAs(cell);
-        assertThat(cell.withWrappedText()).isSameAs(cell);
-        assertThat(cell.withoutWrappedText()).isSameAs(cell);
+        assertThat(convertToCell(sheet, "A1").getStringCellValue()).isEqualTo("first");
+        assertThat(font(sheet, "A1").getColor()).isEqualTo(IndexedColors.RED.getIndex());
+        assertThat(font(sheet, "A1").getFontHeightInPoints()).isEqualTo((short) 20);
+        assertThat(convertToCell(sheet, "B1").getStringCellValue()).isEqualTo("second");
+        assertThat(font(sheet, "B1").getItalic()).isTrue();
+        assertThat(font(sheet, "A2").getBold()).isTrue();
+    }
+
+    @Test
+    void followsABuiltInFormatThatTheWorkbookDefinesAnew() {
+        generator.cellStyler().reset().withItalicFont().as("DATE");
+        generator.nextCell().withDateFormat();
+
+        assertThat(font(build(generator), "A1").getItalic()).isTrue();
     }
 
     @Test

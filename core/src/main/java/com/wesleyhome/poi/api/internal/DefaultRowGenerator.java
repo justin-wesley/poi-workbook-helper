@@ -6,12 +6,14 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.NavigableMap;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 public class DefaultRowGenerator implements RowGenerator {
     private final SheetGenerator sheetGenerator;
     private final int rowNum;
+    private final CellStyleManager cellStyleManager;
     private Float rowHeight;
     private CellGenerator workingCell;
     private NavigableMap<Integer, DefaultCellGenerator> cells;
@@ -20,8 +22,14 @@ public class DefaultRowGenerator implements RowGenerator {
     public DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum) {
         this.sheetGenerator = sheetGenerator;
         this.rowNum = rowNum;
+        this.cellStyleManager = ((DefaultWorkbookGenerator) sheetGenerator.workbook()).cellStyleManager();
         this.cells = new TreeMap<>();
         this.startColumn = 0;
+    }
+
+    /** The named styles for the cells of this row. */
+    CellStyleManager cellStyleManager() {
+        return cellStyleManager;
     }
 
     @Override
@@ -115,7 +123,7 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellStyler cellStyler() {
-        return this.sheetGenerator.cellStyler();
+        return new DefaultCellStyler(cellStyleManager);
     }
 
     /** The last of the cells with a value that follow each other without a gap, starting at the column. */
@@ -125,6 +133,20 @@ public class DefaultRowGenerator implements RowGenerator {
             last++;
         }
         return last;
+    }
+
+    /** Adds the columns in which this row has something to see, and those for which it sets the width. */
+    void collectColumns(Set<Integer> withValue, Set<Integer> withWidth) {
+        for (DefaultCellGenerator cell : cells.values()) {
+            if (cell.hasValue()) {
+                for (int column = cell.columnNum(); column <= cell.columnNum() + cell.getCellsToMerge(); column++) {
+                    withValue.add(column);
+                }
+            }
+            if (cell.hasWidth()) {
+                withWidth.add(cell.columnNum());
+            }
+        }
     }
 
     void applyRow(Sheet sheet) {
@@ -161,7 +183,7 @@ public class DefaultRowGenerator implements RowGenerator {
         ((DefaultWorkbookGenerator) workbook()).checkTableCanEndOn(sheetGenerator);
         if (cells.isEmpty()) {
             // A table without any records still has all the columns of its header.
-            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastHeaderColumn(((DefaultWorkbookGenerator) workbook()).openTable());
+            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastHeaderColumn(((DefaultWorkbookGenerator) workbook()).tableStart());
             return cell(lastColumn).endTable(tableConfiguration);
         }
         return cell().endTable(tableConfiguration);

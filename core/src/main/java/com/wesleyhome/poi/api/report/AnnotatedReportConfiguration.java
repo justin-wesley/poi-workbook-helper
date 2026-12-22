@@ -1,76 +1,79 @@
 package com.wesleyhome.poi.api.report;
 
-import com.wesleyhome.poi.api.internal.TableConfiguration;
+import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.report.annotations.Report;
-import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.util.CellReference;
 
-import java.lang.reflect.*;
-import java.util.*;
+import java.util.List;
+import java.util.SortedSet;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
+/**
+ * The configuration that the {@link Report} and {@link com.wesleyhome.poi.api.report.annotations.ReportColumn}
+ * annotations of a class describe. Override a method to replace what the annotations say, for example for a title that
+ * is only known at runtime.
+ *
+ * @param <T> the report class
+ */
 public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration<T> {
     private final Class<T> reportClass;
-    private final Report reportAnnotation;
+    private final Report annotation;
 
+    /**
+     * Reads the {@link Report} annotation of the class.
+     *
+     * @throws IllegalArgumentException if the class has none
+     */
     public AnnotatedReportConfiguration(Class<T> reportClass) {
         this.reportClass = reportClass;
-        reportAnnotation = this.reportClass.getAnnotation(Report.class);
-        if (reportAnnotation == null) {
+        this.annotation = reportClass.getAnnotation(Report.class);
+        if (annotation == null) {
             throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation");
         }
     }
 
     @Override
-    protected String initializeReportTitle() {
-        String title = reportAnnotation.title();
-        return isNull(title) ? getReportSheetName() : title;
+    public String getReportSheetName() {
+        return orElse(annotation.sheetName(), reportClass.getSimpleName());
+    }
+
+    /** The title of the annotation, or else the name of the sheet. */
+    @Override
+    public String getReportTitle() {
+        return orElse(annotation.title(), getReportSheetName());
     }
 
     @Override
-    protected String initializeSheetName() {
-        String _sheetName = reportAnnotation.sheetName();
-        return isNull(_sheetName) ? this.reportClass.getSimpleName() : _sheetName;
+    public String getReportDescriptionDetail() {
+        return orElse(annotation.description(), null);
+    }
+
+    private static String orElse(String value, String defaultValue) {
+        return Report.NULL.equals(value) ? defaultValue : value;
     }
 
     @Override
-    protected String initializeReportDescription() {
-        String _description = reportAnnotation.description();
-        return isNull(_description) ? getReportSheetName() : _description;
-    }
-
-    private boolean isNull(String _description) {
-        return Report.NULL.equals(_description);
+    public TableConfiguration getTableConfiguration() {
+        return new AnnotatedTableConfiguration(annotation.tableStyle(), AnnotatedProperty.of(reportClass).stream()
+            .map(property -> property.annotation().totalFunction())
+            .collect(Collectors.toList()));
     }
 
     @Override
     protected ReportStyler initializeReportStyler() {
-        return ReflectionHelper.newInstance(reportAnnotation.styler());
+        return AnnotatedColumn.newInstance(annotation.styler());
     }
 
     @Override
     protected SortedSet<ColumnConfiguration<T>> initializeColumns() {
-        List<AbstractAnnotatedColumnConfiguration<T, ?>> columns = getAnnotatedColumns();
+        List<AnnotatedColumn<T>> columns = AnnotatedProperty.of(reportClass).stream()
+            .map(property -> new AnnotatedColumn<>(property, this))
+            .collect(Collectors.toList());
         // Hidden columns take no space, but their identifiers must be valid and unique as well.
         ColumnPlacement.place(columns.stream().filter(ColumnPlacement::hasIdentifier).collect(Collectors.toList()));
         ColumnPlacement.place(columns.stream().filter(ColumnConfiguration::isDisplayed).collect(Collectors.toList()))
-            .forEach((columnNum, column) -> column.setColumnName(CellReference.convertNumToColString(columnNum)));
+            .forEach((columnNum, column) -> column.setColumn(CellReference.convertNumToColString(columnNum)));
         return new TreeSet<>(columns);
-    }
-
-    private List<AbstractAnnotatedColumnConfiguration<T, ?>> getAnnotatedColumns() {
-        List<AbstractAnnotatedColumnConfiguration<T, ?>> columns = new ArrayList<>();
-        for (Object member : ReflectionHelper.getAnnotatedMembers(reportClass, ReportColumn.class)) {
-            columns.add(member instanceof Field
-                ? new FieldColumnConfiguration<>((Field) member, this)
-                : new MethodColumnConfiguration<>((Method) member, this));
-        }
-        return columns;
-    }
-
-    @Override
-    protected TableConfiguration initializeTableConfiguration() {
-        List<AnnotatedElement> annotatedMembers = new ArrayList<>(ReflectionHelper.getAnnotatedMembers(reportClass, ReportColumn.class));
-        return new AnnotatedTableConfiguration(reportAnnotation, annotatedMembers);
     }
 }

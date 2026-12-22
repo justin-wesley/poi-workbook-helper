@@ -29,7 +29,7 @@ pitest {
     // The score when this was added, rounded down. Raise it as tests are added. It only means something for the whole
     // library, so a run over some classes or tests has no threshold.
     if (listOf("pitTargets", "pitTests").none { providers.gradleProperty(it).isPresent }) {
-        mutationThreshold = 95
+        mutationThreshold = 97
     }
     // Through provider, not tasks.test.map, which would make the pitest task run the tests first.
     jvmArgs = provider { tasks.test.get().systemProperties.map { (key, value) -> "-D$key=$value" } }

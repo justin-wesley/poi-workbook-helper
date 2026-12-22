@@ -37,12 +37,12 @@ class ReportHeadingTest {
     ) {
         XSSFSheet sheet = sheetOf(new AnnotatedReportConfiguration<>(Row.class) {
             @Override
-            protected String initializeReportTitle() {
+            public String getReportTitle() {
                 return title;
             }
 
             @Override
-            protected String initializeReportDescription() {
+            public String getReportDescriptionDetail() {
                 return description;
             }
         }, Collections.nCopies(recordCount, new Row("value")));
@@ -64,5 +64,17 @@ class ReportHeadingTest {
     @Test
     void startsWithTheTableWhenTheAnnotationHasAnEmptyTitleAndDescription() {
         assertThat(area(table(sheetOf(WithoutHeading.class, new WithoutHeading("a"))))).isEqualTo("A1:A2");
+    }
+
+    @Report(sheetName = "Rows", title = "Title")
+    record WithoutDescription(@ReportColumn String name) {
+    }
+
+    @Test
+    void writesNoDescriptionRowWithoutADescription() {
+        XSSFSheet sheet = sheetOf(WithoutDescription.class, new WithoutDescription("a"));
+
+        assertThat(rowTexts(sheet, 1)).containsExactly("Title");
+        assertThat(area(table(sheet))).isEqualTo("A3:A4");
     }
 }

@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import java.lang.reflect.Field;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -56,7 +57,7 @@ class CellStyleTest {
     void appliesTheBuiltInNumberFormats() {
         Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
             .nextCell().havingValue(1).withIntegerFormat()
-            .nextCell().havingValue(1).withNumericStyle()
+            .nextCell().havingValue(1).withNumericFormat()
             .nextCell().havingValue(1).withCurrencyFormat()
             .nextCell().havingValue(1).withAccountingFormat()
             .nextCell().havingValue(LocalDate.of(2026, 1, 15)).withDateFormat()
@@ -102,7 +103,7 @@ class CellStyleTest {
             arguments("WRAPPED_TEXT", "General", false, false, false, true, HorizontalAlignment.GENERAL),
             arguments("NO_BACKGROUND_COLOR", "General", false, false, false, false, HorizontalAlignment.GENERAL)));
         for (HorizontalAlignment alignment : HorizontalAlignment.values()) {
-            styles.add(arguments(alignment + "_H_ALIGN", "General", false, false, false, false, alignment));
+            styles.add(arguments(BuiltInStyles.alignment(alignment), "General", false, false, false, false, alignment));
         }
         return styles;
     }
@@ -122,6 +123,20 @@ class CellStyleTest {
         assertThat(style.getWrapText()).isEqualTo(wrapped);
         assertThat(style.getAlignment()).isEqualTo(alignment);
         assertThat(style.getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+    }
+
+    @Test
+    void namesEveryBuiltInStyle() throws IllegalAccessException {
+        List<Object> names = new ArrayList<>();
+        for (Field constant : BuiltInStyles.class.getFields()) {
+            assertThat(constant.get(null)).isEqualTo(constant.getName());
+            names.add(constant.get(null));
+        }
+        for (HorizontalAlignment alignment : HorizontalAlignment.values()) {
+            names.add(alignment + "_H_ALIGN");
+        }
+
+        assertThat(builtInStyles()).extracting(style -> style.get()[0]).containsExactlyInAnyOrderElementsOf(names);
     }
 
     @Test

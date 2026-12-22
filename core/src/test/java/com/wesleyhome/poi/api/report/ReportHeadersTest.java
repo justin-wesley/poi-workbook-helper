@@ -5,6 +5,7 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -38,6 +39,19 @@ class ReportHeadersTest {
         assertThatThrownBy(() -> sheetWithHeaders(first, second))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining(second).hasMessageContaining("'one'").hasMessageContaining("'two'");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "HOME URL, HOME URL, false",
+        "Name, NAME, true",
+        "Straße, STRASSE, true",
+        "STRAẞE, strasse, true",
+        "caf\u00e9, cafe\u0301, false"})
+    void saysHowToSolveHeadersThatAreTheSame(String first, String second, boolean mentionsCase) {
+        assertThatThrownBy(() -> sheetWithHeaders(first, second))
+            .hasMessage("Column header '%s' of property 'two' is the same to Excel as that of 'one'%s. Set a different columnHeader on one of them",
+                second, mentionsCase ? ", which ignores case" : "");
     }
 
     static Stream<Arguments> differentHeaders() {

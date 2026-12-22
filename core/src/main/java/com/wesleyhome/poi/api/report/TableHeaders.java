@@ -19,7 +19,7 @@ final class TableHeaders {
             throw new IllegalArgumentException(String.format("columnHeaders() returned %d headers for %d displayed columns", texts.size(), columns.size()));
         }
         NavigableMap<Integer, String> headers = new TreeMap<>();
-        Map<String, ColumnConfiguration<T>> used = new HashMap<>();
+        Map<String, Integer> used = new HashMap<>();
         Iterator<String> text = texts.iterator();
         columns.forEach((columnNum, column) -> {
             String header = text.next();
@@ -27,10 +27,10 @@ final class TableHeaders {
                 return;
             }
             check(header, column);
-            ColumnConfiguration<T> other = used.put(TableHeaderRules.toComparable(header), column);
+            Integer other = used.put(TableHeaderRules.toComparable(header), columnNum);
             if (other != null) {
-                throw new IllegalArgumentException(String.format("Column header '%s' of property '%s' is the same to Excel as that of '%s', which ignores case",
-                    header, column.getPropertyName(), other.getPropertyName()));
+                throw new IllegalArgumentException(String.format("Column header '%s' of property '%s' is the same to Excel as that of '%s'%s. Set a different columnHeader on one of them",
+                    header, column.getPropertyName(), columns.get(other).getPropertyName(), differInCase(header, headers.get(other)) ? ", which ignores case" : ""));
             }
             headers.put(columnNum, header);
         });
@@ -41,10 +41,19 @@ final class TableHeaders {
                     suffix++;
                 }
                 headers.put(columnNum, "Column" + suffix);
-                used.put(TableHeaderRules.toComparable("Column" + suffix), null);
+                used.put(TableHeaderRules.toComparable("Column" + suffix), columnNum);
             }
         }
         return headers;
+    }
+
+    private static boolean differInCase(String header, String other) {
+        return !header.equals(other) && toCapitals(header).equals(toCapitals(other));
+    }
+
+    private static String toCapitals(String header) {
+        // To lower case first, because the capital ẞ has no other upper case.
+        return header.toLowerCase(Locale.ROOT).toUpperCase(Locale.ROOT);
     }
 
     private static void check(String header, ColumnConfiguration<?> column) {

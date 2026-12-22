@@ -7,7 +7,7 @@ import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-@Report(sheetName = "MySheet", title = "My Title")
+@Report(sheetName = "MySheet", title = "My Title", description = "MySheet")
 class Person {
 
     @ReportColumn(columnIdentifier = "A")
@@ -20,9 +20,9 @@ class Person {
     private final LocalDateTime now;
     @ReportColumn(columnIdentifier = "E")
     private final boolean old;
-    @ReportColumn(columnIdentifier = "F", totalFunction = TotalsRowFunction.F_SUM)
+    @ReportColumn(columnIdentifier = "F", totalFunction = TotalsRowFunction.SUM)
     private final Double averageScore;
-    @ReportColumn(columnIdentifier = "G", totalFunction = TotalsRowFunction.F_AVERAGE)
+    @ReportColumn(columnIdentifier = "G", totalFunction = TotalsRowFunction.AVERAGE)
     private final Double bankBalance;
     @ReportColumn(display = false)
     private final String searchEngineSite;

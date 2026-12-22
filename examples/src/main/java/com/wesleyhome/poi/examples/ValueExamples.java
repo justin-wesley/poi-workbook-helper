@@ -1,8 +1,9 @@
 package com.wesleyhome.poi.examples;
 
+import com.wesleyhome.poi.api.BuiltInStyles;
 import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.internal.Hyperlink;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.time.LocalDate;
@@ -20,7 +21,7 @@ final class ValueExamples {
         return WorkbookGenerator.createSheet("Values")
             .nextCell().havingValue("Text").nextCell().havingValue("Hello")
             .nextRow().nextCell().havingValue("Whole number").nextCell().havingValue(42).withIntegerFormat()
-            .nextRow().nextCell().havingValue("Decimal number").nextCell().havingValue(1234.5).withNumericStyle()
+            .nextRow().nextCell().havingValue("Decimal number").nextCell().havingValue(1234.5).withNumericFormat()
             .nextRow().nextCell().havingValue("Currency").nextCell().havingValue(1234).withCurrencyFormat()
             .nextRow().nextCell().havingValue("Accounting").nextCell().havingValue(-1234.5).withAccountingFormat()
             .nextRow().nextCell().havingValue("Yes or no").nextCell().havingValue(true)
@@ -29,8 +30,8 @@ final class ValueExamples {
             .nextRow().nextCell().havingValue("Date and time")
             .nextCell().havingValue(LocalDateTime.of(2026, 1, 15, 13, 45)).withDateTimeFormat()
             .nextRow().nextCell().havingValue("Link")
-            .nextCell().havingValue(new Hyperlink("https://poi.apache.org", "Apache POI")).usingStyle("URL")
-            .sheet().autosize(0).autosize(1)
+            .nextCell().havingValue(new Link("https://poi.apache.org", "Apache POI")).usingStyle(BuiltInStyles.URL)
+            .sheet().autosize()
             .createWorkbook();
     }
 

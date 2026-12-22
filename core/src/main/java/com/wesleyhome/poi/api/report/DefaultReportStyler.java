@@ -1,20 +1,17 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellStyler;
-import org.apache.poi.ss.usermodel.HorizontalAlignment;
-import org.apache.poi.ss.usermodel.IndexedColors;
 
-import java.util.function.Function;
-
+/**
+ * A bold title in size 28 and an italic description in size 10. Extend this to change one of them, or to redefine a
+ * built-in style such as DATE for a report.
+ */
 public class DefaultReportStyler implements ReportStyler {
 
-    protected static String REPORT_TITLE = "REPORT_TITLE";
-    protected static String REPORT_DESCRIPTION_DETAILS = "REPORT_DESCRIPTION_DETAILS";
-
-    @Override
-    public String getDescriptionStyleName() {
-        return REPORT_DESCRIPTION_DETAILS;
-    }
+    /** The name of the style of the title. */
+    protected static final String REPORT_TITLE = "REPORT_TITLE";
+    /** The name of the style of the description. */
+    protected static final String REPORT_DESCRIPTION_DETAILS = "REPORT_DESCRIPTION_DETAILS";
 
     @Override
     public String getReportTitleStyleName() {
@@ -22,19 +19,18 @@ public class DefaultReportStyler implements ReportStyler {
     }
 
     @Override
+    public String getDescriptionStyleName() {
+        return REPORT_DESCRIPTION_DETAILS;
+    }
+
+    /**
+     * Defines the styles of the title and the description. After a call to this from a subclass, the styler is still
+     * without any styling, so what the subclass saves next is based on neither of them.
+     */
+    @Override
     public void createStyles(CellStyler cellStyler) {
-        cellStyler.applyIf(true, createReportTitleStyle()).reset()
-            .applyIf(true, createReportDetailsStyle()).reset()
-            .reset();
-    }
-
-    private Function<CellStyler, CellStyler> createReportDetailsStyle() {
-        return cs -> cs.withItalicFont().withFontSize(10).as(REPORT_DESCRIPTION_DETAILS);
-    }
-
-    protected Function<CellStyler, CellStyler> createReportTitleStyle() {
-        return cs -> cs.withBoldFont()
-            .withFontSize(28)
-            .as(REPORT_TITLE);
+        cellStyler.reset().withBoldFont().withFontSize(28).as(REPORT_TITLE);
+        cellStyler.reset().withItalicFont().withFontSize(10).as(REPORT_DESCRIPTION_DETAILS);
+        cellStyler.reset();
     }
 }

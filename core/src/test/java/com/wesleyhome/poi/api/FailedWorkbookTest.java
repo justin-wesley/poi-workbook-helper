@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.Hyperlink;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.util.DefaultTempFileCreationStrategy;
 import org.apache.poi.util.TempFile;
@@ -14,6 +13,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class FailedWorkbookTest {
 
@@ -31,11 +31,30 @@ class FailedWorkbookTest {
         assertThat(directory).isEmptyDirectory();
     }
 
+    @Test
+    void leavesNoTemporaryFilesAfterAnError(@TempDir Path directory) {
+        Error error = new StackOverflowError();
+        Object value = new Object() {
+            @Override
+            public String toString() {
+                throw error;
+            }
+        };
+        CellGenerator cell = WorkbookGenerator.createSheet(WorkbookType.EXCEL_STREAM).nextCell().havingValue(value);
+
+        TempFile.withStrategy(new DefaultTempFileCreationStrategy(directory.toFile()), () -> {
+            assertThatThrownBy(cell::createWorkbook).isSameAs(error);
+            return null;
+        });
+
+        assertThat(directory).isEmptyDirectory();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"http://x/a|b", "http://x/{a}", "C:\\My Docs\\a.txt"})
     void namesTheCellWithAnInvalidLink(String address) {
         SheetGenerator generator = WorkbookGenerator.createSheet("Report");
-        generator.cell("B3").havingValue(new Hyperlink(address, "link"));
+        generator.cell("B3").havingValue(new Link(address, "link"));
 
         assertThatIllegalArgumentException().isThrownBy(generator::createWorkbook)
             .withMessageContaining("Report").withMessageContaining("B3").withMessageContaining(address);

@@ -8,13 +8,13 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.streaming.SXSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFTable;
 import org.apache.poi.xssf.usermodel.XSSFTableStyleInfo;
-import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTTable;
-import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTTableStyleInfo;
 
 import java.util.*;
 
@@ -24,27 +24,39 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private static final int MAX_HYPERLINKS = 65_530;
     /** The default of {@link com.wesleyhome.poi.api.report.annotations.Report#tableStyle()} as well. */
     private static final TableStyle DEFAULT_TABLE_STYLE = TableStyle.TABLE_STYLE_MEDIUM_6;
-    private final WorkbookGenerator workbookGenerator;
+    private final DefaultWorkbookGenerator workbookGenerator;
+    private String givenName;
+    /** The given name without anything that Excel does not allow. */
     private String sheetName;
     private RowGenerator workingRow;
     private int startRowNum = 0;
     private final SortedMap<Integer, DefaultRowGenerator> rows;
-    private Set<Integer> autosizeColumns;
-    private Set<Integer> hiddenColumns;
+    private final Set<Integer> autosizeColumns = new TreeSet<>();
+    private boolean autosizeAll;
+    private final Set<Integer> hiddenColumns = new TreeSet<>();
+    private final List<Table> tables = new ArrayList<>();
     private int hyperlinkCount;
 
-    public DefaultSheetGenerator(WorkbookGenerator workbookGenerator, String sheetName) {
+    DefaultSheetGenerator(DefaultWorkbookGenerator workbookGenerator, String givenName) {
         this.workbookGenerator = workbookGenerator;
-        this.sheetName = sheetName;
+        setName(givenName);
         this.rows = new TreeMap<>();
-        this.autosizeColumns = new TreeSet<>();
-        this.hiddenColumns = new TreeSet<>();
     }
 
     @Override
     public SheetGenerator withSheetName(String sheetName) {
-        this.sheetName = sheetName;
+        workbookGenerator.moveToName(this, sheetName);
+        setName(sheetName);
         return this;
+    }
+
+    private void setName(String givenName) {
+        this.givenName = givenName;
+        this.sheetName = WorkbookUtil.createSafeSheetName(givenName);
+    }
+
+    String givenName() {
+        return givenName;
     }
 
     @Override
@@ -81,8 +93,12 @@ public class DefaultSheetGenerator implements SheetGenerator {
         return workingRow = rows.computeIfAbsent(rowNum, rn -> new DefaultRowGenerator(this, rn));
     }
 
-    int lastHeaderColumn(Table table) {
-        return rows.get(table.getStartRow()).lastValueFrom(table.getStartCol());
+    int lastHeaderColumn(CellGenerator tableStart) {
+        return rows.get(tableStart.rowNum()).lastValueFrom(tableStart.columnNum());
+    }
+
+    void addTable(Table table) {
+        tables.add(table);
     }
 
     @Override
@@ -129,9 +145,29 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
     @Override
-    public SheetGenerator autosize(int columnNum) {
-        this.autosizeColumns.add(columnNum);
+    public SheetGenerator autosize(int... columnNums) {
+        for (int columnNum : columnNums) {
+            this.autosizeColumns.add(columnNum);
+        }
         return this;
+    }
+
+    @Override
+    public SheetGenerator autosize() {
+        this.autosizeAll = true;
+        return this;
+    }
+
+    private Set<Integer> columnsToAutosize() {
+        if (!autosizeAll) {
+            return autosizeColumns;
+        }
+        Set<Integer> columns = new TreeSet<>();
+        Set<Integer> columnsWithWidth = new HashSet<>();
+        rows.values().forEach(row -> row.collectColumns(columns, columnsWithWidth));
+        columns.removeAll(columnsWithWidth);
+        columns.addAll(autosizeColumns);
+        return columns;
     }
 
     @Override
@@ -163,7 +199,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        ((DefaultWorkbookGenerator) workbookGenerator).checkTableCanEndOn(this);
+        workbookGenerator.checkTableCanEndOn(this);
         return row().endTable(tableConfiguration);
     }
 
@@ -174,27 +210,20 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
 
-    public void applySheet(Workbook workbook, Map<Table, TableConfiguration> tables) {
+    void applySheet(Workbook workbook) {
         Sheet sheet = workbook.createSheet(this.sheetName);
         hyperlinkCount = 0;
+        Set<Integer> columnsToAutosize = columnsToAutosize();
         if (sheet instanceof SXSSFSheet) {
             // A streamed sheet can only measure the rows that are written after this.
-            ((SXSSFSheet) sheet).trackColumnsForAutoSizing(autosizeColumns);
+            ((SXSSFSheet) sheet).trackColumnsForAutoSizing(columnsToAutosize);
         }
         rows.values()
             .forEach(rowGen -> rowGen.applyRow(sheet));
-        autosizeColumns.forEach(colNum -> autosize(sheet, colNum));
+        columnsToAutosize.forEach(colNum -> autosize(sheet, colNum));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
-        if (!tables.isEmpty()) {
-            switch (getWorkbookType()) {
-                case EXCEL_OPEN:
-                    XSSFSheet xssfSheet = (XSSFSheet) sheet;
-                    createTable(xssfSheet, tables);
-                    break;
-                case EXCEL_STREAM:
-                default:
-                    break;
-            }
+        if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
+            tables.forEach(table -> createTable((XSSFSheet) sheet, table));
         }
     }
 
@@ -213,10 +242,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     /** Excel refuses, or offers to repair, a file with a table that breaks one of these rules. */
     private void checkTable(XSSFSheet sheet, Table table) {
-        if (!table.hasRowsBelowHeader()) {
+        if (table.range().getFirstRow() == table.range().getLastRow()) {
             throw invalidTable(table, "needs at least one row below its header");
         }
-        CellRangeAddress range = table.getRange();
+        CellRangeAddress range = table.range();
         for (XSSFTable other : sheet.getTables()) {
             CellRangeAddress otherRange = CellRangeAddress.valueOf(other.getArea().formatAsString());
             if (range.intersects(otherRange)) {
@@ -248,46 +277,28 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
     private IllegalArgumentException invalidTable(Table table, String problem) {
-        return new IllegalArgumentException(String.format("The table %s on sheet '%s' %s", table.getRange().formatAsString(), sheetName, problem));
+        return new IllegalArgumentException(String.format("The table %s on sheet '%s' %s", table.range().formatAsString(), sheetName, problem));
     }
 
-    private void createTable(XSSFSheet xssfSheet, Map<Table, TableConfiguration> tables) {
-        tables.forEach(((table1, tableConfiguration) -> {
-            checkTable(xssfSheet, table1);
-            TableStyle tableStyle = Objects.requireNonNullElse(tableConfiguration.getTableStyle(), DEFAULT_TABLE_STYLE);
-            XSSFTable table = xssfSheet.createTable(table1.getAreaReference(false, xssfSheet.getWorkbook()));
-            CTTable ctTable = table.getCTTable();
-            ctTable.addNewAutoFilter();
-//            if (hasTotalRow) {
-//                ctTable.setTotalsRowCount(1L);
-//                ctTable.setTotalsRowShown(true);
-//                CTTableColumns tableColumns = ctTable.getTableColumns();
-//                List<CTTableColumn> tableColumnList = tableColumns.getTableColumnList();
-//                ListIterator<CTTableColumn> itr = tableColumnList.listIterator();
-//                List<TotalsRowFunction> totalRowFunctions = this.tableConfiguration.getTotalRowFunctions();
-//                while (itr.hasNext()) {
-//                    TotalsRowFunction function = totalRowFunctions.get(itr.nextIndex());
-//                    CTTableColumn column = itr.next();
-//                    if (!TotalsRowFunction.F_NONE.equals(function)) {
-//                        column.setTotalsRowFunction(function.getFunctionEnum());
-//                        column.setT
-//                    }
-//                }
-//            }
-            table.setName(table1.getName());
-            table.setDisplayName(table.getName());
-            CTTableStyleInfo tableStyleInfo = ctTable.addNewTableStyleInfo();
-            // Excel itself writes a table without a style as a style info without a name.
-            if (tableStyle != TableStyle.NONE) {
-                tableStyleInfo.setName(tableStyle.toString());
-            }
-            XSSFTableStyleInfo style = (XSSFTableStyleInfo) table.getStyle();
-            style.setShowColumnStripes(false);
-            style.setShowRowStripes(true);
-            style.setFirstColumn(false);
-            style.setLastColumn(false);
-        }));
-
+    private void createTable(XSSFSheet sheet, Table table) {
+        checkTable(sheet, table);
+        CellRangeAddress range = table.range();
+        XSSFTable written = sheet.createTable(sheet.getWorkbook().getCreationHelper().createAreaReference(
+            new CellReference(range.getFirstRow(), range.getFirstColumn()), new CellReference(range.getLastRow(), range.getLastColumn())));
+        written.getCTTable().addNewAutoFilter();
+        written.setName(table.name());
+        written.setDisplayName(table.name());
+        TableStyle tableStyle = Objects.requireNonNullElse(table.configuration().getTableStyle(), DEFAULT_TABLE_STYLE);
+        written.setStyleName(tableStyle.toString());
+        if (tableStyle == TableStyle.NONE) {
+            // Leaves a style info without a name, which is how Excel itself writes a table without a style.
+            written.setStyleName(null);
+        }
+        XSSFTableStyleInfo style = (XSSFTableStyleInfo) written.getStyle();
+        style.setShowColumnStripes(false);
+        style.setShowRowStripes(true);
+        style.setFirstColumn(false);
+        style.setLastColumn(false);
     }
 
     @Override

@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.Hyperlink;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import com.wesleyhome.test.jupiter.annotations.GenerationStrategy;
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom;
@@ -52,7 +51,7 @@ class CellValueTest {
                 LocalDateTime.of(2026, 1, 15, 0, 0)),
             value(LocalDateTime.of(2026, 1, 15, 13, 45), CellType.NUMERIC, Cell::getLocalDateTimeCellValue,
                 LocalDateTime.of(2026, 1, 15, 13, 45)),
-            value(new Hyperlink("https://example.com/a b", "a link"), CellType.STRING,
+            value(new Link("https://example.com/a b", "a link"), CellType.STRING,
                 cell -> cell.getStringCellValue() + " to " + cell.getHyperlink().getAddress(),
                 "a link to https://example.com/a%20b"),
             new Content("formula", cell -> cell.withFormula("Z9*%d", 2), CellType.FORMULA, Cell::getCellFormula, "Z9*2"),
@@ -80,7 +79,7 @@ class CellValueTest {
 
         assertThat(cell.getCellType()).isEqualTo(content.type());
         assertThat(content.reader().apply(cell)).isEqualTo(content.expected());
-        assertThat(cell.getHyperlink() != null).isEqualTo(content.name().equals("Hyperlink"));
+        assertThat(cell.getHyperlink() != null).isEqualTo(content.name().equals("Link"));
     }
 
     @Test
@@ -153,9 +152,9 @@ class CellValueTest {
     void writesLinksBeyondTheLimitOfExcelAsText() {
         SheetGenerator generator = WorkbookGenerator.createSheet(WorkbookType.EXCEL_STREAM);
         for (int i = 1; i <= 65_532; i++) {
-            generator.nextRow().nextCell().havingValue(new Hyperlink("https://example.com/" + i, "Link " + i)).usingStyle("URL");
+            generator.nextRow().nextCell().havingValue(new Link("https://example.com/" + i, "Link " + i)).usingStyle("URL");
         }
-        generator.sheet("Other").nextCell().havingValue(new Hyperlink("https://example.com", "Other"));
+        generator.sheet("Other").nextCell().havingValue(new Link("https://example.com", "Other"));
 
         Workbook workbook = saveAndReopen(generator.createWorkbook());
         Sheet sheet = workbook.getSheetAt(0);

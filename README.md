@@ -61,13 +61,9 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
 import org.apache.poi.ss.usermodel.IndexedColors;
-import org.apache.poi.ss.usermodel.Workbook;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -88,7 +84,7 @@ public class SalesQuickStart {
             new Sale("West", LocalDate.of(2026, 1, 12), 1475));
 
         SheetGenerator sheet = WorkbookGenerator.createNewWorkbook()
-            .generateStyles(styles -> styles.reset()
+            .generateStyles(styles -> styles
                 .withBoldFont()
                 .withFontSize(16)
                 .withFontColor(IndexedColors.DARK_BLUE)
@@ -106,18 +102,15 @@ public class SalesQuickStart {
                 .nextCell().havingValue(sale.date()).withDateFormat()
                 .nextCell().havingValue(sale.amount()).withCurrencyFormat();
         }
-        sheet.endTable(DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build());
-        sheet.autosize(0).autosize(1).autosize(2);
-
-        // The result is an ordinary POI workbook.
-        try (Workbook workbook = sheet.createWorkbook(); OutputStream out = Files.newOutputStream(file)) {
-            workbook.write(out);
-        }
+        sheet.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+        sheet.autosize().writeTo(file);
     }
 }
 ```
 
 ![A sheet with the title "January sales" in large blue letters, and below it a blue striped table with the columns Region, Date and Amount and three rows.](docs/images/sales.png)
+
+`createWorkbook()` instead of `writeTo` returns the POI `Workbook`, to change it further before you save it.
 
 For totals, `sumOfPreviousXRows(3)` sums the three cells above, and `withFormula("AVERAGE(C4:C6)")` takes any formula.
 
@@ -127,16 +120,12 @@ Each annotated record component becomes a column. Annotated fields and methods o
 
 <!-- sample: OrdersQuickStart.java -->
 ```java
-import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
 import com.wesleyhome.poi.api.report.ColumnType;
-import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import org.apache.poi.ss.usermodel.Workbook;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -164,22 +153,17 @@ public class OrdersQuickStart {
             new Order(2, "Keyboard", LocalDate.of(2026, 1, 9), 80),
             new Order(3, "Monitor", LocalDate.of(2026, 1, 12), 249));
 
-        try (Workbook workbook = new DefaultReportGenerator()
-                .applyReport(orders, new AnnotatedReportConfiguration<>(Order.class))
-                .create();
-             OutputStream out = Files.newOutputStream(file)) {
-            workbook.write(out);
-        }
+        ReportGenerator.createReport(orders, Order.class).writeTo(file);
     }
 }
 ```
 
-![A sheet with the title "January orders", the smaller line "Orders", and a purple striped table with the columns NUMBER, PRODUCT, Ordered on and PRICE. The three product names are links.](docs/images/orders.png)
+![A sheet with the title "January orders" and a purple striped table with the columns NUMBER, PRODUCT, Ordered on and PRICE. The three product names are links.](docs/images/orders.png)
 
 `ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
 
-The small line is the description, which is the sheet name unless `@Report` has a `description`. It is left out when it
-would repeat the title. To put several reports into one workbook, call `applyReport` for each before `create()`.
+A `description` in `@Report` adds a smaller line below the title. To put several reports into one workbook, call
+`applyReport` for each of the others before `writeTo`.
 
 ## File formats
 
@@ -193,14 +177,14 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 
 ## Good to know
 
-- **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` then
-  names the result `urgent_note`. Call `reset()` first to start a style from nothing.
-- **A style name that does not exist is ignored**, without an error. So `usingStyle("urgent")` does nothing in the case
-  above.
+- **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` saves
+  the result as a style of its own. Call `reset()` in between to start the next style from nothing.
+- **A style name must exist** when the workbook is created, or `createWorkbook()` throws and names the cell. The style may
+  be defined after the cell that uses it. `BuiltInStyles` has the names of those that every workbook has.
 - **Currency shows whole dollars.** `withCurrencyFormat()` and `ColumnType.CURRENCY` show 12.75 as `$13`. To show cents,
   use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
 - **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.
-  They return a styler and not the cell, so set the value first.
+  It does not matter which of them is called first.
 - **Tables need proper headers.** The top row of a table must hold different texts, ignoring case, of at most 255
   characters each, and there must be at least one row below it. A table cannot contain merged cells.
   `createWorkbook()` fails otherwise.

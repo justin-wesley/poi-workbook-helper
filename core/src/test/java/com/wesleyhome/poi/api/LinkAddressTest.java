@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.Hyperlink;
 import org.apache.poi.ss.usermodel.Cell;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -32,6 +31,14 @@ class LinkAddressTest {
         assertRefused("https://e.com/" + "x".repeat(8179), "8192");
         // Spaces are written as three characters.
         assertRefused("https://e.com/" + " ".repeat(2727), "8192");
+    }
+
+    @Test
+    void isShortenedInTheMessageAfter200Characters() {
+        String longest = "x|" + "x".repeat(198);
+
+        assertRefused(longest, "'" + longest + "'");
+        assertRefused(longest + "x", "'" + longest.substring(0, 197) + "...'");
     }
 
     @Test
@@ -77,7 +84,7 @@ class LinkAddressTest {
 
     private static Cell write(WorkbookType type, String address) {
         SheetGenerator generator = WorkbookGenerator.createSheet(type, "Links");
-        generator.cell("B3").havingValue(new Hyperlink(address, "link"));
+        generator.cell("B3").havingValue(new Link(address, "link"));
         return saveAndReopen(generator.createWorkbook()).getSheet("Links").getRow(2).getCell(1);
     }
 }

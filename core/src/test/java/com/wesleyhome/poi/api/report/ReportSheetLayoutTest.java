@@ -34,7 +34,7 @@ class ReportSheetLayoutTest {
 
     @Test
     void startsBelowAnEmptyReportOnTheSameSheet() {
-        XSSFSheet sheet = generate(new DefaultReportGenerator()
+        XSSFSheet sheet = generate(ReportGenerator.createNewWorkbook()
             .applyReport(List.of(), on("X"))
             .applyReport(ROWS, on("X"))).getSheet("X");
 
@@ -43,7 +43,7 @@ class ReportSheetLayoutTest {
 
     @Test
     void returnsToAnEarlierSheetBelowItsContent() {
-        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+        XSSFWorkbook workbook = generate(ReportGenerator.createNewWorkbook()
             .applyReport(ROWS, on("X"))
             .applyReport(ROWS, on("Y"))
             .applyReport(ROWS, on("X")));
@@ -61,7 +61,7 @@ class ReportSheetLayoutTest {
         "A name of more than 31 characters 1, A name of more than 31 characters 2"
     })
     void stacksReportsWhoseSheetNamesAreTheSameToExcel(String first, String second) {
-        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+        XSSFWorkbook workbook = generate(ReportGenerator.createNewWorkbook()
             .applyReport(ROWS, on("Other"))
             .applyReport(ROWS, on(first))
             .applyReport(ROWS, on("Other"))
@@ -87,7 +87,7 @@ class ReportSheetLayoutTest {
     private static ReportConfiguration<Row> on(String sheetName) {
         return new AnnotatedReportConfiguration<>(Row.class) {
             @Override
-            protected String initializeSheetName() {
+            public String getReportSheetName() {
                 return sheetName;
             }
         };
