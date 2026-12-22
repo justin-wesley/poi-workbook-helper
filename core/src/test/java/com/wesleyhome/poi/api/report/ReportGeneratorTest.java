@@ -81,7 +81,7 @@ class ReportGeneratorTest {
 
         Cell link = convertToCell(sheet, "H5");
         assertThat(link.getStringCellValue()).isEqualTo("fidget spinner");
-        assertThat(link.getHyperlink().getAddress()).isEqualTo("https://www.bing.com/search?q=fidget+spinner");
+        assertThat(link.getHyperlink().getAddress()).isEqualTo("https://www.bing.com/search?q=fidget%20spinner");
         assertThat(fontOf(sheet, "H5").getUnderline()).isEqualTo(Font.U_SINGLE);
     }
 

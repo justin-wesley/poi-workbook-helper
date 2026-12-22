@@ -40,6 +40,9 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public int columnNum() {
+        if (this.workingCell == null) {
+            throw new IllegalStateException("There is no current cell in row " + (rowNum + 1) + " yet");
+        }
         return this.workingCell.columnNum();
     }
 
@@ -80,7 +83,7 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellGenerator nextCell() {
-        return this.workingCell = cell(getNextColumnNum());
+        return cell(getNextColumnNum());
     }
 
     @Override
@@ -105,12 +108,23 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellGenerator cell(int columnNum) {
-        return cells.computeIfAbsent(columnNum, colNum-> new DefaultCellGenerator(this, colNum));
+        DefaultCellGenerator cell = cells.computeIfAbsent(columnNum, colNum-> new DefaultCellGenerator(this, colNum));
+        this.workingCell = cell;
+        return cell;
     }
 
     @Override
     public CellStyler cellStyler() {
         return this.sheetGenerator.cellStyler();
+    }
+
+    /** The last of the cells with a value that follow each other without a gap, starting at the column. */
+    int lastValueFrom(int columnNum) {
+        int last = columnNum;
+        while (cells.containsKey(last + 1) && cells.get(last + 1).hasValue()) {
+            last++;
+        }
+        return last;
     }
 
     void applyRow(Sheet sheet) {
@@ -119,6 +133,16 @@ public class DefaultRowGenerator implements RowGenerator {
             row.setHeightInPoints(this.rowHeight);
         }
         cells.forEach((colNum, cellGen) -> cellGen.applyCell(row));
+        int lastMergedColumn = -1;
+        for (DefaultCellGenerator cell : cells.values()) {
+            if (cell.getCellsToMerge() > 0) {
+                if (cell.columnNum() <= lastMergedColumn) {
+                    throw new IllegalStateException(String.format("The merged cells on sheet '%s' that start at %s overlap others", sheet.getSheetName(), cell.cellAddress()));
+                }
+                cell.applyMerge(row);
+                lastMergedColumn = cell.columnNum() + cell.getCellsToMerge();
+            }
+        }
     }
 
     @Override
@@ -129,12 +153,18 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellGenerator startTable() {
-        return this.sheetGenerator.startTable();
+        return cell().startTable();
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        return this.sheetGenerator.endTable(tableConfiguration);
+        ((DefaultWorkbookGenerator) workbook()).checkTableCanEndOn(sheetGenerator);
+        if (cells.isEmpty()) {
+            // A table without any records still has all the columns of its header.
+            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastHeaderColumn(((DefaultWorkbookGenerator) workbook()).openTable());
+            return cell(lastColumn).endTable(tableConfiguration);
+        }
+        return cell().endTable(tableConfiguration);
     }
 
     @Override

@@ -6,23 +6,22 @@ import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.WordUtils;
 
-import java.io.UnsupportedEncodingException;
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Member;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import static org.apache.commons.lang3.reflect.ConstructorUtils.invokeConstructor;
-
 public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member & AnnotatedElement> implements ColumnConfiguration<T> {
-    private static final String PROPERTY_NAME_PH = "\\$\\{([\\w|\\d|_]+)\\}";
-    private static final Pattern PROPERTY_PATTERN = Pattern.compile(PROPERTY_NAME_PH);
+    private static final Pattern REFERENCE = Pattern.compile("\\$\\{(raw:)?([^{}]+)}");
+    private static final String THIS = "this";
     private final ReportColumn reportColumn;
     private final M annotatedElement;
     private final ReportConfiguration<T> reportConfiguration;
     private final boolean display;
+    private final Function<Object, Object> formatter;
     private String columnName;
     private final SafeLazyInitializer<Function<T, Object>> accessorInitializer;
     private final SafeLazyInitializer<String> propertyNameInitializer;
@@ -35,6 +34,8 @@ public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member &
         this.annotatedElement = annotatedElement;
         this.reportConfiguration = reportConfiguration;
         this.columnName = reportColumn.columnIdentifier();
+        //noinspection unchecked
+        this.formatter = (Function<Object, Object>) ReflectionHelper.newInstance(reportColumn.formatter());
 
         this.accessorInitializer = initializer(m->getAccessor(annotatedElement));
         this.propertyNameInitializer = initializer(m-> getPropertyNameFunction().apply(annotatedElement));
@@ -45,11 +46,7 @@ public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member &
         return new SafeLazyInitializer<TY>() {
             @Override
             protected TY safeInitialize() {
-                try {
-                    return initializer.apply(annotatedElement);
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
+                return initializer.apply(annotatedElement);
             }
         };
     }
@@ -66,29 +63,60 @@ public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member &
 
     @Override
     public Object getColumnValue(T value) {
-        Object columnValue = this.accessorInitializer.get().apply(value);
-        return ColumnType.URL.equals(reportColumn.columnType()) ? createHyperlink(reportColumn, value, columnValue) : columnValue;
+        Object formattedValue = getFormattedValue(value);
+        return ColumnType.URL.equals(reportColumn.columnType()) ? createHyperlink(value, formattedValue) : formattedValue;
     }
 
-    private Hyperlink createHyperlink(ReportColumn reportColumn, T value, Object columnValue) {
-        String urlFormattingText = reportColumn.urlFormattingText();
-        String columnValueString = columnValue.toString();
-        if(isNull(urlFormattingText)){
-            return new Hyperlink(columnValueString, columnValueString);
-        }
-        Matcher matcher = PROPERTY_PATTERN.matcher(urlFormattingText);
-        while(matcher.find()){
+    private Object getFormattedValue(T value) {
+        return formatter.apply(this.accessorInitializer.get().apply(value));
+    }
 
-            String propertyName = matcher.group(1);
-            if("this".equals(propertyName)){
-                urlFormattingText = urlFormattingText.replace("${"+propertyName+"}", columnValueString);
-            }else {
-                ColumnConfiguration<T> columnConfiguration = reportConfiguration.getColumnConfiguration(propertyName);
-                Object propertyColumnValue = columnConfiguration.getColumnValue(value);
-                urlFormattingText = urlFormattingText.replace("${"+propertyName+"}", propertyColumnValue.toString());
-            }
+    /** The link, only its text if there is no address, or null if there is no text either. */
+    private Object createHyperlink(T value, Object formattedValue) {
+        String linkText = ValueText.of(formattedValue);
+        if (StringUtils.isEmpty(linkText)) {
+            return null;
         }
-            return new Hyperlink(urlFormattingText, columnValueString);
+        String url = getUrl(value, formattedValue, linkText);
+        return StringUtils.isEmpty(url) ? linkText : new Hyperlink(url, linkText);
+    }
+
+    private String getUrl(T value, Object formattedValue, String linkText) {
+        if (isNull(reportColumn.urlFormattingText())) {
+            return formattedValue instanceof Hyperlink ? ((Hyperlink) formattedValue).getUrl() : linkText;
+        }
+        return REFERENCE.matcher(reportColumn.urlFormattingText()).replaceAll(reference -> {
+            String propertyName = reference.group(2);
+            String text = THIS.equals(propertyName) ? linkText : getReferencedText(propertyName, value);
+            boolean isRaw = reference.group(1) != null;
+            boolean startsTheAddress = reference.start() == 0;
+            return Matcher.quoteReplacement(isRaw || startsTheAddress ? text : escape(text));
+        });
+    }
+
+    /** Escapes everything but the characters that RFC 3986 calls unreserved. */
+    private static String escape(String text) {
+        // URLEncoder escapes for HTML forms, which differs in these three characters.
+        return URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20").replace("*", "%2A").replace("%7E", "~");
+    }
+
+    /** Throws an exception if the address refers to a property that is not a column. */
+    void checkReferences() {
+        if (ColumnType.URL.equals(getColumnType()) && !isNull(reportColumn.urlFormattingText())) {
+            REFERENCE.matcher(reportColumn.urlFormattingText()).results()
+                .map(reference -> reference.group(2))
+                .filter(propertyName -> !THIS.equals(propertyName))
+                .forEach(reportConfiguration::getColumnConfiguration);
+        }
+    }
+
+    private String getReferencedText(String propertyName, T value) {
+        ColumnConfiguration<T> column = reportConfiguration.getColumnConfiguration(propertyName);
+        // Not getColumnValue, which would build the link of another URL column and never end if the two refer to each other.
+        Object referencedValue = column instanceof AbstractAnnotatedColumnConfiguration
+            ? ((AbstractAnnotatedColumnConfiguration<T, ?>) column).getFormattedValue(value)
+            : column.getColumnValue(value);
+        return ValueText.of(referencedValue);
     }
 
     protected boolean isNull(String value) {

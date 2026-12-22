@@ -8,28 +8,33 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellUtil;
 
 import java.sql.Timestamp;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.time.*;
+import java.time.temporal.ChronoField;
+import java.time.temporal.Temporal;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.creator.WorkbookCreator.formatCellRange;
 import static com.wesleyhome.poi.api.internal.DefaultCellGenerator.GeneratorCellType.*;
-import static org.apache.poi.ss.usermodel.CellType.BLANK;
 
 public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCellGenerator> {
+    private static final int FIRST_YEAR_OF_EXCEL = 1900;
     private final RowGenerator rowGenerator;
     private final int columnNum;
-    private CellStyler cellStyler;
+    /** Styling of this cell alone, on top of the named styles. Null if there is none, and never changed in place. */
+    private ExtendedCellStyle inlineStyle;
     private int cellsToMerge = 0;
-    //    private ExtendedCellStyle extendedCellStyle;
     private Object cellValue;
     private GeneratorCellType cellType;
     private Float cellWidth;
-    private String cellStyleName;
+    /** Each one is put on top of the ones before it. They are looked up when the cell is written. */
+    private List<String> cellStyleNames = List.of();
 
     enum GeneratorCellType {
         DATE,
@@ -46,9 +51,87 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     public DefaultCellGenerator(RowGenerator rowGenerator, int columnNum) {
         this.rowGenerator = rowGenerator;
         this.columnNum = columnNum;
-        int rowNum = rowGenerator.rowNum();
-        this.cellStyleName = new CellAddress(rowNum, columnNum).formatAsString();
-        cellStyler = new DefaultCellStyler();
+    }
+
+    private CellStyleManager cellStyleManager() {
+        return ((DefaultCellStyler) rowGenerator.cellStyler()).cellStyleManager;
+    }
+
+    private CellStyler inlineStyler() {
+        return new InlineCellStyler();
+    }
+
+    /**
+     * A styler whose changes, however the calls are chained, end up on this cell and in no shared style. It has no
+     * styling of its own, so that cells need no memory for it.
+     */
+    private class InlineCellStyler extends DefaultCellStyler {
+
+        InlineCellStyler() {
+            super(cellStyleManager(), DEFAULT_STYLE_NAME, DEFAULT_STYLE);
+        }
+
+        @Override
+        CellStyler applyCellStyle(Function<ExtendedCellStyle, ExtendedCellStyle> change) {
+            inlineStyle = change.apply((inlineStyle == null ? DEFAULT_STYLE : inlineStyle).copy());
+            return this;
+        }
+
+        /** The complete look of the cell. */
+        @Override
+        public ExtendedCellStyle getCellStyle() {
+            return cellStyleManager.combine(cellStyleNames, inlineStyle);
+        }
+
+        @Override
+        public String name() {
+            return DEFAULT_STYLE_NAME.equals(styleName) && cellStyleNames.size() == 1 ? cellStyleNames.get(0) : styleName;
+        }
+
+        @Override
+        public CellStyler as(String cellStyleName) {
+            this.styleName = cellStyleName;
+            cellStyleManager.saveStyle(cellStyleName, getCellStyle().copy());
+            return this;
+        }
+
+        @Override
+        public CellStyler reset() {
+            inlineStyle = null;
+            return new InlineCellStyler();
+        }
+
+        @Override
+        public CellStyler immutable() {
+            return this;
+        }
+
+        @Override
+        public CellStyler usingStyle(String cellStyle) {
+            DefaultCellGenerator.this.usingStyle(cellStyle);
+            return this;
+        }
+
+        @Override
+        public CellStyler usingStyles(Iterable<String> styles) {
+            DefaultCellGenerator.this.usingStyles(styles);
+            return this;
+        }
+
+        @Override
+        public CellStyler mergeWith(CellStyler that) {
+            addStyle(that.getCellStyle());
+            return this;
+        }
+    }
+
+    private void addStyle(ExtendedCellStyle style) {
+        if (inlineStyle != null) {
+            inlineStyle = inlineStyle.merge(style);
+        } else {
+            // Many cells can share a named style, which never changes.
+            inlineStyle = style.isImmutable() ? style : style.copy();
+        }
     }
 
     @Override
@@ -73,75 +156,48 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator autosize() {
-        return this.row().sheet().autosize(this.columnNum).cell();
+        this.sheet().autosize(this.columnNum);
+        return this;
     }
 
     @Override
     public CellGenerator hide() {
-        return this.row().sheet().hide(this.columnNum).cell();
+        this.sheet().hide(this.columnNum);
+        return this;
     }
 
     @Override
     public CellGenerator havingValue(Object cellValue) {
         this.cellValue = cellValue;
-        if (hasValue() && this.cellType != null) {
-            switch (cellType) {
-                case DATE:
-                    checkCellType(cellValue.getClass(), (cellValue instanceof Date || cellValue instanceof LocalDate));
-                    break;
-                case TIMESTAMP:
-                    checkCellType(cellValue.getClass(), (cellValue instanceof Date || cellValue instanceof LocalDateTime));
-                    break;
-                case INTEGER:
-                    checkCellType(cellValue.getClass(), cellValue instanceof Integer);
-                    break;
-                case NUMERIC:
-                    checkCellType(cellValue.getClass(), cellValue instanceof Number);
-                    break;
-                case BOOLEAN:
-                    checkCellType(cellValue.getClass(), cellValue instanceof Boolean || cellValue instanceof String);
-                    break;
-                case URL:
-                    checkCellType(cellValue.getClass(), cellValue instanceof Hyperlink);
-                    break;
-                case FORMULA:
-                case STRING:
-                    break;
-            }
-        } else if (hasValue() && this.cellType == null) {
-            if (cellValue instanceof Integer) {
-                this.cellType = INTEGER;
-            } else if (cellValue instanceof Number) {
-                this.cellType = NUMERIC;
-            } else if (cellValue instanceof Timestamp || cellValue instanceof LocalDateTime){
-                this.cellType = TIMESTAMP;
-            } else if (cellValue instanceof Date || cellValue instanceof LocalDate) {
-                this.cellType = DATE;
-            } else if (cellValue instanceof Boolean) {
-                this.cellType = BOOLEAN;
-            } else if(cellValue instanceof Hyperlink) {
-                this.cellType = URL;
-            } else {
-                this.cellType = GeneratorCellType.STRING;
-            }
-        }
+        this.cellType = typeOf(cellValue);
         return this;
+    }
+
+    private static GeneratorCellType typeOf(Object cellValue) {
+        if (cellValue instanceof Integer) {
+            return INTEGER;
+        } else if (cellValue instanceof Number) {
+            return NUMERIC;
+        } else if (cellValue instanceof Timestamp || cellValue instanceof LocalDateTime) {
+            return TIMESTAMP;
+        } else if (cellValue instanceof Date || cellValue instanceof LocalDate) {
+            return DATE;
+        } else if (cellValue instanceof Boolean) {
+            return BOOLEAN;
+        } else if (cellValue instanceof Hyperlink) {
+            return URL;
+        }
+        return GeneratorCellType.STRING;
     }
 
     @Override
     public CellGenerator startTable() {
-        return this.rowGenerator.startTable();
+        return ((DefaultWorkbookGenerator) workbook()).startTable(this);
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        return this.rowGenerator.endTable(tableConfiguration);
-    }
-
-    public void checkCellType(Class<?> cellValueClass, boolean validState) {
-        if (!validState) {
-            throw new IllegalArgumentException(String.format("Cell value has been assigned a cell type and value does not match type. %s != %s", cellType, cellValueClass));
-        }
+        return ((DefaultWorkbookGenerator) workbook()).endTable(this, tableConfiguration);
     }
 
     @Override
@@ -151,7 +207,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         int columnNum = this.columnNum;
         int startRow = teamRowNum - numberOfRows;
         int endRow = teamRowNum - 1;
-        CellRangeAddress cellAddress = cell(startRow, columnNum).rangeAddress(endRow, columnNum);
+        CellRangeAddress cellAddress = new CellRangeAddress(startRow, endRow, columnNum, columnNum);
         String cellRange = formatCellRange(cellAddress);
         return withFormula("SUM(%s)", cellRange);
     }
@@ -163,7 +219,8 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator withFormula(String formulaTemplate, Object... args) {
-        this.cellValue = String.format(formulaTemplate, args);
+        String formula = args.length == 0 ? formulaTemplate : String.format(formulaTemplate, args);
+        this.cellValue = formula.startsWith("=") ? formula.substring(1) : formula;
         this.cellType = GeneratorCellType.FORMULA;
         return this;
     }
@@ -180,13 +237,14 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellStyler withHorizontalAlignment(HorizontalAlignment horizontalAlignment) {
-        return this.cellStyler.withHorizontalAlignment(horizontalAlignment);
+        return inlineStyler().withHorizontalAlignment(horizontalAlignment);
     }
 
     @Override
     public CellGenerator usingStyles(Iterable<String> styles) {
-        this.cellStyler = cellStyler().usingStyles(styles);
-        this.cellStyleName = this.cellStyler.name();
+        List<String> names = new ArrayList<>();
+        styles.forEach(names::add);
+        this.cellStyleNames = cellStyleManager().shareNames(names);
         return this;
     }
 
@@ -197,39 +255,42 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator usingStyle(String cellStyle) {
-        this.cellStyleName = cellStyle;
-        this.cellStyler = cellStyler().usingStyle(cellStyle);
+        return usingStyles(Collections.singletonList(cellStyle));
+    }
+
+    private CellGenerator addStyle(String cellStyle) {
+        addStyle(cellStyleManager().getStyle(cellStyle));
         return this;
     }
 
     @Override
     public CellGenerator withDateFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.DATE);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.DATE);
     }
 
     @Override
     public CellGenerator withDateTimeFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.DATE_TIME);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.DATE_TIME);
     }
 
     @Override
     public CellGenerator withIntegerFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.INTEGER);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.INTEGER);
     }
 
     @Override
     public CellGenerator withAccountingFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.ACCOUNTING);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.ACCOUNTING);
     }
 
     @Override
     public CellGenerator withCurrencyFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.CURRENCY);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.CURRENCY);
     }
 
     @Override
     public CellGenerator withNumericStyle() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.NUMERIC);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.NUMERIC);
     }
 
 
@@ -243,47 +304,47 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellStyler withTopBorder(BorderStyle borderStyle, IndexedColors color) {
-        return this.cellStyler.withTopBorder(borderStyle, color);
+        return inlineStyler().withTopBorder(borderStyle, color);
     }
 
     @Override
     public CellStyler withBottomBorder(BorderStyle borderStyle, IndexedColors color) {
-        return this.cellStyler.withBottomBorder(borderStyle, color);
+        return inlineStyler().withBottomBorder(borderStyle, color);
     }
 
     @Override
     public CellStyler withLeftBorder(BorderStyle borderStyle, IndexedColors color) {
-        return this.cellStyler.withLeftBorder(borderStyle, color);
+        return inlineStyler().withLeftBorder(borderStyle, color);
     }
 
     @Override
     public CellStyler withRightBorder(BorderStyle borderStyle, IndexedColors color) {
-        return this.cellStyler.withRightBorder(borderStyle, color);
+        return inlineStyler().withRightBorder(borderStyle, color);
     }
 
     @Override
     public CellStyler withBackgroundColor(IndexedColors color) {
-        return this.cellStyler.withBackgroundColor(color);
+        return inlineStyler().withBackgroundColor(color);
     }
 
     @Override
     public CellStyler withFontColor(IndexedColors color) {
-        return this.cellStyler.withFontColor(color);
+        return inlineStyler().withFontColor(color);
     }
 
     @Override
     public CellStyler isBold() {
-        return this.cellStyler.withBoldFont();
+        return inlineStyler().withBoldFont();
     }
 
     @Override
     public CellStyler notBold() {
-        return this.cellStyler.notBold();
+        return inlineStyler().notBold();
     }
 
     @Override
     public CellGenerator withNoBackgroundColor() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.NO_BACKGROUND_COLOR);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.NO_BACKGROUND_COLOR);
     }
 
     @Override
@@ -294,8 +355,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator as(String cellStyleName) {
-        this.cellStyleName = cellStyleName;
-        this.cellStyler = this.cellStyler.as(cellStyleName);
+        inlineStyler().as(cellStyleName);
         return this;
     }
 
@@ -341,12 +401,12 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator withWrappedText() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.WRAPPED_TEXT);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.WRAPPED_TEXT);
     }
 
     @Override
     public CellGenerator withoutWrappedText() {
-        this.cellStyler = this.cellStyler.withoutWrappedText();
+        inlineStyler().withoutWrappedText();
         return this;
     }
 
@@ -362,32 +422,26 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     public void applyCell(Row row) {
         Cell cell = CellUtil.getCell(row, columnNum);
-        if (!hasValue()) {
-            cell.setCellType(BLANK);
-        } else {
+        if (hasValue()) {
             switch (cellType) {
                 case TIMESTAMP:
                 case DATE:
-                    cell.setCellType(CellType.NUMERIC);
-                    cell.setCellValue(getDateValue());
+                    setDateValue(cell);
                     break;
                 case INTEGER:
                 case NUMERIC:
-                    cell.setCellType(CellType.NUMERIC);
-                    cell.setCellValue(getNumericValue());
+                    cell.setCellValue(((Number) cellValue).doubleValue());
                     break;
                 case FORMULA:
                     cell.setCellFormula(this.cellValue.toString());
                     break;
                 case BOOLEAN:
-                    cell.setCellType(CellType.BOOLEAN);
-                    cell.setCellValue(getBooleanValue());
+                    cell.setCellValue((Boolean) cellValue);
                     break;
                 case URL:
                     applyHyperlink(cell);
                     break;
                 default:
-                    cell.setCellType(CellType.STRING);
                     cell.setCellValue(cellValue.toString());
                     break;
             }
@@ -396,27 +450,37 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
             int v = (int) (cellWidth * 256);
             cell.getRow().getSheet().setColumnWidth(columnNum, v);
         }
-        if (cellsToMerge > 0) {
-            CellRangeAddress cellRangeAddress = new CellRangeAddress(this.rowNum(), this.rowNum(), this.columnNum, this.columnNum + this.cellsToMerge);
-            Sheet sheet = cell.getSheet();
-            sheet.addMergedRegion(cellRangeAddress);
-            this.cellStyler.applyCellStyle(cellRangeAddress, sheet, this.cellStyleName);
-        } else {
-            this.cellStyler.applyCellStyle(cell, this.cellStyleName);
+        if (cellsToMerge <= 0) {
+            cellStyleManager().applyCellStyle(cell, cellStyleNames, inlineStyle);
         }
     }
 
+    /** Merges cells after all cells of the row were written, because the others may be generated as well. */
+    void applyMerge(Row row) {
+        int lastColumn = columnNum + cellsToMerge;
+        // POI's own check compares every merged range with all others of the sheet. The row has done that already.
+        row.getSheet().addMergedRegionUnsafe(new CellRangeAddress(rowNum(), rowNum(), columnNum, lastColumn));
+        CellStyleManager styles = cellStyleManager();
+        styles.applyMergedCellStyle(row, columnNum, lastColumn, styles.combine(cellStyleNames, inlineStyle));
+    }
+
     private void applyHyperlink(Cell cell) {
-        org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getRow().getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
-        if (cellValue instanceof Hyperlink) {
-            Hyperlink value = (Hyperlink) cellValue;
-            String url = value.getUrl().replace(" ", "+");
-            hyperlink.setAddress(url);
-            cell.setHyperlink(hyperlink);
-            cell.setCellValue(value.getLinkText());
-        }else{
-            throw new IllegalArgumentException("URL Cells must be Hyperlink type");
+        Hyperlink value = (Hyperlink) cellValue;
+        cell.setCellValue(value.getLinkText());
+        String address = value.getUrl();
+        if (address == null || address.isEmpty() || !((DefaultSheetGenerator) sheet()).addHyperlink()) {
+            return;
         }
+        // The old file format takes any address.
+        if (getWorkbookType() != WorkbookType.EXCEL_BIN) {
+            LinkAddressRules.problemOf(address).ifPresent(problem -> {
+                throw new IllegalArgumentException(String.format("The link in cell %s on sheet '%s' %s",
+                    cellAddress(), cell.getSheet().getSheetName(), problem));
+            });
+        }
+        org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
+        hyperlink.setAddress(LinkAddressRules.toWritten(address));
+        cell.setHyperlink(hyperlink);
     }
 
     @Override
@@ -424,49 +488,26 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         return cellValue != null;
     }
 
-    private boolean getBooleanValue() {
-        if(cellValue instanceof Boolean) {
-            return (boolean)cellValue;
+    private void setDateValue(Cell cell) {
+        Temporal date = localDate();
+        if (date.get(ChronoField.YEAR) < FIRST_YEAR_OF_EXCEL) {
+            cell.setCellValue(date.toString());
+        } else if (cellValue instanceof LocalDate) {
+            cell.setCellValue((LocalDate) cellValue);
+        } else if (cellValue instanceof LocalDateTime) {
+            cell.setCellValue((LocalDateTime) cellValue);
+        } else {
+            cell.setCellValue((Date) cellValue);
         }
-        if(cellValue instanceof String) {
-            return Boolean.parseBoolean((String) cellValue);
-        }
-        return false;
     }
 
-    private double getNumericValue() {
-        if (cellValue instanceof String) {
-            String stringValue = (String) cellValue;
-            return Double.valueOf(stringValue);
+    private Temporal localDate() {
+        if (cellValue instanceof Temporal) {
+            return (Temporal) cellValue;
+        } else if (cellValue instanceof java.sql.Date) {
+            return ((java.sql.Date) cellValue).toLocalDate();
         }
-        if (cellValue instanceof Number) {
-            Number number = (Number) cellValue;
-            return number.doubleValue();
-        }
-        return Double.NaN;
-    }
-
-    private Date getDateValue() {
-        if (cellValue instanceof Date) {
-            return (Date) cellValue;
-        }
-        if (cellValue instanceof LocalDate) {
-            LocalDate localDate = (LocalDate) cellValue;
-            return java.sql.Date.valueOf(localDate);
-        }
-        if (cellValue instanceof LocalDateTime) {
-            LocalDateTime localDateTime = (LocalDateTime) cellValue;
-            return java.sql.Timestamp.valueOf(localDateTime);
-        }
-        if (cellValue instanceof String) {
-            String stringValue = (String) cellValue;
-            try {
-                return new SimpleDateFormat("MM/dd/yyyy").parse(stringValue);
-            } catch (ParseException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        return null;
+        return new Timestamp(((Date) cellValue).getTime()).toLocalDateTime();
     }
 
     @Override

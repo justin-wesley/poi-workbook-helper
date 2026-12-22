@@ -13,10 +13,12 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.io.IOException;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -34,24 +36,39 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         String DATE = "DATE";
         String ZIP = "ZIP";
         String URL = "URL";
+        String FRACTION = "FRACTION";
+        String SCI_NOTATION = "SCI_NOTATION";
 
         static String alignName(HorizontalAlignment ha) {
             return ha.name()+"_H_ALIGN";
         }
     }
 
+    private static final String DEFAULT_SHEET_NAME = "Sheet1";
+
     private final WorkbookType workbookType;
     private Map<String, DefaultSheetGenerator> sheets;
+    /** The names as they were given, by the names that Excel allows. */
+    private final Map<String, String> givenSheetNames = new HashMap<>();
     private DefaultSheetGenerator workingSheet;
+    private final CellStyleManager cellStyleManager = new CellStyleManager();
     private CellStyler cellStyler;
     private Table currentTable;
+    private SheetGenerator currentTableSheet;
+    private int tableCount;
     private Map<DefaultSheetGenerator, Map<Table, TableConfiguration>> tables;
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
         this.workbookType = workbookType;
         sheets = new LinkedHashMap<>();
         tables = new HashMap<>();
-        this.cellStyler = new DefaultCellStyler().withAccountingFormat()
+        this.cellStyler = createBuiltinStyles(new DefaultCellStyler(cellStyleManager));
+    }
+
+    /** Creates the {@link BuiltinStyles}, in place of any styles with these names. */
+    public static CellStyler createBuiltinStyles(CellStyler cellStyler) {
+        return cellStyler.reset()
+            .withAccountingFormat()
             .as(BuiltinStyles.ACCOUNTING)
             .reset()
             .withCurrencyFormat()
@@ -85,6 +102,12 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             .withFontColor(IndexedColors.BLUE)
             .as(BuiltinStyles.URL)
             .reset()
+            .withFractionFormat()
+            .as(BuiltinStyles.FRACTION)
+            .reset()
+            .withScientificFormat()
+            .as(BuiltinStyles.SCI_NOTATION)
+            .reset()
             .applyEach(HorizontalAlignment.values(), (cs, ha)->cs.withHorizontalAlignment(ha).as(BuiltinStyles.alignName(ha)));
     }
 
@@ -108,24 +131,44 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     @Override
     public SheetGenerator sheet(String sheetName) {
         String safeSheetName = WorkbookUtil.createSafeSheetName(sheetName);
+        String usedName = givenSheetNames.putIfAbsent(safeSheetName, sheetName);
+        if (usedName != null && !usedName.equals(sheetName)) {
+            throw new IllegalArgumentException(String.format("The sheets '%s' and '%s' would both be named '%s' in Excel", usedName, sheetName, safeSheetName));
+        }
         return workingSheet = sheets.computeIfAbsent(safeSheetName, name->new DefaultSheetGenerator(this, name));
     }
 
     @Override
     public SheetGenerator sheet() {
         if(workingSheet == null) {
-            return sheet("Sheet1");
+            return sheet(DEFAULT_SHEET_NAME);
         }
         return workingSheet;
     }
 
     @Override
     public Workbook createWorkbook() {
+        if (currentTable != null) {
+            throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", currentTableSheet));
+        }
+        // Excel cannot open a file without a sheet. The generator must not keep this one, or it would join later sheets.
+        Collection<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets.values();
         Workbook workbook = createNewWorkbook();
 
-        AtomicInteger tableCount = new AtomicInteger(1);
-        sheets.values()
-            .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.computeIfAbsent(sheetGen, sg->new HashMap<>()), tableCount));
+        try {
+            writtenSheets
+                .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of())));
+        } catch (RuntimeException e) {
+            // Deletes the temporary files of a streamed workbook.
+            try {
+                workbook.close();
+            } catch (IOException closing) {
+                e.addSuppressed(closing);
+            }
+            throw e;
+        } finally {
+            cellStyleManager.finishWorkbook();
+        }
         return workbook;
     }
 
@@ -147,41 +190,47 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public RowGenerator nextRow() {
-        return workingSheet.nextRow();
+        return sheet().nextRow();
     }
 
     @Override
     public RowGenerator row() {
-        return this.workingSheet.row();
+        return sheet().row();
     }
 
     @Override
     public RowGenerator row(int rowNum) {
-        return workingSheet.row(rowNum);
+        return sheet().row(rowNum);
     }
 
     @Override
     public CellGenerator nextCell() {
-        return workingSheet.nextCell();
+        return sheet().nextCell();
     }
 
     @Override
     public CellGenerator cell() {
-        return workingSheet.cell();
+        return sheet().cell();
     }
 
     @Override
     public CellGenerator cell(int rowNumber, int columnNumber) {
-        return workingSheet.cell(rowNumber, columnNumber);
+        return sheet().cell(rowNumber, columnNumber);
     }
 
     @Override
     public int rowNum() {
+        if (workingSheet == null) {
+            throw new IllegalStateException("There is no current row: the workbook has no sheet yet");
+        }
         return workingSheet.rowNum();
     }
 
     @Override
     public int columnNum() {
+        if (workingSheet == null) {
+            throw new IllegalStateException("There is no current cell: the workbook has no sheet yet");
+        }
         return workingSheet.columnNum();
     }
 
@@ -192,36 +241,45 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public CellGenerator startTable() {
-        CellGenerator currentCell = this.cell();
-        if (currentTable != null) {
-            System.err.printf("You must end a table before creating a new one");
-        } else {
-            switch (getWorkbookType()) {
-                case EXCEL_OPEN:
-                    currentTable = new Table(currentCell);
-                    break;
-                default:
-                    System.err.printf("%s don't have the ability to createSheet tables.%n", getWorkbookType());
-                    break;
-            }
-        }
-        return currentCell;
+        return sheet().startTable();
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        CellGenerator currentCell = this.cell();
-        switch (getWorkbookType()) {
-            case EXCEL_OPEN:
-                currentTable.setEndCell(currentCell);
-                Map<Table, TableConfiguration> tableMap = tables.computeIfAbsent((DefaultSheetGenerator) currentCell.sheet(), (s) -> new HashMap<>());
-                tableMap.put(currentTable, tableConfiguration);
-                currentTable = null;
-                break;
-            default:
-                System.err.printf("%s don't have the ability to createSheet tables.%n", getWorkbookType());
-                break;
+        return sheet().endTable(tableConfiguration);
+    }
+
+    // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
+    CellGenerator startTable(CellGenerator cell) {
+        if (currentTable != null) {
+            throw new IllegalStateException("A table is already open: call endTable before the next startTable");
         }
-        return currentCell;
+        currentTable = new Table(cell);
+        currentTableSheet = cell.sheet();
+        return cell;
+    }
+
+    CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
+        checkTableCanEndOn(cell.sheet());
+        currentTable.setEndCell(cell);
+        currentTable.setNumber(++tableCount);
+        tables.computeIfAbsent((DefaultSheetGenerator) cell.sheet(), s -> new LinkedHashMap<>())
+            .put(currentTable, tableConfiguration);
+        currentTable = null;
+        currentTableSheet = null;
+        return cell;
+    }
+
+    Table openTable() {
+        return currentTable;
+    }
+
+    void checkTableCanEndOn(SheetGenerator sheet) {
+        if (currentTable == null) {
+            throw new IllegalStateException("There is no open table: call startTable before endTable");
+        }
+        if (sheet != currentTableSheet) {
+            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", currentTableSheet, sheet));
+        }
     }
 }

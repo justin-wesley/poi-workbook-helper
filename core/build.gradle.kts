@@ -2,6 +2,7 @@ plugins {
     `java-library`
     id("buildlogic.java-conventions")
     id("buildlogic.coverage-conventions")
+    id("buildlogic.mutation-conventions")
 }
 
 description = "Fluent builders and annotated reports for Excel workbooks, on top of Apache POI."
@@ -24,19 +25,20 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.assertj.core)
+    testImplementation(libs.junit.params.generated)
 }
 
 tasks.jacocoTestCoverageVerification {
     violationRules {
-        // Coverage when the gate was added, rounded down to the percent. Raise it as tests are added.
+        // Current coverage, rounded down to the percent. Raise it as tests are added.
         rule {
             limit {
                 counter = "LINE"
-                minimum = "0.80".toBigDecimal()
+                minimum = "0.96".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
-                minimum = "0.68".toBigDecimal()
+                minimum = "0.97".toBigDecimal()
             }
         }
     }

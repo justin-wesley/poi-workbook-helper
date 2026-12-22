@@ -1,0 +1,45 @@
+package com.wesleyhome.poi.examples;
+
+import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.WorkbookGenerator;
+import org.apache.poi.ss.usermodel.Workbook;
+
+import java.util.List;
+
+/** Where cells go, and how large they are. */
+final class LayoutExamples {
+
+    private LayoutExamples() {
+    }
+
+    /** Leaves two rows and one column free. The start row counts from 0, like all row numbers. */
+    static Workbook startPosition() {
+        return WorkbookGenerator.createSheet("Start").withStartRow(2)
+            .nextRow().withStartColumn("B")
+            .nextCell().havingValue("B3")
+            .nextCell().havingValue("C3")
+            // Each row has its own start column.
+            .nextRow().withStartColumn("B")
+            .nextCell().havingValue("B4")
+            .createWorkbook();
+    }
+
+    /** Sizes rows and columns, and hides a column. */
+    static Workbook sizes() {
+        return WorkbookGenerator.createSheet("Sizes")
+            .nextRow().height(30)
+            .nextCell().havingValue("25 characters wide").cellWidth(25)
+            .nextCell().havingValue("Column B is hidden").hide()
+            .nextCell().havingValue("This column is as wide as its longest text").autosize()
+            .createWorkbook();
+    }
+
+    /** Creates a sheet for each region, a row for each month and a cell for each value. */
+    static Workbook sheetsAndRowsFromData() {
+        List<List<Object>> months = List.of(List.of("January", 120), List.of("February", 95));
+        return WorkbookGenerator.createNewWorkbook()
+            .generateSheets(List.of("North", "South"), (workbook, region) -> workbook.sheet(region)
+                .generateRows(months, (row, month) -> row.generateCells(month, CellGenerator::havingValue)))
+            .createWorkbook();
+    }
+}

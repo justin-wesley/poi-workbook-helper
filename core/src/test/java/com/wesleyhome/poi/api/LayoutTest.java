@@ -4,6 +4,9 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -12,6 +15,7 @@ import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class LayoutTest {
 
@@ -37,15 +41,38 @@ class LayoutTest {
         assertThatIllegalArgumentException().isThrownBy(() -> row.withStartColumn(5));
     }
 
-    @Test
-    void continuesAfterMergedCells() {
-        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void continuesAfterMergedCells(WorkbookType type) {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet(type)
             .nextCell().havingValue("wide").mergeWithNextXCells(2)
             .nextCell().havingValue("after")
             .createWorkbook()).getSheetAt(0);
 
         assertThat(sheet.getMergedRegions()).containsExactly(CellRangeAddress.valueOf("A1:C1"));
         assertThat(convertToCell(sheet, "D1").getStringCellValue()).isEqualTo("after");
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void refusesMergedCellsThatOverlap(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type, "Data");
+        sheet.cell("A2").mergeWithNextXCells(2);
+        sheet.cell("C2").mergeWithNextXCells(1);
+
+        assertThatIllegalStateException().isThrownBy(sheet::createWorkbook)
+            .withMessageContaining("'Data'").withMessageContaining("C2");
+    }
+
+    @Test
+    void mergesCellsBesideAndBelowEachOther() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cell("A1").mergeWithNextXCells(1);
+        generator.cell("C1").mergeWithNextXCells(1);
+        generator.cell("A2").mergeWithNextXCells(3);
+
+        assertThat(saveAndReopen(generator.createWorkbook()).getSheetAt(0).getMergedRegions()).containsExactlyInAnyOrder(
+            CellRangeAddress.valueOf("A1:B1"), CellRangeAddress.valueOf("C1:D1"), CellRangeAddress.valueOf("A2:D2"));
     }
 
     @Test
@@ -62,9 +89,10 @@ class LayoutTest {
         assertThat(convertToCell(sheet, "B2").getStringCellValue()).isEqualTo("d");
     }
 
-    @Test
-    void sizesAndHidesRowsAndColumns() {
-        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void sizesAndHidesRowsAndColumns(WorkbookType type) {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet(type)
             .nextRow().height(30)
             .nextCell().havingValue("fixed").cellWidth(25)
             .nextCell().havingValue("hidden").hide()
@@ -78,16 +106,53 @@ class LayoutTest {
     }
 
     @Test
+    void sizesAndHidesColumnsOfTheSheet() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .autosize(0).hide(1)
+            .nextCell().havingValue("a value much wider than the default column")
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isGreaterThan(sheet.getDefaultColumnWidth() * 256);
+        assertThat(sheet.isColumnHidden(1)).isTrue();
+    }
+
+    @Test
     void keepsSheetsInOrderWithSafeNames() {
         WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
-        generator.sheet("Second/Quarter").nextCell().havingValue(2);
-        generator.sheet("First").nextCell().havingValue(1);
+        List<String> names = List.of("Second/Quarter", "First", "zebra", "Apple", "10", "9", "mango", "Kiwi", "b", "a");
+        names.forEach(generator::sheet);
 
         Workbook workbook = saveAndReopen(generator.createWorkbook());
 
-        assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
-        assertThat(workbook.getSheetName(0)).isEqualTo("Second Quarter");
-        assertThat(workbook.getSheetName(1)).isEqualTo("First");
+        assertThat(workbook).extracting(Sheet::getSheetName)
+            .containsExactly("Second Quarter", "First", "zebra", "Apple", "10", "9", "mango", "Kiwi", "b", "a");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Revenue by region and month 2025, Revenue by region and month 2026",
+        "a/b, a b",
+        "a b, a/b"})
+    void refusesTwoNamesThatBecomeTheSame(String first, String second) {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        SheetGenerator sheet = generator.sheet(first);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.sheet(second))
+            .withMessageContaining("'" + first + "'").withMessageContaining("'" + second + "'");
+        assertThat(generator.sheet(first)).isSameAs(sheet);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void spreadsTheTextOfMergedCellsOverTheirColumnsWhenAutosizing(WorkbookType type) {
+        String text = "0".repeat(90);
+        SheetGenerator generator = WorkbookGenerator.createSheet(type);
+        generator.nextCell().havingValue(text).mergeWithNextXCells(2).autosize();
+        generator.cell("D1").havingValue(text).autosize();
+        Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isBetween(30 * 256, 40 * 256);
+        assertThat(sheet.getColumnWidth(3)).isGreaterThan(90 * 256);
     }
 
     @Test

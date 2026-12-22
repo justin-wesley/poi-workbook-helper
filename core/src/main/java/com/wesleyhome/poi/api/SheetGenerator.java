@@ -43,6 +43,12 @@ public interface SheetGenerator extends WorkbookCreator {
         return cellGeneratorFunction.apply(this.cell()).sheet();
     }
 
+    /**
+     * Makes the column as wide as its longest content. The results of formulas are not measured, because they are not
+     * known until Excel calculates them: set the width of a column whose formulas have long results.
+     *
+     * @param columnNum (0-based)
+     */
     SheetGenerator autosize(int columnNum);
 
     SheetGenerator hide(int columnNum);

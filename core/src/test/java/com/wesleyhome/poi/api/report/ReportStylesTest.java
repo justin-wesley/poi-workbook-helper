@@ -1,0 +1,181 @@
+package com.wesleyhome.poi.api.report;
+
+import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.CellStyler;
+import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.stream.IntStream;
+
+import static com.wesleyhome.poi.api.report.ReportSheets.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Reports in one workbook whose stylers use the same style names for different looks. */
+class ReportStylesTest {
+
+    @Report(title = "Title", description = "Details")
+    record Row(@ReportColumn(columnType = ColumnType.DECIMAL) Double amount) {
+    }
+
+    @GeneratedParametersTest
+    void keepsTheStylesOfEachReport(boolean sameSheet, boolean smallFirst) {
+        String secondSheet = sameSheet ? "First" : "Second";
+        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+            .applyReport(List.of(new Row(1.5)), smallFirst ? small("First") : large("First"))
+            .applyReport(List.of(new Row(1.5)), smallFirst ? large(secondSheet) : small(secondSheet)));
+
+        XSSFSheet first = workbook.getSheet("First");
+        XSSFSheet second = workbook.getSheet(secondSheet);
+        // A report takes five rows, and a second one on the same sheet starts after one more.
+        int secondTop = sameSheet ? 6 : 0;
+        assertThat(fontSizes(smallFirst ? first : second, smallFirst ? 0 : secondTop)).containsExactly(9, 8, 7);
+        assertThat(fontSizes(smallFirst ? second : first, smallFirst ? secondTop : 0)).containsExactly(20, 19, 18);
+    }
+
+    @Test
+    void keepsWhatIsStyledOnTheCellItself() {
+        XSSFSheet sheet = sheetOf(small("First"), List.of(new Row(1.5)));
+
+        assertThat(format(sheet, "A5")).isEqualTo("#,##0.00");
+        assertThat(cell(sheet, "A5").getCellStyle().getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
+    }
+
+    @Test
+    void sharesOneStyleBetweenCellsThatLookTheSame() {
+        XSSFSheet one = sheetOf(small("First"), List.of(new Row(1.5)));
+        XSSFSheet many = sheetOf(small("First"), IntStream.range(0, 50).mapToObj(i -> new Row(i + 0.5)).toList());
+
+        assertThat(many.getWorkbook().getNumCellStyles()).isEqualTo(one.getWorkbook().getNumCellStyles());
+    }
+
+    private static List<Integer> fontSizes(XSSFSheet sheet, int top) {
+        return List.of(top + 1, top + 2, top + 5).stream()
+            .map(row -> (int) font(sheet, "A" + row).getFontHeightInPoints()).toList();
+    }
+
+    private static ReportConfiguration<Row> small(String sheetName) {
+        return styled(sheetName, 9);
+    }
+
+    private static ReportConfiguration<Row> large(String sheetName) {
+        return styled(sheetName, 20);
+    }
+
+    /** A title in the given size, the description one point smaller and the values another point smaller. */
+    private static ReportConfiguration<Row> styled(String sheetName, int size) {
+        return new AnnotatedReportConfiguration<>(Row.class) {
+            @Override
+            protected String initializeSheetName() {
+                return sheetName;
+            }
+
+            @Override
+            protected ReportStyler initializeReportStyler() {
+                return new DefaultReportStyler() {
+                    @Override
+                    public void createStyles(CellStyler styler) {
+                        styler.reset().withFontSize(size).as(REPORT_TITLE);
+                        styler.reset().withFontSize(size - 1).as(REPORT_DESCRIPTION_DETAILS);
+                        styler.reset().withFontSize(size - 2).withNumericFormat().as("VALUE");
+                    }
+                };
+            }
+
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<Row> column, Object value) {
+                cell.usingStyle("VALUE").withBackgroundColor(IndexedColors.YELLOW);
+                return cell.havingValue(value);
+            }
+        };
+    }
+
+    @Test
+    void startsEachReportFromTheDefaultStyles() {
+        ReportConfiguration<Row> titleOnly = new AnnotatedReportConfiguration<>(Row.class) {
+            @Override
+            protected ReportStyler initializeReportStyler() {
+                return new DefaultReportStyler() {
+                    @Override
+                    public void createStyles(CellStyler styler) {
+                        styler.withFontSize(12).as(REPORT_TITLE);
+                    }
+                };
+            }
+        };
+
+        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+            .applyReport(List.of(new Row(1.5)), large("First"))
+            .applyReport(List.of(new Row(1.5)), titleOnly));
+
+        assertThat(font(workbook.getSheet("Row"), "A1").getFontHeightInPoints()).isEqualTo((short) 12);
+        assertThat(font(workbook.getSheet("Row"), "A2").getFontHeightInPoints()).isEqualTo((short) 10);
+        assertThat(font(workbook.getSheet("Row"), "A2").getItalic()).isTrue();
+    }
+
+    @Report(sheetName = "Mixed")
+    record Mixed(@ReportColumn Object value) {
+    }
+
+    @Test
+    void formatsEachValueOfAColumnByItsOwnType() {
+        XSSFSheet sheet = sheetOf(Mixed.class, new Mixed(1), new Mixed(1.5), new Mixed("text"), new Mixed(2), new Mixed(2.5));
+
+        assertThat(IntStream.rangeClosed(4, 8).mapToObj(row -> format(sheet, "A" + row)))
+            .containsExactly("0", "#,##0.00", "General", "0", "#,##0.00");
+    }
+
+    @Test
+    void keepsAStyleThatDependsOnTheValue() {
+        ReportConfiguration<Mixed> highlighting = new AnnotatedReportConfiguration<>(Mixed.class) {
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<Mixed> column, Object value) {
+                CellGenerator written = super.applyStyleAndValueToCell(cell, column, value);
+                if ((int) value < 0) {
+                    written.withBackgroundColor(IndexedColors.RED);
+                }
+                return written;
+            }
+        };
+
+        XSSFSheet sheet = sheetOf(highlighting, List.of(new Mixed(-1), new Mixed(1), new Mixed(-2)));
+
+        assertThat(IntStream.rangeClosed(4, 6).mapToObj(row -> (int) cell(sheet, "A" + row).getCellStyle().getFillForegroundColor()))
+            .containsExactly((int) IndexedColors.RED.getIndex(), (int) IndexedColors.AUTOMATIC.getIndex(), (int) IndexedColors.RED.getIndex());
+        assertThat(format(sheet, "A5")).isEqualTo("0");
+    }
+
+    @Test
+    void restoresTheBuiltInStylesForEachReport() {
+        ReportConfiguration<Row> redefining = new AnnotatedReportConfiguration<>(Row.class) {
+            @Override
+            protected String initializeSheetName() {
+                return "Redefined";
+            }
+
+            @Override
+            protected ReportStyler initializeReportStyler() {
+                return new DefaultReportStyler() {
+                    @Override
+                    public void createStyles(CellStyler styler) {
+                        super.createStyles(styler);
+                        styler.reset().withFontSize(33).as("NUMERIC");
+                    }
+                };
+            }
+        };
+
+        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+            .applyReport(List.of(new Row(1.5)), redefining)
+            .applyReport(List.of(new Row(1.5)), new AnnotatedReportConfiguration<>(Row.class)));
+
+        assertThat(font(workbook.getSheet("Redefined"), "A5").getFontHeightInPoints()).isEqualTo((short) 33);
+        assertThat(font(workbook.getSheet("Row"), "A5").getFontHeightInPoints()).isEqualTo((short) 11);
+        assertThat(format(workbook.getSheet("Row"), "A5")).isEqualTo("#,##0.00");
+    }
+}

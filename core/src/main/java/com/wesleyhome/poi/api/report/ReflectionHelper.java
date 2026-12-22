@@ -1,8 +1,11 @@
 package com.wesleyhome.poi.api.report;
 
+import java.beans.Introspector;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -13,23 +16,74 @@ import static java.util.stream.Collectors.*;
 
 final class ReflectionHelper {
 
+    /**
+     * One member per property, fields before methods and inherited members before the class's own. Fields are in
+     * declaration order, but the JVM lists methods in no fixed order, so those are sorted by property name.
+     * A subclass member replaces the inherited one, and a field wins over its getter.
+     */
     public static <A extends Annotation, M extends Member & AnnotatedElement> List<M> getAnnotatedMembers(Class<?> annotatedClass, Class<A> annotationClass) {
-        Predicate<Method> get = m -> m.getName().startsWith("get") || m.getReturnType().equals(Boolean.TYPE) && m.getName().startsWith("is");
-        List<Field> fields = getFields(annotatedClass, null, annotatedPredicate(annotationClass));
-        List<Method> methods = getMethods(annotatedClass, null, get.and(annotatedPredicate(annotationClass)));
-        Stream<M> fieldStream = fields.stream().map(f->(M)f);
-        Stream<M> methodStream = methods.stream().map(f->(M)f);
-        Stream<M> concat = Stream.concat(fieldStream, methodStream);
-        return concat
-            .collect(
-            collectingAndThen(
-                collectingAndThen(
-                    toMap(Member::getName, m -> (M) m, (m1, m2) -> m2 instanceof Field ? m2 : m1),
-                    Map::values
-                ),
-                ArrayList::new
-            )
-        );
+        Map<String, M> fields = new LinkedHashMap<>();
+        getFields(annotatedClass, null, annotatedPredicate(annotationClass)).forEach(f -> fields.put(f.getName(), (M) f));
+        Map<String, M> methods = new LinkedHashMap<>();
+        for (Method method : getAnnotatedMethods(annotatedClass, annotationClass)) {
+            if (method.getParameterCount() > 0 || method.getReturnType().equals(Void.TYPE)) {
+                throw new IllegalArgumentException("Only a method without parameters that returns a value can be a column: " + method);
+            }
+            String propertyName = getPropertyName(method);
+            // The accessor of a record component or field such as isActive has the same name as the field.
+            if (fields.containsKey(propertyName) || fields.containsKey(method.getName())) {
+                continue;
+            }
+            M other = methods.put(propertyName, (M) method);
+            if (other != null && !other.getName().equals(method.getName())) {
+                throw new IllegalArgumentException(String.format("Property '%s' has two annotated methods: %s and %s", propertyName, other, method));
+            }
+        }
+        List<M> members = new ArrayList<>(fields.values());
+        members.addAll(methods.values());
+        return members;
+    }
+
+    /** Superclass before subclass, and in each class by property name. */
+    private static List<Method> getAnnotatedMethods(Class<?> annotatedClass, Class<? extends Annotation> annotationClass) {
+        Class<?> superclass = annotatedClass.getSuperclass();
+        List<Method> methods = superclass == null ? new ArrayList<>() : getAnnotatedMethods(superclass, annotationClass);
+        Stream.of(annotatedClass.getDeclaredMethods())
+            // The compiler copies annotations to the bridge methods it adds, for example for a generic superclass.
+            .filter(method -> method.isAnnotationPresent(annotationClass) && !method.isBridge())
+            .sorted(Comparator.comparing(ReflectionHelper::getPropertyName).thenComparing(Method::getName))
+            .forEach(methods::add);
+        return methods;
+    }
+
+    /** The name without its prefix for a getter, and the method's own name for any other method. */
+    public static String getPropertyName(Method method) {
+        String name = method.getName();
+        if (hasPrefix(name, "get")) {
+            return Introspector.decapitalize(name.substring(3));
+        }
+        if (hasPrefix(name, "is") && method.getReturnType().equals(Boolean.TYPE)) {
+            return Introspector.decapitalize(name.substring(2));
+        }
+        return name;
+    }
+
+    private static boolean hasPrefix(String name, String prefix) {
+        return name.length() > prefix.length() && name.startsWith(prefix) && !Character.isLowerCase(name.charAt(prefix.length()));
+    }
+
+    public static <T> T newInstance(Class<T> type) {
+        try {
+            Constructor<T> constructor = type.getDeclaredConstructor();
+            constructor.setAccessible(true);
+            return constructor.newInstance();
+        } catch (NoSuchMethodException e) {
+            throw new IllegalArgumentException(type.getName() + " needs a no-argument constructor", e);
+        } catch (InvocationTargetException e) {
+            throw new IllegalArgumentException("The constructor of " + type.getName() + " failed", e.getCause());
+        } catch (InstantiationException | IllegalAccessException e) {
+            throw new IllegalArgumentException("Cannot create " + type.getName(), e);
+        }
     }
 
     public static List<Method> getAllMethods(Class<?> startClass, Class<?> traverseToClass) {
@@ -58,8 +112,8 @@ final class ReflectionHelper {
             return members;
         }
         return Stream.concat(
-            members.stream(),
-            getMembers(superclass, traverseToClass, memberSupplierFunction, filterPredicate).stream()
+            getMembers(superclass, traverseToClass, memberSupplierFunction, filterPredicate).stream(),
+            members.stream()
         ).collect(toList());
     }
 

@@ -1,0 +1,179 @@
+package com.wesleyhome.poi.examples;
+
+import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
+import com.wesleyhome.poi.api.report.ColumnType;
+import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import org.apache.poi.ss.usermodel.Workbook;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.function.Function;
+
+/** What {@code @ReportColumn} can do with a column. */
+final class ReportColumnExamples {
+
+    private ReportColumnExamples() {
+    }
+
+    /** Without a column type the format follows from the value; a column type chooses another one. */
+    static Workbook columnTypes() {
+        return report(ColumnTypes.class, List.of(
+            new ColumnTypes("derived", 1200L, 1999.5, 1999.5, 0.75, 602_200_000.0, 2134, 123456789, 1001,
+                LocalDate.of(2026, 1, 5), LocalDateTime.of(2026, 1, 5, 14, 30), true, "19.99*3")));
+    }
+
+    @Report(sheetName = "Column types")
+    record ColumnTypes(
+        @ReportColumn String text,
+        @ReportColumn long wholeNumber,
+        @ReportColumn(columnType = ColumnType.CURRENCY) double currency,
+        @ReportColumn(columnType = ColumnType.ACCOUNTING) double accounting,
+        @ReportColumn(columnType = ColumnType.FRACTION) double fraction,
+        @ReportColumn(columnType = ColumnType.SCI_NOTATION) double scientific,
+        @ReportColumn(columnType = ColumnType.ZIP) int zip,
+        @ReportColumn(columnType = ColumnType.ZIP) int zipPlusFour,
+        // A number that is not a quantity: written as text, so it is not summed or right-aligned.
+        @ReportColumn(columnType = ColumnType.TEXT) int account,
+        @ReportColumn LocalDate date,
+        @ReportColumn LocalDateTime timestamp,
+        @ReportColumn boolean yesOrNo,
+        @ReportColumn(columnType = ColumnType.FORMULA) String formula
+    ) {
+    }
+
+    /** A formatter converts the value before it is written. Here a duration becomes a number of hours. */
+    static Workbook formatter() {
+        return report(Shift.class, List.of(
+            new Shift("Ada", Duration.ofMinutes(450)),
+            new Shift("Grace", null)));
+    }
+
+    @Report(sheetName = "Shifts")
+    record Shift(
+        @ReportColumn String name,
+        @ReportColumn(columnHeader = "Hours", formatter = Hours.class) Duration worked
+    ) {
+    }
+
+    /** Formatters also receive null, so they can replace it. */
+    static final class Hours implements Function<Duration, Double> {
+        @Override
+        public Double apply(Duration duration) {
+            return duration == null ? 0 : duration.toMinutes() / 60.0;
+        }
+    }
+
+    /** The address of a link can use its own text and the values of other columns, even hidden ones. */
+    static Workbook links() {
+        return report(Issue.class, List.of(
+            new Issue("apache/poi", 101, "https://github.com/apache/poi"),
+            new Issue("junit-team/junit-framework", 202, "https://github.com/junit-team/junit-framework")));
+    }
+
+    @Report(sheetName = "Issues")
+    record Issue(
+        @ReportColumn(display = false) String project,
+        // Raw, because the slash in a project is part of the path.
+        @ReportColumn(columnType = ColumnType.URL,
+            urlFormattingText = "https://github.com/${raw:project}/issues/" + ReportColumn.THIS) int number,
+        // Without a formatting text the value is both the address and the text.
+        @ReportColumn(columnType = ColumnType.URL) String home
+    ) {
+    }
+
+    /**
+     * A template turns a value into an address. Values are escaped, except at the very start, where they supply the
+     * beginning of the address, and with "raw:", for values that contain a path or are escaped already.
+     */
+    static Workbook linkEscaping() {
+        return report(Search.class, List.of(
+            new Search("C&A 100%", "https://www.bing.com/search?q=", "guides/getting started", "guides/getting%20started", "ann@example.com", "localhost:8080")));
+    }
+
+    @Report(sheetName = "Searches")
+    record Search(
+        // https://www.bing.com/search?q=C%26A%20100%25
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "${engine}${this}") String term,
+        @ReportColumn(display = false) String engine,
+        // https://example.com/guides%2Fgetting%20started
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${this}") String escaped,
+        // https://example.com/guides/getting%20started
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${raw:this}") String raw,
+        // The @ of an address and the colon before a port must not be escaped.
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "mailto:${raw:this}") String contact,
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "http://${raw:this}/status") String server
+    ) {
+    }
+
+    /**
+     * Identifiers place columns. Nothing is written to column B, so the table gets a blank column there with a
+     * generated header. The column without an identifier comes last, and the hidden one is left out.
+     */
+    static Workbook columnPlacement() {
+        return report(Placed.class, List.of(new Placed("last", "C", "A", "never written")));
+    }
+
+    @Report(sheetName = "Placement")
+    record Placed(
+        @ReportColumn String unplaced,
+        @ReportColumn(columnIdentifier = "C") String third,
+        @ReportColumn(columnIdentifier = "A") String first,
+        @ReportColumn(display = false) String internalNote
+    ) {
+    }
+
+    /** Annotated getters become columns too, after the annotated fields. */
+    static Workbook getters() {
+        return report(Employee.class, List.of(new Employee("Ada", "Lovelace"), new Employee("Grace", "Hopper")));
+    }
+
+    @Report(sheetName = "Employees")
+    static final class Employee {
+        @ReportColumn
+        private final String firstName;
+        @ReportColumn
+        private final String lastName;
+
+        Employee(String firstName, String lastName) {
+            this.firstName = firstName;
+            this.lastName = lastName;
+        }
+
+        @ReportColumn(columnHeader = "Initials")
+        public String getInitials() {
+            return firstName.substring(0, 1) + lastName.charAt(0);
+        }
+    }
+
+    /** Any method without parameters can be a column, which suits values that a record computes. */
+    static Workbook computedColumns() {
+        return report(OrderLine.class, List.of(new OrderLine("Keyboard", 2, 79.99), new OrderLine("Monitor", 1, 249)));
+    }
+
+    @Report(sheetName = "Order lines")
+    record OrderLine(@ReportColumn String product, @ReportColumn int quantity, @ReportColumn double price) {
+        @ReportColumn(columnType = ColumnType.ACCOUNTING)
+        double total() {
+            return quantity * price;
+        }
+    }
+
+    /** A record needs nothing but the annotations; its components are the columns, in order. */
+    static Workbook records() {
+        return report(City.class, List.of(new City("Oslo", 717_000), new City("Bergen", 291_000)));
+    }
+
+    @Report(sheetName = "Cities", title = "Largest cities", description = "Population, rounded")
+    record City(@ReportColumn String name, @ReportColumn int population) {
+    }
+
+    private static <T> Workbook report(Class<T> reportClass, List<T> rows) {
+        return new DefaultReportGenerator()
+            .applyReport(rows, new AnnotatedReportConfiguration<>(reportClass))
+            .create();
+    }
+}

@@ -3,16 +3,11 @@ package com.wesleyhome.poi.api.report;
 import com.wesleyhome.poi.api.internal.TableConfiguration;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import org.apache.commons.lang3.reflect.ConstructorUtils;
 import org.apache.poi.ss.util.CellReference;
 
 import java.lang.reflect.*;
 import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
-
-import static java.util.stream.Collectors.collectingAndThen;
-import static java.util.stream.Collectors.toMap;
 
 public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration<T> {
     private final Class<T> reportClass;
@@ -22,7 +17,7 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
         this.reportClass = reportClass;
         reportAnnotation = this.reportClass.getAnnotation(Report.class);
         if (reportAnnotation == null) {
-            throw new NullPointerException("Report annotation required");
+            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation");
         }
     }
 
@@ -50,41 +45,27 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
 
     @Override
     protected ReportStyler initializeReportStyler() {
-        try {
-            return ConstructorUtils.invokeConstructor(reportAnnotation.styler());
-        } catch (InstantiationException | IllegalAccessException | NoSuchMethodException | InvocationTargetException e) {
-            throw new RuntimeException(e);
-        }
+        return ReflectionHelper.newInstance(reportAnnotation.styler());
     }
 
     @Override
     protected SortedSet<ColumnConfiguration<T>> initializeColumns() {
-        List<AbstractAnnotatedColumnConfiguration<T, ? extends AccessibleObject>> columnConfigurations = getAnnotatedColumns();
-        AtomicInteger nextColumn = columnConfigurations.stream()
-            .filter(c -> !ReportColumn.NULL.equals(c.getColumn()))
-            .max(Comparator.naturalOrder())
-            .map(AbstractAnnotatedColumnConfiguration::getColumn)
-            .map(CellReference::convertColStringToIndex)
-            .map(AtomicInteger::new)
-            .orElseGet(() -> new AtomicInteger(CellReference.convertColStringToIndex("A") - 1));
-        columnConfigurations.stream()
-            .filter(c -> ReportColumn.NULL.equals(c.getColumn()))
-            .forEach(c -> {
-                int nextColumnRow = nextColumn.incrementAndGet();
-                String nextColumnName = CellReference.convertNumToColString(nextColumnRow);
-                c.setColumnName(nextColumnName);
-            });
-        return columnConfigurations.stream()
-            .map(c -> (ColumnConfiguration<T>) c)
-            .collect(Collectors.toCollection(TreeSet::new));
+        List<AbstractAnnotatedColumnConfiguration<T, ?>> columns = getAnnotatedColumns();
+        // Hidden columns take no space, but their identifiers must be valid and unique as well.
+        ColumnPlacement.place(columns.stream().filter(ColumnPlacement::hasIdentifier).collect(Collectors.toList()));
+        ColumnPlacement.place(columns.stream().filter(ColumnConfiguration::isDisplayed).collect(Collectors.toList()))
+            .forEach((columnNum, column) -> column.setColumnName(CellReference.convertNumToColString(columnNum)));
+        return new TreeSet<>(columns);
     }
 
-    private List<AbstractAnnotatedColumnConfiguration<T, ? extends AccessibleObject>> getAnnotatedColumns() {
-        return ReflectionHelper.getAnnotatedMembers(reportClass, ReportColumn.class)
-                .stream()
-                .map(member -> member instanceof Field ? new FieldColumnConfiguration<>((Field) member, this) : new MethodColumnConfiguration<>((Method) member, this))
-                .sorted()
-                .collect(Collectors.toList());
+    private List<AbstractAnnotatedColumnConfiguration<T, ?>> getAnnotatedColumns() {
+        List<AbstractAnnotatedColumnConfiguration<T, ?>> columns = new ArrayList<>();
+        for (Object member : ReflectionHelper.getAnnotatedMembers(reportClass, ReportColumn.class)) {
+            columns.add(member instanceof Field
+                ? new FieldColumnConfiguration<>((Field) member, this)
+                : new MethodColumnConfiguration<>((Method) member, this));
+        }
+        return columns;
     }
 
     @Override

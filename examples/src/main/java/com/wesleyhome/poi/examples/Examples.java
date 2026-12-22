@@ -26,6 +26,37 @@ public final class Examples {
         Path directory = Files.createDirectories(Path.of(args.length > 0 ? args[0] : "."));
         save(fluentWorkbook(), directory.resolve("fluent.xlsx"));
         save(annotatedReport(), directory.resolve("report.xlsx"));
+        save(ValueExamples.values(), directory.resolve("values.xlsx"));
+        save(ValueExamples.formulas(), directory.resolve("formulas.xlsx"));
+        save(ValueExamples.addressedCells(), directory.resolve("addressed-cells.xlsx"));
+        save(StyleExamples.namedStyles(), directory.resolve("named-styles.xlsx"));
+        save(StyleExamples.combinedStyles(), directory.resolve("combined-styles.xlsx"));
+        save(StyleExamples.inlineStyles(), directory.resolve("inline-styles.xlsx"));
+        save(StyleExamples.styleFromACell(), directory.resolve("style-from-a-cell.xlsx"));
+        save(StyleExamples.bordersAndMergedCells(), directory.resolve("borders-and-merged-cells.xlsx"));
+        save(StyleExamples.stylesFromData(), directory.resolve("styles-from-data.xlsx"));
+        save(LayoutExamples.startPosition(), directory.resolve("start-position.xlsx"));
+        save(LayoutExamples.sizes(), directory.resolve("sizes.xlsx"));
+        save(LayoutExamples.sheetsAndRowsFromData(), directory.resolve("sheets-and-rows-from-data.xlsx"));
+        save(TableExamples.table(), directory.resolve("table.xlsx"));
+        save(TableExamples.twoTables(), directory.resolve("two-tables.xlsx"));
+        save(TableExamples.tableWithoutStyle(), directory.resolve("table-without-style.xlsx"));
+        save(FormatExamples.xls(), directory.resolve("old-format.xls"));
+        save(FormatExamples.streaming(), directory.resolve("streaming.xlsx"));
+        save(ReportColumnExamples.columnTypes(), directory.resolve("report-column-types.xlsx"));
+        save(ReportColumnExamples.formatter(), directory.resolve("report-formatter.xlsx"));
+        save(ReportColumnExamples.links(), directory.resolve("report-links.xlsx"));
+        save(ReportColumnExamples.linkEscaping(), directory.resolve("report-link-escaping.xlsx"));
+        save(ReportColumnExamples.columnPlacement(), directory.resolve("report-column-placement.xlsx"));
+        save(ReportColumnExamples.getters(), directory.resolve("report-getters.xlsx"));
+        save(ReportColumnExamples.computedColumns(), directory.resolve("report-computed-columns.xlsx"));
+        save(ReportColumnExamples.records(), directory.resolve("report-records.xlsx"));
+        save(ReportLayoutExamples.customStyle(), directory.resolve("report-custom-style.xlsx"));
+        save(ReportLayoutExamples.differentStyles(), directory.resolve("reports-with-different-styles.xlsx"));
+        save(ReportLayoutExamples.withoutHeading(), directory.resolve("report-without-heading.xlsx"));
+        save(ReportLayoutExamples.oneSheet(), directory.resolve("reports-on-one-sheet.xlsx"));
+        save(ReportLayoutExamples.severalSheets(), directory.resolve("reports-on-several-sheets.xlsx"));
+        save(ReportLayoutExamples.emptyReport(), directory.resolve("report-empty.xlsx"));
     }
 
     /** Builds a sheet cell by cell, with a named style for the header. */

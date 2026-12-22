@@ -2,11 +2,15 @@ package com.wesleyhome.poi.api.report.annotations;
 
 import com.wesleyhome.poi.api.report.ColumnType;
 import com.wesleyhome.poi.api.report.IdentityFormatter;
-import org.openxmlformats.schemas.spreadsheetml.x2006.main.STTotalsRowFunction;
 
 import java.lang.annotation.*;
 import java.util.function.Function;
 
+/**
+ * Makes a field, a record component, or a method without parameters a column of the report. A getter stands for its
+ * property, and any other method for one with its own name. When both a field and its getter are annotated, the field
+ * is used.
+ */
 @Target({ElementType.FIELD, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
@@ -15,17 +19,48 @@ public @interface ReportColumn {
     String NULL = "__NULL__";
     String THIS = "${this}";
 
+    /**
+     * The header, unique within the report ignoring case and of at most 255 characters. By default the property name in
+     * capitals.
+     */
     String columnHeader() default NULL;
 
+    /**
+     * The letters of the sheet column to write to, from "A" to "XFD". A gap between columns becomes a blank table column
+     * with a generated header. Columns without an identifier follow the others: first the fields and record components
+     * in declaration order, then the methods by property name. In both groups inherited ones come first.
+     */
     String columnIdentifier() default NULL;
 
     ColumnType columnType() default ColumnType.DERIVED;
 
     TotalsRowFunction totalFunction() default TotalsRowFunction.F_NONE;
 
+    /**
+     * Converts the property's value, which may be null, before anything else uses it: the cell, a
+     * {@link ColumnType#DERIVED} type, and links that refer to this column. Needs a no-argument constructor.
+     */
     Class<? extends Function<?, ?>> formatter() default IdentityFormatter.class;
 
+    /**
+     * The address of a {@link ColumnType#URL} column, whose value is the link text. Without this the value is the
+     * address as well, unchanged.
+     * <p>
+     * In the address, {@link #THIS} stands for the value of this column and <code>${property}</code> for that of another
+     * column, displayed or not. How a value is inserted depends on where it stands:
+     * <ul>
+     * <li>At the very start it supplies the beginning of the address, so it is inserted as it is.</li>
+     * <li>Anywhere else it is escaped as part of an address: "C&amp;A 100%" becomes "C%26A%20100%25". Only letters, digits
+     * and <code>- . _ ~</code> stay as they are.</li>
+     * <li>As <code>${raw:property}</code> or <code>${raw:this}</code> it is inserted as it is anywhere, for a value that
+     * is escaped already or that contains a path or a query. A host or a port always needs this, as in
+     * <code>https://${raw:host}/x</code>, because Excel does not open a file with an escaped host.</li>
+     * </ul>
+     * For example, <code>${site}/search?q=${this}</code> keeps the site and escapes the search term. An address that is
+     * not valid makes the report fail.
+     */
     String urlFormattingText() default NULL;
 
+    /** False for a column that only links refer to. It takes no space in the sheet. */
     boolean display() default true;
 }

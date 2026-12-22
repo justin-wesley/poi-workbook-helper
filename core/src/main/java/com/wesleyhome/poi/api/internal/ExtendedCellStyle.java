@@ -38,12 +38,36 @@ public class ExtendedCellStyle {
     private IndexedColors fontColor;
     private String fontName;
     private Integer fontHeightInPoints;
-    private boolean italic;
-    private boolean bold;
-    private boolean wrappedText;
+    // Null means that the style does not say, so that merging keeps what the other style says.
+    @Getter(AccessLevel.NONE)
+    private Boolean italic;
+    @Getter(AccessLevel.NONE)
+    private Boolean bold;
+    @Getter(AccessLevel.NONE)
+    private Boolean wrappedText;
     private VerticalAlignment verticalAlignment;
     private boolean immutable;
-    private boolean underline;
+    @Getter(AccessLevel.NONE)
+    private Boolean underline;
+    /** True when the background was removed, as opposed to never set. */
+    @Getter(AccessLevel.NONE)
+    private boolean backgroundCleared;
+
+    public boolean isItalic() {
+        return Boolean.TRUE.equals(italic);
+    }
+
+    public boolean isBold() {
+        return Boolean.TRUE.equals(bold);
+    }
+
+    public boolean isWrappedText() {
+        return Boolean.TRUE.equals(wrappedText);
+    }
+
+    public boolean isUnderline() {
+        return Boolean.TRUE.equals(underline);
+    }
 
     ExtendedCellStyle withHorizontalAlignment(HorizontalAlignment horizontalAlignment) {
         return checkImmutable(t -> this.horizontalAlignment = horizontalAlignment);
@@ -98,11 +122,17 @@ public class ExtendedCellStyle {
     }
 
     ExtendedCellStyle withBackgroundColor(IndexedColors backgroundColor) {
-        return checkImmutable(t -> t.backgroundColor = backgroundColor);
+        return checkImmutable(t -> {
+            t.backgroundColor = backgroundColor;
+            t.backgroundCleared = false;
+        });
     }
 
     public ExtendedCellStyle noBackgroundColor() {
-        return checkImmutable(t -> t.backgroundColor = null);
+        return checkImmutable(t -> {
+            t.backgroundColor = null;
+            t.backgroundCleared = true;
+        });
     }
 
 
@@ -139,18 +169,14 @@ public class ExtendedCellStyle {
 
     public ExtendedCellStyle withDataFormat(int index) {
         return checkImmutable(t -> {
-            if(t.dataFormatString != null){
-                throw new UnsupportedOperationException("Cannot set data format string and data format on same cell");
-            }
+            t.dataFormatString = null;
             t.dataFormat = (short)index;
         });
     }
 
     public ExtendedCellStyle withDataFormatString(String dfs) {
         return checkImmutable(t -> {
-            if (t.dataFormat != null) {
-                throw new UnsupportedOperationException("Cannot set data format string and data format on same cell");
-            }
+            t.dataFormat = null;
             t.dataFormatString = dfs;
         });
     }
@@ -165,20 +191,59 @@ public class ExtendedCellStyle {
             .build();
     }
 
+    ExtendedCellStyle withoutBorders() {
+        return toBuilder()
+            .topBorderStyle(null).topBorderColor(null)
+            .bottomBorderStyle(null).bottomBorderColor(null)
+            .leftBorderStyle(null).leftBorderColor(null)
+            .rightBorderStyle(null).rightBorderColor(null)
+            .build();
+    }
+
+    /** The style of one of several merged cells next to each other, of which only the first one's content is shown. */
+    ExtendedCellStyle partOfMergedCells(boolean first, boolean last) {
+        ExtendedCellStyleBuilder b = first ? withoutBorders().toBuilder() : builder();
+        b.topBorderStyle(topBorderStyle).topBorderColor(topBorderColor)
+            .bottomBorderStyle(bottomBorderStyle).bottomBorderColor(bottomBorderColor);
+        if (first) {
+            b.leftBorderStyle(leftBorderStyle).leftBorderColor(leftBorderColor);
+        }
+        if (last) {
+            b.rightBorderStyle(rightBorderStyle).rightBorderColor(rightBorderColor);
+        }
+        return b.build();
+    }
+
+    /** Without the differences that only matter for merging, so that styles that look the same are equal. */
+    ExtendedCellStyle resolved() {
+        return toBuilder()
+            .immutable(false)
+            .backgroundCleared(false)
+            .bold(isBold())
+            .italic(isItalic())
+            .underline(isUnderline())
+            .wrappedText(isWrappedText())
+            .build();
+    }
+
+    /** Returns this style with everything that the other style sets, or explicitly turns off, on top. */
     public ExtendedCellStyle merge(ExtendedCellStyle c) {
         ExtendedCellStyleBuilder b = this.toBuilder();
-        applyIf(b::backgroundColor, c::getBackgroundColor)
-            .applyIf(b::bold, c::isBold)
+        if (c.backgroundColor != null || c.backgroundCleared) {
+            b.backgroundColor(c.backgroundColor).backgroundCleared(c.backgroundCleared);
+        }
+        if (c.dataFormat != null || c.dataFormatString != null) {
+            b.dataFormat(c.dataFormat).dataFormatString(c.dataFormatString);
+        }
+        applyIf(b::bold, () -> c.bold)
             .applyIf(b::bottomBorderColor, c::getBottomBorderColor)
             .applyIf(b::bottomBorderStyle, c::getBottomBorderStyle)
-            .applyIf(b::dataFormat, c::getDataFormat)
-            .applyIf(b::dataFormatString, c::getDataFormatString)
             .applyIf(b::fontColor, c::getFontColor)
             .applyIf(b::fontHeightInPoints, c::getFontHeightInPoints)
             .applyIf(b::fontName, c::getFontName)
             .applyIf(b::horizontalAlignment, c::getHorizontalAlignment)
-            .applyIf(b::italic, c::isItalic)
-            .applyIf(b::underline, c::isUnderline)
+            .applyIf(b::italic, () -> c.italic)
+            .applyIf(b::underline, () -> c.underline)
             .applyIf(b::leftBorderColor, c::getLeftBorderColor)
             .applyIf(b::leftBorderStyle, c::getLeftBorderStyle)
             .applyIf(b::rightBorderColor, c::getRightBorderColor)
@@ -186,7 +251,7 @@ public class ExtendedCellStyle {
             .applyIf(b::topBorderColor, c::getTopBorderColor)
             .applyIf(b::topBorderStyle, c::getTopBorderStyle)
             .applyIf(b::verticalAlignment, c::getVerticalAlignment)
-            .applyIf(b::wrappedText, c::isWrappedText);
+            .applyIf(b::wrappedText, () -> c.wrappedText);
         return b.build();
     }
 
