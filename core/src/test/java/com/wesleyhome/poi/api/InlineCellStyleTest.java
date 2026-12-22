@@ -2,6 +2,7 @@ package com.wesleyhome.poi.api;
 
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import com.wesleyhome.test.jupiter.annotations.ValuesFrom;
+import com.wesleyhome.test.jupiter.annotations.number.IntSource;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
@@ -12,6 +13,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.lang.reflect.Method;
 import java.util.Comparator;
@@ -22,6 +24,7 @@ import java.util.stream.Stream;
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /** Styling set on a cell itself rather than through a named style. */
 class InlineCellStyleTest {
@@ -82,6 +85,49 @@ class InlineCellStyleTest {
         assertThat(font(sheet, "B1").getBold()).isTrue();
         assertThat(style(sheet, "C1").getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
         assertThat(font(sheet, "C1").getBold()).isTrue();
+    }
+
+    @Test
+    void turnsOffItalicAndUnderlineOfTheNamedStyle() {
+        generator.cellStyler().withItalicFont().withUnderline().as("fancy");
+        generator.nextCell().usingStyle("fancy").notItalic();
+        generator.nextCell().usingStyle("fancy").notUnderlined();
+        Sheet sheet = build(generator);
+
+        assertThat(font(sheet, "A1").getItalic()).isFalse();
+        assertThat(font(sheet, "A1").getUnderline()).isEqualTo(Font.U_SINGLE);
+        assertThat(font(sheet, "B1").getItalic()).isTrue();
+        assertThat(font(sheet, "B1").getUnderline()).isEqualTo(Font.U_NONE);
+    }
+
+    @Test
+    void canBeRemovedFromACellThatKeepsItsNamedStyle() {
+        CellGenerator cell = generator.nextCell().usingStyle("note").withFontColor(IndexedColors.RED).withDateFormat();
+
+        assertThat(cell.withoutOwnStyling()).isSameAs(cell);
+        generator.nextCell().usingStyle("note");
+        generator.nextCell().usingStyle("note").withBoldFont().withoutOwnStyling().withItalicFont();
+        Sheet sheet = build(generator);
+
+        assertThat(style(sheet, "A1").getIndex()).isEqualTo(style(sheet, "B1").getIndex());
+        assertThat(font(sheet, "C1").getItalic()).isTrue();
+        assertThat(style(sheet, "C1").getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
+    }
+
+    @GeneratedParametersTest
+    void refusesFontSizesThatExcelCannotOpen(@IntSource(values = {-1, 0, 410}) int size, boolean cell) {
+        Styleable<?> target = cell ? generator.nextCell() : generator.cellStyler();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> target.withFontSize(size)).withMessageContaining(" " + size)
+            .withMessageContaining("1 to 409");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 409})
+    void takesTheSmallestAndTheLargestFontSize(int size) {
+        generator.nextCell().withFontSize(size);
+
+        assertThat(font(build(generator), "A1").getFontHeightInPoints()).isEqualTo((short) size);
     }
 
     @Test

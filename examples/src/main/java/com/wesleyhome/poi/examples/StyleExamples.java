@@ -50,7 +50,7 @@ final class StyleExamples {
             .generateStyles(styles -> {
                 styles.withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note");
                 styles.reset().withFontColor(IndexedColors.RED).withBoldFont().as("urgent");
-                styles.usingStyles(List.of("note", "urgent")).withUnderline().as("urgentNote");
+                styles.usingStyles("note", "urgent").withUnderline().as("urgentNote");
             })
             .sheet("Combined styles")
             .nextCell().havingValue("Note").usingStyle("note")
@@ -62,13 +62,15 @@ final class StyleExamples {
     /** Styling set on a cell changes that cell only, on top of its named style. */
     static Workbook inlineStyles() {
         return WorkbookGenerator.createNewWorkbook()
-            .generateStyles(styles -> styles.withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note"))
+            .generateStyles(styles -> styles.withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note")
+                .withItalicFont().as("remark"))
             .sheet("Inline styles")
             .nextCell().havingValue("Red and bold").withFontColor(IndexedColors.RED).withBoldFont()
             .nextCell().havingValue("Large and italic").withFontSize(18).withItalicFont()
             .nextRow().nextCell().havingValue("A note").usingStyle("note")
             .nextRow().nextCell().havingValue("A bold note").usingStyle("note").withBoldFont()
             .nextRow().nextCell().havingValue("A note without its background").usingStyle("note").withNoBackgroundColor()
+            .nextRow().nextCell().havingValue("Underlined, not italic").usingStyle("remark").notItalic().withUnderline()
             .nextRow().nextCell().havingValue("Text that is too long for one line").withWrappedText()
             .createWorkbook();
     }

@@ -39,13 +39,23 @@ Most calls compile unchanged. These do not:
   `CellStyler`.
 - **Styling a cell returns the cell**, where `withBackgroundColor`, `withFontColor`, `isBold`, `notBold`,
   `withHorizontalAlignment` and the borders returned a `CellStyler`. A chain can now go on with a value or `nextCell()`. Code
-  that keeps the result in a `CellStyler` variable, or calls `reset`, `mergeWith` or `applyEach` on it, has to change.
+  that keeps the result in a `CellStyler` variable has to change, and so does code that calls these on it:
+
+  | `CellStyler` in 1.6 | Cell in 2.0 |
+  | --- | --- |
+  | `mergeWith(styler)` | `usingStyle(name)`, or `usingStyles(name, name)` for several |
+  | `reset()` | `withoutOwnStyling()`, which keeps the named styles |
+  | `applyEach(values, …)` | a loop of your own |
+
+  Look at the result when you change such a line, because 1.6 ignored styling like this one:
 
   ```java
-  // 1.6
+  // "total" is green and bold. 1.6: the cell has no styling at all
   cell.withFontColor(IndexedColors.RED).mergeWith(workbook.cellStyler().usingStyle("total"));
-  // 2.0
+  // 2.0: the cell is red and bold, because its own styling wins
   cell.withFontColor(IndexedColors.RED).usingStyle("total");
+  // 2.0: the cell is green and bold
+  cell.usingStyle("total");
   ```
 
 - **`DefaultTableConfiguration.builder()` is gone.** Pass the style to `endTable`:
@@ -112,6 +122,8 @@ cell.havingValue("2026").startTable();
 **A style name that does not exist** throws, and the message names the cell and the style. 1.6 wrote the cell without a
 style. The style may still be defined after the cell that uses it. On `CellStyler`, `usingStyle` and `usingStyles` throw
 right away. Look out for names that 1.6 joined, see [Styles on cells](#styles-on-cells).
+
+**A font size below 1 or above 409** throws in `withFontSize(...)`. Excel does not open such a file.
 
 **Two sheet names that become the same in Excel** throw in `sheet(...)`. Excel ignores case, does not allow some
 characters, and takes at most 31 of them, so "a/b", "a b" and "A b" are the same. 1.6 wrote "a/b" and "a b" to one sheet,
@@ -206,7 +218,8 @@ cell.usingStyle("total").withNumericFormat();
 `withoutWrappedText()` had no effect on a cell whose named style wraps text. Now it turns the wrapping off.
 
 **`usingStyles` combines more.** In 1.6 the last style removed bold, italic, underline and wrapping of the ones before
-it unless it had them too. Now it only does so if it says so, for example with `notBold()`.
+it unless it had them too. Now it only does so if it says so, with `notBold()`, `notItalic()`,
+`notUnderlined()` or `withoutWrappedText()`.
 
 **`as(name)` saves exactly that name.** 1.6 added the name of the style that the cell or the styler had before, so
 search for style names with an underscore.

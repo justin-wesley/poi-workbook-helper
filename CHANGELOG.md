@@ -34,6 +34,7 @@ covers these with examples, for code written for 1.6.
   record `Link` there. `DefaultTableConfiguration` is a record without a builder.
 - **`ExtendedCellStyle` is the record `CellStyleSpec`**, and `CellStyler` lost `name()`, `immutable()` and
   `DEFAULT_STYLE`.
+- **Font sizes that Excel does not open throw**, which are those below 1 and above 409.
 - **`withSheetName` renames the sheet**, so that `sheet(name)` finds it by the new name only.
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
   merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
@@ -52,6 +53,8 @@ covers these with examples, for code written for 1.6.
 - `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows and cells, which create, save and close the workbook.
   A file that is already there is only replaced by a complete one.
 - `endTable(tableStyle)`, `autosize()` for all columns of a sheet, and `autosize(0, 2)` for several.
+- `notItalic()` and `notUnderlined()`, next to `notBold()`, and `withoutOwnStyling()` on cells.
+- `usingStyles("first", "second")` on `CellStyler`, as on cells.
 - Font size, italic, underline and the fraction, scientific and ZIP code formats on cells.
 - The names of the built-in styles as constants of `BuiltInStyles`.
 - Javadoc for the public types and methods outside of reports.

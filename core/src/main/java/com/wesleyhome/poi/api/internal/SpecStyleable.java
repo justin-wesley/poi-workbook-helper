@@ -15,6 +15,8 @@ import java.util.function.UnaryOperator;
 /** Turns every styling method into a change of a {@link CellStyleSpec}. */
 interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
 
+    int MAX_FONT_SIZE = 409;
+
     /** Replaces the styling so far. */
     T change(UnaryOperator<CellStyleSpec> change);
 
@@ -107,6 +109,9 @@ interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
 
     @Override
     default T withFontSize(int fontSize) {
+        if (fontSize < 1 || fontSize > MAX_FONT_SIZE) {
+            throw new IllegalArgumentException(String.format("Excel allows font sizes of 1 to %d, not %d", MAX_FONT_SIZE, fontSize));
+        }
         return changeFont(font -> font.withSize(fontSize));
     }
 
@@ -126,8 +131,18 @@ interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
     }
 
     @Override
+    default T notItalic() {
+        return changeFont(font -> font.withItalic(false));
+    }
+
+    @Override
     default T withUnderline() {
         return changeFont(font -> font.withUnderlined(true));
+    }
+
+    @Override
+    default T notUnderlined() {
+        return changeFont(font -> font.withUnderlined(false));
     }
 
     @Override

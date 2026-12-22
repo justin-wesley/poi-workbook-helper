@@ -66,6 +66,11 @@ public interface CellStyler extends Styleable<CellStyler> {
     /** Like {@link #usingStyle(String)} with several styles on top of each other, where the last one counts most. */
     CellStyler usingStyles(Iterable<String> styles);
 
+    /** Like {@link #usingStyles(Iterable)}. */
+    default CellStyler usingStyles(String firstStyle, String... otherStyles) {
+        return usingStyles(Stream.concat(Stream.of(firstStyle), Stream.of(otherStyles)).toList());
+    }
+
     /** Calls the function for each value, after a {@link #reset()}. */
     default <T> CellStyler applyEach(T[] values, BiConsumer<CellStyler, T> biConsumer) {
         Stream.of(values)

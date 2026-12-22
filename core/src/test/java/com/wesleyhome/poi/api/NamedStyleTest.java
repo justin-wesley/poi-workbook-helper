@@ -283,8 +283,9 @@ class NamedStyleTest {
 
         styles.usingStyle("bold").mergeWith(styles.usingStyle("red")).withItalicFont().as("merged");
         styles.usingStyles(List.of("bold", "red")).withUnderline().as("combined");
+        styles.usingStyles("bold", "red").as("both");
 
-        for (String name : List.of("merged", "combined")) {
+        for (String name : List.of("merged", "combined", "both")) {
             assertThat(font(style(generator, name)).getBold()).isTrue();
             assertThat(style(generator, name).getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
         }

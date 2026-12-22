@@ -191,6 +191,12 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         return this;
     }
 
+    @Override
+    public CellGenerator withoutOwnStyling() {
+        this.inlineStyle = null;
+        return this;
+    }
+
     /** The complete look of the cell: the named styles on top of each other, and its own styling on top of those. */
     private CellStyleSpec look() {
         CellStyleSpec look = CellStyleSpec.EMPTY;

@@ -57,7 +57,11 @@ public interface Styleable<T extends Styleable<T>> {
     /** Sets the color of the text. */
     T withFontColor(IndexedColors color);
 
-    /** Sets the height of the text in points. Excel uses 11 by default. */
+    /**
+     * Sets the height of the text in points, from 1 to 409. Excel uses 11 by default.
+     *
+     * @throws IllegalArgumentException if Excel does not allow this size
+     */
     T withFontSize(int fontSize);
 
     /** Makes the text bold. */
@@ -69,8 +73,14 @@ public interface Styleable<T extends Styleable<T>> {
     /** Makes the text italic. */
     T withItalicFont();
 
+    /** Makes the text not italic, whatever an earlier style says. */
+    T notItalic();
+
     /** Underlines the text. */
     T withUnderline();
+
+    /** Removes the underline, whatever an earlier style says. */
+    T notUnderlined();
 
     /** Draws the same line on all four sides. */
     T withAllBorders(BorderStyle borderStyle, IndexedColors color);

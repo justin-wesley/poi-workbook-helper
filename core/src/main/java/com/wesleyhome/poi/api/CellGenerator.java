@@ -50,6 +50,9 @@ public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator>
     /** Like {@link #usingStyles(String, String...)}. Without any names the cell has no named style. */
     CellGenerator usingStyles(Iterable<String> styles);
 
+    /** Removes the styling that was set on this cell itself, such as colors and formats. Its named styles stay. */
+    CellGenerator withoutOwnStyling();
+
     /** Hides the whole column of this cell. */
     CellGenerator hide();
 
