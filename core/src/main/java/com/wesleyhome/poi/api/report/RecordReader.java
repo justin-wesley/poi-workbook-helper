@@ -1,6 +1,7 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.TableTotals.Total;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.formula.FormulaParser;
@@ -60,6 +61,21 @@ final class RecordReader<T> {
             rows.add(values);
         }
         return rows;
+    }
+
+    /** Refuses what no cell of the totals row can hold. */
+    void checkTotals(Collection<Total> totals) {
+        for (Total total : totals) {
+            String problem = null;
+            if (total.label() != null && total.label().length() > MAX_TEXT_LENGTH) {
+                problem = tooLong(total.label().length());
+            } else if (total.formula() != null) {
+                problem = problemOfFormula(total.formula());
+            }
+            if (problem != null) {
+                throw new IllegalArgumentException("The totals row of the report " + problem);
+            }
+        }
     }
 
     static void checkHeading(String what, String text) {

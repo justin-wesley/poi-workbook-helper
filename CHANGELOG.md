@@ -61,6 +61,8 @@ covers these with examples, for code written for 1.6.
 
 - Totals rows of tables, with labels, functions and formulas for columns by header or position, such as
   `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`.
+- Totals rows of reports: `totalFunction` of `@ReportColumn` had no effect before, and `totalsLabel` of `@Report` sets the
+  text. A report configuration of your own can have one as well.
 - RGB colors for backgrounds, texts and borders, such as `withBackgroundColor(RgbColor.of("#1F4E79"))`. An `.xls` file
   gets the nearest of its 56 colors.
 - `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows, cells and report generators, which create, save and

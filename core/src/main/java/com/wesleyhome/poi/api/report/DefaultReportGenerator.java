@@ -4,6 +4,7 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableConfiguration;
+import com.wesleyhome.poi.api.TableTotals.Total;
 import com.wesleyhome.poi.api.WorkbookType;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.internal.SheetNames;
@@ -35,13 +36,16 @@ final class DefaultReportGenerator implements ReportGenerator {
         // A description that repeats the title says nothing.
         boolean hasDescription = isPresent(description) && !description.equals(title);
         TableConfiguration tableConfiguration = Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
+        Collection<Total> totals = tableConfiguration.getTotals().resolve(List.copyOf(headers.values())).values();
 
         String comparableName = SheetNames.toComparable(sheetName);
         String usedSheetName = sheetNames.get(comparableName);
         int firstRow = usedSheetName == null ? 0 : workbookGenerator.sheet(usedSheetName).rowNum() + 2;
         int headerRow = firstRow + (hasTitle ? 1 : 0) + (hasDescription ? 1 : 0) + (hasTitle || hasDescription ? 1 : 0);
-        List<Object[]> rows = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration))
-            .read(Objects.requireNonNull(data, "data"), sheetName, SpreadsheetVersion.EXCEL2007.getLastRowIndex() - headerRow);
+        int lastDataRow = SpreadsheetVersion.EXCEL2007.getLastRowIndex() - (totals.isEmpty() ? 0 : 1);
+        RecordReader<T> reader = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration));
+        reader.checkTotals(totals);
+        List<Object[]> rows = reader.read(Objects.requireNonNull(data, "data"), sheetName, lastDataRow - headerRow);
         createStyles(reportConfiguration);
         if (hasTitle) {
             checkStyle("title", titleStyleName);
@@ -66,6 +70,10 @@ final class DefaultReportGenerator implements ReportGenerator {
         CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
         firstCell.startTable();
         lastCell.endTable(tableConfiguration);
+        if (!totals.isEmpty() && sheet.rowNum() == lastCell.rowNum()) {
+            // The next report starts below the current row.
+            sheet.row(lastCell.rowNum() + 1);
+        }
         return this;
     }
 

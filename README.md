@@ -164,7 +164,8 @@ public class OrdersQuickStart {
 
 `ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
 
-A `description` in `@Report` adds a smaller line below the title. To put several reports into one workbook, call
+A `description` in `@Report` adds a smaller line below the title. `totalFunction = TotalsRowFunction.SUM` in
+`@ReportColumn` adds a totals row to the table. To put several reports into one workbook, call
 `applyReport` for each of the others before `writeTo`.
 
 ## File formats
@@ -212,7 +213,7 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, and sheets and rows from data.
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
-- [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, column order, and columns from methods.
+- [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, column order, columns from methods, and records without annotations.
 - [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, and several reports on one or more sheets.
 
 ## Building

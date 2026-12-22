@@ -1,19 +1,25 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import com.wesleyhome.poi.api.TableConfiguration;
+import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import org.apache.poi.ss.util.CellReference;
 
 import java.util.List;
+import java.util.Map;
+import java.util.NavigableMap;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
- * The configuration that the {@link Report} and {@link com.wesleyhome.poi.api.report.annotations.ReportColumn}
+ * The configuration that the {@link Report} and {@link ReportColumn}
  * annotations of a class describe. A record needs neither: without {@link Report} its sheet and title are its name, and
- * without any ReportColumn all its components are columns. Override a method to replace what the annotations say, for example for a title that
- * is only known at runtime.
+ * without any ReportColumn all its components are columns. Override a method to replace what the annotations say, for
+ * example for a title that is only known at runtime.
  *
  * @param <T> the report class
  */
@@ -63,11 +69,35 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
         return Report.NULL.equals(value) ? defaultValue : value;
     }
 
+    /**
+     * The table style and the totals of the annotations. To add a total with a formula, for example, override this and
+     * return a {@link DefaultTableConfiguration} with {@code super.getTableConfiguration().getTotals().withFormula(...)}.
+     *
+     * @throws IllegalArgumentException if a column cannot have its {@link ReportColumn#totalFunction()}
+     */
     @Override
     public TableConfiguration getTableConfiguration() {
-        return new AnnotatedTableConfiguration(annotation.tableStyle(), AnnotatedProperty.of(reportClass).stream()
-            .map(property -> property.annotation().totalFunction())
-            .collect(Collectors.toList()));
+        return new DefaultTableConfiguration(annotation.tableStyle(), totals());
+    }
+
+    private TableTotals totals() {
+        TableTotals totals = TableTotals.NONE;
+        int labelPosition = -1;
+        NavigableMap<Integer, ColumnConfiguration<T>> columns = ColumnPlacement.place(displayedColumns());
+        for (Map.Entry<Integer, ColumnConfiguration<T>> entry : columns.entrySet()) {
+            // Not the index, because gaps between the columns belong to the table.
+            int position = entry.getKey() - columns.firstKey();
+            if (entry.getValue() instanceof AnnotatedColumn<T> column && column.getTotalFunction() != TotalsRowFunction.NONE) {
+                if (writesByColumnType(this)) {
+                    column.checkTotalFunction();
+                }
+                totals = totals.with(position, column.getTotalFunction());
+            } else if (labelPosition < 0) {
+                labelPosition = position;
+            }
+        }
+        boolean hasLabel = !totals.equals(TableTotals.NONE) && labelPosition >= 0 && !annotation.totalsLabel().isEmpty();
+        return hasLabel ? totals.withLabel(labelPosition, annotation.totalsLabel()) : totals;
     }
 
     @Override

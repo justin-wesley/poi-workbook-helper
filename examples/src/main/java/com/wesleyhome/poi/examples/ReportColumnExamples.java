@@ -4,6 +4,7 @@ import com.wesleyhome.poi.api.report.ColumnType;
 import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -167,6 +168,24 @@ final class ReportColumnExamples {
 
     @Report(sheetName = "Cities", title = "Largest cities", description = "Population, rounded")
     record City(@ReportColumn String name, @ReportColumn int population) {
+    }
+
+    /** The totals row is written below the records. Its label goes below the first column without a total. */
+    static ReportGenerator totals() {
+        return report(RegionSales.class, List.of(
+            new RegionSales("North", LocalDate.of(2026, 1, 5), 12, 1199.88, 0.21),
+            new RegionSales("South", LocalDate.of(2026, 1, 9), 7, 899.5, 0.18),
+            new RegionSales("West", LocalDate.of(2026, 1, 7), 21, 2310, 0.25)));
+    }
+
+    @Report(sheetName = "Sales by region", totalsLabel = "All regions")
+    record RegionSales(
+        @ReportColumn String region,
+        @ReportColumn(totalFunction = TotalsRowFunction.MAX) LocalDate lastOrder,
+        @ReportColumn(totalFunction = TotalsRowFunction.SUM) int orders,
+        @ReportColumn(columnType = ColumnType.ACCOUNTING, totalFunction = TotalsRowFunction.SUM) double amount,
+        @ReportColumn(totalFunction = TotalsRowFunction.AVERAGE) double margin
+    ) {
     }
 
     /** Without annotations, every component is a column and the sheet is called "Product Review". */

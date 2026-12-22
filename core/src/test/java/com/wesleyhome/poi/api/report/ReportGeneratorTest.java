@@ -54,11 +54,11 @@ class ReportGeneratorTest {
     }
 
     @Test
-    void writesOneTableRowPerRecordWithoutTheHiddenColumn() {
+    void writesOneTableRowPerRecordAndTheTotalsWithoutTheHiddenColumn() {
         XSSFSheet sheet = generate(ReportGenerator.createNewWorkbook().applyReport(PEOPLE, configuration)).getSheet("MySheet");
 
         assertThat(sheet.getTables()).singleElement().satisfies(table -> {
-            assertThat(table.getArea().formatAsString()).isEqualTo("A4:H6");
+            assertThat(table.getArea().formatAsString()).isEqualTo("A4:H7");
             assertThat(table.getStyle().getName()).isEqualTo("TableStyleMedium6");
             assertThat(table.getStyle().isShowRowStripes()).isTrue();
         });
@@ -127,9 +127,9 @@ class ReportGeneratorTest {
             .applyReport(PEOPLE, untitled)).getSheet("MySheet");
 
         assertThat(sheet.getTables()).extracting(table -> table.getArea().formatAsString())
-            .containsExactlyInAnyOrder("A4:H6", "A8:H10");
+            .containsExactlyInAnyOrder("A4:H7", "A9:H12");
         assertThat(sheet.getTables()).extracting(XSSFTable::getName).doesNotHaveDuplicates();
-        assertThat(sheet.getRow(6).getPhysicalNumberOfCells()).isZero();
+        assertThat(sheet.getRow(7).getPhysicalNumberOfCells()).isZero();
     }
 
     @Test

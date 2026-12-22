@@ -3,7 +3,10 @@ package com.wesleyhome.poi.api.report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 
 import java.beans.Introspector;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.*;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -118,6 +121,19 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
         } catch (IllegalAccessException | InvocationTargetException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /** The type of column that suits every value, or DERIVED if the values can be of any type. */
+    ColumnType expectedType() {
+        Class<?> declared = member instanceof Field ? ((Field) member).getType() : ((Method) member).getReturnType();
+        Class<?> type = MethodType.methodType(declared).wrap().returnType();
+        if (type.isInterface() || type == Object.class) {
+            return ColumnType.DERIVED;
+        }
+        if (Number.class.isAssignableFrom(type)) {
+            return ColumnType.DECIMAL;
+        }
+        return type == LocalDate.class || type == LocalDateTime.class || Date.class.isAssignableFrom(type) ? ColumnType.DATE : ColumnType.TEXT;
     }
 
     /**

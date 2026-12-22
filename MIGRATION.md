@@ -109,8 +109,8 @@ Most calls compile unchanged. These do not:
   `getReportDescriptionDetail` and `getTableConfiguration`, which are public, instead.
 - **`hasReportDescriptionDetails()` is gone.** Return null from `getReportDescriptionDetail()` for a report without a
   description.
-- **`TotalsRowFunction` constants have no prefix**: `F_SUM` is `SUM`. `getFunctionEnum()` is gone. As before,
-  `totalFunction` has no effect.
+- **`TotalsRowFunction` constants have no prefix**: `F_SUM` is `SUM`. `getFunctionEnum()` is gone.
+- **`getTotalRowFunctions()` of `TableConfiguration` is gone.** Return the totals of a table from `getTotals()`.
 - **`createReportTitleStyle()` of `DefaultReportStyler` is gone.** Override `createStyles` instead.
 - **After `super.createStyles(styler)` of `DefaultReportStyler`, the styler holds no styling.** In 1.6 it held the
   title's, and `styler.withBackgroundColor(YELLOW).as("DATE")` had no effect. Now it replaces `DATE`, with its format,
@@ -177,6 +177,7 @@ These throw in `applyReport(...)`, before anything of the report is written.
   read a reference to the report's own table, or to another one on the same or a later sheet.
 - **A title or description style that does not exist** in the report. See [Named styles](#named-styles-belong-to-one-workbook).
 - **More records than there are rows** below the header in Excel, which has 1,048,576.
+- **A `totalFunction` that needs numbers on a column of texts, links, booleans or ZIP codes**, and `SUM` on dates.
 
 A report that overrides `applyStyleAndValueToCell` may write something else than the column holds, so its texts and
 formulas are only checked by `createWorkbook()`.
@@ -197,6 +198,12 @@ cell.withFormula("A1*10%");
 // With arguments nothing changes.
 cell.withFormula("A%d*10%%", 1);
 ```
+
+### Totals rows
+
+**`totalFunction` works.** 1.6 ignored it. Now the table has a totals row below the records, with "Total" in the first
+column without a function. Remove `totalFunction` if you do not want that row, or set the text with
+`@Report(totalsLabel = "Sum")`.
 
 ### Report columns
 

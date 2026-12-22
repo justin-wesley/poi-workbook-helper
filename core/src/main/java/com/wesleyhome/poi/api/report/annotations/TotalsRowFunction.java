@@ -1,6 +1,9 @@
 package com.wesleyhome.poi.api.report.annotations;
 
-/** What the last row of a table shows for a column. It has no effect yet, see {@link ReportColumn#totalFunction()}. */
+/**
+ * What the totals row of a table shows for a column. See {@link ReportColumn#totalFunction()} for reports and
+ * {@link com.wesleyhome.poi.api.TableTotals} for other tables.
+ */
 public enum TotalsRowFunction {
     /** Nothing. */
     NONE,

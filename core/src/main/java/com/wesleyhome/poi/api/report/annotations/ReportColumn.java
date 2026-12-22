@@ -37,7 +37,16 @@ public @interface ReportColumn {
     /** What to write to the cells, and in which format. By default this follows from each value. */
     ColumnType columnType() default ColumnType.DERIVED;
 
-    /** Has no effect yet: reports do not write a totals row. */
+    /**
+     * What the totals row shows below this column. The report has a totals row if any displayed column sets this, with the
+     * {@link Report#totalsLabel()} below the first column that does not. A total has the number format of its column, and
+     * leaves out rows that a filter hides.
+     * <p>
+     * Texts, links, booleans and ZIP codes can only be counted, and dates have no {@link TotalsRowFunction#SUM}. Anything
+     * else makes the report fail, unless the type is not known because of a {@link #formatter()}, a property such as an
+     * Object, or a report that overrides {@code applyStyleAndValueToCell}. The values that are no numbers are ignored then.
+     * Excel shows an average without numbers, as in an empty report, as an error.
+     */
     TotalsRowFunction totalFunction() default TotalsRowFunction.NONE;
 
     /**

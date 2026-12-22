@@ -56,6 +56,7 @@ public final class Examples {
         save(ReportColumnExamples.getters(), directory.resolve("report-getters.xlsx"));
         save(ReportColumnExamples.computedColumns(), directory.resolve("report-computed-columns.xlsx"));
         save(ReportColumnExamples.records(), directory.resolve("report-records.xlsx"));
+        save(ReportColumnExamples.totals(), directory.resolve("report-totals.xlsx"));
         save(ReportColumnExamples.plainRecords(), directory.resolve("report-plain-records.xlsx"));
         save(ReportLayoutExamples.customStyle(), directory.resolve("report-custom-style.xlsx"));
         save(ReportLayoutExamples.differentStyles(), directory.resolve("reports-with-different-styles.xlsx"));

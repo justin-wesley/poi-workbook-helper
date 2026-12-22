@@ -64,7 +64,7 @@ public interface ReportConfiguration<T> {
             .collect(Collectors.toList());
     }
 
-    /** The look of the table. */
+    /** The look of the table and its totals row. A position in the totals counts from the first column of the report, including gaps. */
     TableConfiguration getTableConfiguration();
 
     /** The columns that are written to the sheet. */

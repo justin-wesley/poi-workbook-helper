@@ -36,6 +36,12 @@ public @interface Report {
     /** Defines the styles of the title and the description, and can redefine the formats. Needs a no-argument constructor. */
     Class<? extends ReportStyler> styler() default DefaultReportStyler.class;
 
+    /**
+     * The text of the totals row, which a report has if a column sets {@link ReportColumn#totalFunction()}. It goes below the
+     * first column without a total, so there is none if every column has one. Empty for a totals row without a text.
+     */
+    String totalsLabel() default "Total";
+
     /** The colors of the table. */
     TableStyle tableStyle() default TABLE_STYLE_MEDIUM_6;
 }
