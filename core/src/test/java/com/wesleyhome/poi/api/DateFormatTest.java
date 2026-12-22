@@ -1,6 +1,8 @@
 package com.wesleyhome.poi.api;
 
+import com.wesleyhome.poi.api.report.ColumnType;
 import com.wesleyhome.poi.api.report.ReportGenerator;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -265,7 +267,7 @@ class DateFormatTest {
     static List<Arguments> changeable() {
         long time = Timestamp.valueOf(MOMENT).getTime();
         Timestamp exact = Timestamp.valueOf(MOMENT);
-        exact.setNanos(123_000_000);
+        exact.setNanos(123_456_789);
         Calendar tokyo = calendar(MOMENT, "Asia/Tokyo");
         return List.of(
             arguments(new Date(time)), arguments(new java.sql.Date(time)), arguments(new Time(time)), arguments(exact), arguments(tokyo),
@@ -295,7 +297,7 @@ class DateFormatTest {
             }),
             arguments(new Timestamp(time) {
                 {
-                    setNanos(123_000_000);
+                    setNanos(123_456_789);
                 }
 
                 @Override
@@ -355,6 +357,46 @@ class DateFormatTest {
 
         assertThat(sheet.getRow(3).getCell(0).getNumericCellValue()).isEqualTo(expected);
         assertThat(sheet.getRow(4).getCell(0).getNumericCellValue()).isNotEqualTo(expected);
+    }
+
+    record ChangingText(@ReportColumn(columnType = ColumnType.TEXT) Object value) {
+    }
+
+    static Stream<Arguments> changeableWithText() {
+        long time = Timestamp.valueOf(MOMENT).getTime();
+        return Stream.concat(
+            // The text of a Calendar has the name of its class, which a copy without clone() cannot keep.
+            changeable().stream().filter(arguments -> !(arguments.get()[0] instanceof Calendar)),
+            Stream.of(
+                arguments(calendar(MOMENT, "Asia/Tokyo")),
+                arguments(new Date(time) {
+                    @Override
+                    public String toString() {
+                        return "Date " + getTime();
+                    }
+                }),
+                arguments(new GregorianCalendar() {
+                    @Override
+                    public String toString() {
+                        return "Calendar " + getTimeInMillis();
+                    }
+                })));
+    }
+
+    @ParameterizedTest
+    @MethodSource("changeableWithText")
+    void keepsTheTextOfAValueThatIsChangedForTheNextRecord(Object value) {
+        String expected = value.toString();
+        Iterable<ChangingText> records = () -> Stream.of(1, 2).peek(number -> {
+            if (number == 2) {
+                change(value);
+            }
+        }).map(number -> new ChangingText(value)).iterator();
+
+        Sheet sheet = saveAndReopen(ReportGenerator.createReport(records, ChangingText.class).createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getRow(3).getCell(0).getStringCellValue()).isEqualTo(expected);
+        assertThat(sheet.getRow(4).getCell(0).getStringCellValue()).isEqualTo(value.toString()).isNotEqualTo(expected);
     }
 
     static List<Arguments> datesAfterExcelsLast() {
