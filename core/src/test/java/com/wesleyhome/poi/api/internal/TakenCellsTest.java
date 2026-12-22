@@ -35,6 +35,14 @@ class TakenCellsTest {
     }
 
     @Test
+    void canBeTheStartOfMergedOnes() {
+        sheet.cell("B1").mergeWithNextXCells(2).cell("F1").mergeWithNextXCells(0);
+
+        assertThat(IntStream.range(0, 8).filter(column -> sheet.startsMergedCells(0, column))).containsExactly(1);
+        assertThat(sheet.startsMergedCells(1, 1)).isFalse();
+    }
+
+    @Test
     void areAlsoTheBlankCellsOfATable() {
         sheet.cell("B1").startTable().havingValue("a").cell("C1").havingValue("b").cell("C2")
             .endTable(new DefaultTableConfiguration(TableStyle.NONE, TableTotals.labeled("Total")));
