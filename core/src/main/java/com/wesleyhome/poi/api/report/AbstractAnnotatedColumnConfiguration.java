@@ -8,14 +8,15 @@ import org.apache.commons.text.WordUtils;
 
 import java.lang.reflect.AnnotatedElement;
 import java.lang.reflect.Member;
-import java.util.Objects;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member & AnnotatedElement> implements ColumnConfiguration<T> {
-    private static final String PROPERTY_NAME_PH = "\\$\\{([\\w|\\d|_]+)\\}";
-    private static final Pattern PROPERTY_PATTERN = Pattern.compile(PROPERTY_NAME_PH);
+    private static final Pattern REFERENCE = Pattern.compile("\\$\\{(raw:)?([^{}]+)}");
+    private static final String THIS = "this";
     private final ReportColumn reportColumn;
     private final M annotatedElement;
     private final ReportConfiguration<T> reportConfiguration;
@@ -72,23 +73,41 @@ public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member &
 
     /** The link, only its text if there is no address, or null if there is no text either. */
     private Object createHyperlink(T value, Object formattedValue) {
-        if (formattedValue == null || StringUtils.isEmpty(formattedValue.toString())) {
+        String linkText = ValueText.of(formattedValue);
+        if (StringUtils.isEmpty(linkText)) {
             return null;
         }
-        String linkText = formattedValue.toString();
         String url = getUrl(value, formattedValue, linkText);
         return StringUtils.isEmpty(url) ? linkText : new Hyperlink(url, linkText);
     }
 
     private String getUrl(T value, Object formattedValue, String linkText) {
-        String urlFormattingText = reportColumn.urlFormattingText();
-        if (isNull(urlFormattingText)) {
+        if (isNull(reportColumn.urlFormattingText())) {
             return formattedValue instanceof Hyperlink ? ((Hyperlink) formattedValue).getUrl() : linkText;
         }
-        return PROPERTY_PATTERN.matcher(urlFormattingText).replaceAll(reference -> {
-            String propertyName = reference.group(1);
-            return Matcher.quoteReplacement("this".equals(propertyName) ? linkText : getReferencedText(propertyName, value));
+        return REFERENCE.matcher(reportColumn.urlFormattingText()).replaceAll(reference -> {
+            String propertyName = reference.group(2);
+            String text = THIS.equals(propertyName) ? linkText : getReferencedText(propertyName, value);
+            boolean isRaw = reference.group(1) != null;
+            boolean startsTheAddress = reference.start() == 0;
+            return Matcher.quoteReplacement(isRaw || startsTheAddress ? text : escape(text));
         });
+    }
+
+    /** Escapes everything but the characters that RFC 3986 calls unreserved. */
+    private static String escape(String text) {
+        // URLEncoder escapes for HTML forms, which differs in these three characters.
+        return URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20").replace("*", "%2A").replace("%7E", "~");
+    }
+
+    /** Throws an exception if the address refers to a property that is not a column. */
+    void checkReferences() {
+        if (ColumnType.URL.equals(getColumnType()) && !isNull(reportColumn.urlFormattingText())) {
+            REFERENCE.matcher(reportColumn.urlFormattingText()).results()
+                .map(reference -> reference.group(2))
+                .filter(propertyName -> !THIS.equals(propertyName))
+                .forEach(reportConfiguration::getColumnConfiguration);
+        }
     }
 
     private String getReferencedText(String propertyName, T value) {
@@ -97,7 +116,7 @@ public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member &
         Object referencedValue = column instanceof AbstractAnnotatedColumnConfiguration
             ? ((AbstractAnnotatedColumnConfiguration<T, ?>) column).getFormattedValue(value)
             : column.getColumnValue(value);
-        return Objects.toString(referencedValue, "");
+        return ValueText.of(referencedValue);
     }
 
     protected boolean isNull(String value) {

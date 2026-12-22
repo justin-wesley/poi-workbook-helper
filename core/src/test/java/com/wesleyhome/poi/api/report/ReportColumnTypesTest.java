@@ -22,6 +22,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Date;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
@@ -114,8 +116,8 @@ class ReportColumnTypesTest {
     @GeneratedParametersTest
     void writesAValueInACellOfItsTypeAndNullInABlankOne(ColumnType columnType, boolean isNull) {
         CellGenerator cell = WorkbookGenerator.createSheet().nextCell();
-        new AnnotatedReportConfiguration<>(Derived.class)
-            .applyStyleAndValueToCell(cell, new Column(columnType), isNull ? null : VALUES.get(columnType));
+        assertThat(new AnnotatedReportConfiguration<>(Derived.class)
+            .applyStyleAndValueToCell(cell, new Column(columnType), isNull ? null : VALUES.get(columnType))).isSameAs(cell);
         XSSFSheet sheet = (XSSFSheet) saveAndReopen(cell.createWorkbook()).getSheetAt(0);
 
         assertThat(cell(sheet, "A1").getCellType())
@@ -221,6 +223,8 @@ class ReportColumnTypesTest {
             arguments((short) 1234, "0"),
             arguments((byte) 12, "0"),
             arguments(BigInteger.valueOf(1234), "0"),
+            arguments(new AtomicInteger(1234), "0"),
+            arguments(new AtomicLong(1234), "0"),
             arguments(1234.5, "#,##0.00"),
             arguments(1234.5f, "#,##0.00"),
             arguments(new BigDecimal("1234.5"), "#,##0.00"),

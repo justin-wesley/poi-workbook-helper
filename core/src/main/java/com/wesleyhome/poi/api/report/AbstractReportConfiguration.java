@@ -4,14 +4,14 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.CellStyler;
 import com.wesleyhome.poi.api.internal.Hyperlink;
 import com.wesleyhome.poi.api.internal.TableConfiguration;
-import org.apache.poi.ss.util.NumberToTextConverter;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator.BuiltinStyles.*;
 
@@ -134,24 +134,7 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
 
     public CellGenerator applyStyleAndValueToCell(CellGenerator cellGenerator, ColumnConfiguration<T> columnConfiguration, Object transformedValue) {
         List<String> styles = new ArrayList<>();
-        ColumnType columnType = columnConfiguration.getColumnType();
-        if (ColumnType.DERIVED.equals(columnType) && transformedValue != null) {
-            if (transformedValue instanceof Timestamp || transformedValue instanceof LocalDateTime) {
-                columnType = ColumnType.TIMESTAMP;
-            } else if (transformedValue instanceof Date || transformedValue instanceof LocalDate) {
-                columnType = ColumnType.DATE;
-            } else if (isWholeNumber(transformedValue)) {
-                columnType = ColumnType.INTEGER;
-            } else if (transformedValue instanceof Number) {
-                columnType = ColumnType.DECIMAL;
-            } else if (transformedValue instanceof Boolean) {
-                columnType = ColumnType.BOOLEAN;
-            } else if (transformedValue instanceof Hyperlink) {
-                columnType = ColumnType.URL;
-            } else {
-                columnType = ColumnType.TEXT;
-            }
-        }
+        ColumnType columnType = getColumnType(columnConfiguration, transformedValue);
         switch (columnType) {
             case DECIMAL:
                 styles.add(NUMERIC);
@@ -196,26 +179,48 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
             return cg.withFormula(transformedValue.toString());
         }
         if (ColumnType.TEXT.equals(columnType) && transformedValue != null && !(transformedValue instanceof Hyperlink)) {
-            return cg.havingValue(toText(transformedValue));
+            return cg.havingValue(ValueText.of(transformedValue));
         }
         return cg
             .havingValue(transformedValue);
     }
 
-    private static String toText(Object value) {
-        if (value instanceof BigDecimal) {
-            return ((BigDecimal) value).toPlainString();
+    /** False if applyStyleAndValueToCell is overridden, so that a cell's style can depend on anything. */
+    static boolean stylesByColumnType(ReportConfiguration<?> reportConfiguration) {
+        try {
+            return reportConfiguration.getClass()
+                .getMethod("applyStyleAndValueToCell", CellGenerator.class, ColumnConfiguration.class, Object.class)
+                .getDeclaringClass().equals(AbstractReportConfiguration.class);
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
         }
-        if ((value instanceof Double || value instanceof Float) && Double.isFinite(((Number) value).doubleValue())) {
-            // As Excel shows the number, so 1.0E7 becomes 10000000. The string keeps a float from gaining digits.
-            return NumberToTextConverter.toText(Double.parseDouble(value.toString()));
+    }
+
+    /** The type that decides how the value is styled and written, which for a derived column follows from the value. */
+    static ColumnType getColumnType(ColumnConfiguration<?> columnConfiguration, Object value) {
+        ColumnType columnType = columnConfiguration.getColumnType();
+        if (!ColumnType.DERIVED.equals(columnType) || value == null) {
+            return columnType;
         }
-        return value.toString();
+        if (value instanceof Timestamp || value instanceof LocalDateTime) {
+            return ColumnType.TIMESTAMP;
+        } else if (value instanceof Date || value instanceof LocalDate) {
+            return ColumnType.DATE;
+        } else if (isWholeNumber(value)) {
+            return ColumnType.INTEGER;
+        } else if (value instanceof Number) {
+            return ColumnType.DECIMAL;
+        } else if (value instanceof Boolean) {
+            return ColumnType.BOOLEAN;
+        } else if (value instanceof Hyperlink) {
+            return ColumnType.URL;
+        }
+        return ColumnType.TEXT;
     }
 
     private static boolean isWholeNumber(Object value) {
         return value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte
-            || value instanceof BigInteger;
+            || value instanceof BigInteger || value instanceof AtomicInteger || value instanceof AtomicLong;
     }
 
     public void createStyles(CellStyler cellStyler) {

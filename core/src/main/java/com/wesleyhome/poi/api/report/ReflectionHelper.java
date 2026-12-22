@@ -4,6 +4,7 @@ import java.beans.Introspector;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.*;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,14 +17,15 @@ import static java.util.stream.Collectors.*;
 final class ReflectionHelper {
 
     /**
-     * One member per property, in declaration order: inherited members before the class's own, fields before methods.
+     * One member per property, fields before methods and inherited members before the class's own. Fields are in
+     * declaration order, but the JVM lists methods in no fixed order, so those are sorted by property name.
      * A subclass member replaces the inherited one, and a field wins over its getter.
      */
     public static <A extends Annotation, M extends Member & AnnotatedElement> List<M> getAnnotatedMembers(Class<?> annotatedClass, Class<A> annotationClass) {
         Map<String, M> fields = new LinkedHashMap<>();
         getFields(annotatedClass, null, annotatedPredicate(annotationClass)).forEach(f -> fields.put(f.getName(), (M) f));
         Map<String, M> methods = new LinkedHashMap<>();
-        for (Method method : getMethods(annotatedClass, null, annotatedPredicate(annotationClass))) {
+        for (Method method : getAnnotatedMethods(annotatedClass, annotationClass)) {
             if (method.getParameterCount() > 0 || method.getReturnType().equals(Void.TYPE)) {
                 throw new IllegalArgumentException("Only a method without parameters that returns a value can be a column: " + method);
             }
@@ -40,6 +42,18 @@ final class ReflectionHelper {
         List<M> members = new ArrayList<>(fields.values());
         members.addAll(methods.values());
         return members;
+    }
+
+    /** Superclass before subclass, and in each class by property name. */
+    private static List<Method> getAnnotatedMethods(Class<?> annotatedClass, Class<? extends Annotation> annotationClass) {
+        Class<?> superclass = annotatedClass.getSuperclass();
+        List<Method> methods = superclass == null ? new ArrayList<>() : getAnnotatedMethods(superclass, annotationClass);
+        Stream.of(annotatedClass.getDeclaredMethods())
+            // The compiler copies annotations to the bridge methods it adds, for example for a generic superclass.
+            .filter(method -> method.isAnnotationPresent(annotationClass) && !method.isBridge())
+            .sorted(Comparator.comparing(ReflectionHelper::getPropertyName).thenComparing(Method::getName))
+            .forEach(methods::add);
+        return methods;
     }
 
     /** The name without its prefix for a getter, and the method's own name for any other method. */
