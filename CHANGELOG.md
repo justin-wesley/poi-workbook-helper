@@ -125,6 +125,11 @@ covers these with examples, for code written for 1.6.
 
 ### Fixed
 
+- Formulas in `.xls` files can refer to sheets that are added later. They showed `#REF!`.
+- Array constants in `.xls` files, such as `SUM({1,2,3})`, show their results. Most of them showed `#N/A`, and some a
+  wrong number, such as 7 instead of 21 for `SUM(A9*{1,2})`. Next to several ranges in parentheses, as in
+  `SUM((A1,B2),{1,2})`, they throw, because POI cannot write that. The formula
+  evaluator of POI cannot skip an array in an `IF` of such a file, nor of one that Excel saved.
 - Workbooks can be garbage collected. The library kept a reference to every workbook it had styled (#2).
 - Cells, rows and sheets start and end tables where they are, not at the workbook's current cell (#2).
 - `nextCell()`, `startTable()` and `autosize()` work after `cell("B2")` on a new row. They threw a
