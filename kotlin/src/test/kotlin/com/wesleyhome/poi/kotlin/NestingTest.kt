@@ -29,6 +29,7 @@ class NestingTest {
             "table { skipRows() }",
             "table { table { } }",
             "print { row { } }",
+            "report(listOf(1 to 2))",
         )
         val right = "val a: CellRef; val b: CellRef; row { a = cell(1) }; table { header(\"a\"); row { b = cell(2) } }; row { formula(\"\$a+\$b\") }"
 
@@ -45,7 +46,7 @@ class NestingTest {
         }
         val arguments = directory.resolve("arguments")
         val classpath = System.getProperty("java.class.path").replace('\\', '/')
-        arguments.writeText("-no-stdlib\n-classpath\n\"$classpath\"\n-d\n\"${directory.resolve("classes").toString().replace('\\', '/')}\"\n")
+        arguments.writeText("-no-stdlib\n-jvm-target\n17\n-classpath\n\"$classpath\"\n-d\n\"${directory.resolve("classes").toString().replace('\\', '/')}\"\n")
         val process = ProcessBuilder(
             Path(System.getProperty("java.home"), "bin", "java").pathString, "-cp", System.getProperty("compiler.classpath"),
             "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler", "@$arguments", directory.pathString,

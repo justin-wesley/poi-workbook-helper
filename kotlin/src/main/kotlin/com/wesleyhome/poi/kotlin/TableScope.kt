@@ -2,7 +2,8 @@
 
 package com.wesleyhome.poi.kotlin
 
-import com.wesleyhome.poi.api.TableConfiguration
+import com.wesleyhome.poi.api.DefaultTableConfiguration
+import com.wesleyhome.poi.api.TableStyle
 import com.wesleyhome.poi.api.TableTotals
 import com.wesleyhome.poi.api.TotalsRowFunction
 import kotlin.contracts.ExperimentalContracts
@@ -13,20 +14,23 @@ import kotlin.contracts.contract
 @WorkbookDsl
 public class TableScope internal constructor(private val sheet: SheetScope, private val firstRow: Int, private val firstColumn: Int) {
     private var headers: List<String> = emptyList()
-    private var nextRow = firstRow
-    internal var totals: TableTotals = TableTotals.NONE
+    internal var nextRow = firstRow
         private set
+    private var totals: TableTotals = TableTotals.NONE
+    private var hasEnded = false
 
     /**
      * Writes the header, which comes first.
      *
      * @throws IllegalArgumentException if there are no texts, or two that are the same to Excel, which ignores case
+     * for example
      */
     public fun header(vararg headers: String, styles: List<Style> = emptyList(), block: CellScope.() -> Unit = {}) {
+        checkNotEnded()
         check(this.headers.isEmpty()) { "The table already has a header" }
         require(headers.isNotEmpty()) { "The header needs a text for each column" }
         headers.forEachIndexed { index, header ->
-            require(headers.take(index).none { it.equals(header, ignoreCase = true) }) { "The table already has a column '$header'" }
+            require(headers.take(index).none { isSameHeader(it, header) }) { "The table already has a column '$header'" }
         }
         this.headers = headers.asList()
         addRow().cells(this.headers, styles, block)
@@ -46,18 +50,26 @@ public class TableScope internal constructor(private val sheet: SheetScope, priv
     /**
      * Adds a totals row below the table.
      *
-     * @param label a text for the first column
+     * @param label a text for the first column. If that one is to have a total, use [label][TotalsScope.label] for another one.
      */
     public fun totals(label: String? = null, block: TotalsScope.() -> Unit = {}) {
         checkHeader()
         check(totals == TableTotals.NONE) { "The table already has totals" }
-        val scope = TotalsScope(headers, if (label == null) TableTotals.NONE else TableTotals.labeled(label))
+        val scope = TotalsScope(headers)
+        if (label != null) scope.label(headers.first(), label)
         scope.block()
         require(scope.totals != TableTotals.NONE) { "The totals need a label or a function for a column" }
         totals = scope.totals
     }
 
+    internal fun close() {
+        hasEnded = true
+    }
+
+    private fun checkNotEnded() = check(!hasEnded) { "The table has ended already" }
+
     private fun checkHeader() {
+        checkNotEnded()
         check(headers.isNotEmpty()) { "The table needs its header first" }
     }
 
@@ -67,21 +79,25 @@ public class TableScope internal constructor(private val sheet: SheetScope, priv
         return RowScope(sheet, sheet.generator.row(row), firstColumn, tableEnd = firstColumn + headers.size)
     }
 
-    /** Ends the table, and returns the row below it. */
-    internal fun end(configuration: TableConfiguration): Int {
+    internal fun end(style: TableStyle?, name: String?) {
         checkHeader()
         if (nextRow == firstRow + 1) addRow()
-        val hasTotals = configuration.totals != TableTotals.NONE
-        if (hasTotals) sheet.take(nextRow, firstColumn, headers.size)
-        sheet.generator.cell(firstRow, firstColumn).startTable()
-        sheet.generator.cell(nextRow - 1, firstColumn + headers.size - 1).endTable(configuration)
-        return if (hasTotals) nextRow + 1 else nextRow
+        val lastRow = nextRow - 1
+        if (totals != TableTotals.NONE) sheet.take(nextRow++, firstColumn, headers.size)
+        sheet.generator.withoutOpenTable {
+            sheet.generator.cell(firstRow, firstColumn).startTable()
+            sheet.generator.cell(lastRow, firstColumn + headers.size - 1).endTable(DefaultTableConfiguration(style, totals, name))
+        }
     }
 }
 
 /** What the totals row of a table shows below its columns, which are given by their header. */
 @WorkbookDsl
-public class TotalsScope internal constructor(private val headers: List<String>, internal var totals: TableTotals) {
+public class TotalsScope internal constructor(private val headers: List<String>) {
+    internal var totals: TableTotals = TableTotals.NONE
+        private set
+    private val labeled = HashSet<Int>()
+    private val calculated = HashSet<Int>()
 
     /** The sum of a column. */
     public fun sum(header: String): Unit = total(header, TotalsRowFunction.SUM)
@@ -100,24 +116,27 @@ public class TotalsScope internal constructor(private val headers: List<String>,
 
     /** Any function for a column. */
     public fun total(header: String, function: TotalsRowFunction) {
-        checkColumn(header)
+        addTo(calculated, header, unless = labeled)
         require(function != TotalsRowFunction.NONE) { "Leave out '$header' if it has no total" }
         totals = totals.with(header, function)
     }
 
     /** A formula of your own, such as `MAX([Amount])`. */
     public fun formula(header: String, formula: String) {
-        checkColumn(header)
+        addTo(calculated, header, unless = labeled)
         totals = totals.withFormula(header, formula)
     }
 
     /** A text below a column. */
     public fun label(header: String, text: String) {
-        checkColumn(header)
+        addTo(labeled, header, unless = calculated)
         totals = totals.withLabel(header, text)
     }
 
-    private fun checkColumn(header: String) {
-        require(headers.any { it.equals(header, ignoreCase = true) }) { "The table has no column '$header', only ${headers.joinToString()}" }
+    private fun addTo(columns: MutableSet<Int>, header: String, unless: Set<Int>) {
+        val column = headers.indexOfFirst { isSameHeader(it, header) }
+        require(column >= 0) { "The table has no column '$header', only ${headers.joinToString()}" }
+        require(column !in unless) { "The column '$header' cannot have both a label and a total. Use label(...) with another column" }
+        columns += column
     }
 }

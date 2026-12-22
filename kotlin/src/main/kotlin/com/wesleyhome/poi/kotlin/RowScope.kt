@@ -6,6 +6,7 @@ import com.wesleyhome.poi.api.Link
 import com.wesleyhome.poi.api.RowGenerator
 import org.apache.poi.ss.util.CellReference
 import java.math.BigInteger
+import java.nio.file.Path
 
 /**
  * A row. Every cell goes after the last one.
@@ -32,7 +33,7 @@ public class RowScope internal constructor(
 
     /** Leaves cells free before the next one. */
     public fun skip(count: Int = 1) {
-        require(count >= 0) { "Cannot skip $count cells" }
+        require(count in 0..sheet.columnsFrom(nextColumn)) { "Cannot skip $count cells" }
         nextColumn += count
     }
 
@@ -41,7 +42,8 @@ public class RowScope internal constructor(
      *
      * Numbers, dates, booleans and links stay what they are, and most other objects become their text.
      *
-     * @throws IllegalArgumentException for an object of a value class: pass what is in it instead
+     * @throws IllegalArgumentException for a list or array, which needs [cells], for an object of a value class, where you
+     * can pass what is in it, and for an object without a text of its own
      */
     public fun cell(value: Any?, vararg styles: Style, block: CellScope.() -> Unit = {}): CellRef {
         val content = toCellValue(value)
@@ -56,7 +58,7 @@ public class RowScope internal constructor(
     public fun link(address: String, text: String = address, vararg styles: Style, block: CellScope.() -> Unit = {}): CellRef =
         next({ havingValue(Link(address, text)).usingStyle(BuiltInStyles.URL) }, styles, block)
 
-    /** Adds a cell for each value, all with the same look. */
+    /** Adds a cell for each value, all with the same look. Write `cells(*array)` for those in an array. */
     public fun cells(vararg values: Any?, styles: List<Style> = emptyList(), block: CellScope.() -> Unit = {}) {
         cells(values.asList(), styles, block)
     }
@@ -91,6 +93,10 @@ public class CellScope internal constructor(
     public val generator: CellGenerator,
     private val inTable: Boolean,
 ) : StyleScope(generator) {
+    init {
+        check(!generator.hasValue()) { sheet.taken(generator.rowNum(), generator.columnNum()) }
+    }
+
     internal var span = 1
         private set
 
@@ -129,7 +135,15 @@ internal fun toCellValue(value: Any?): Any? = when (value) {
     is UShort -> value.toInt()
     is UByte -> value.toInt()
     is CellRef -> throw IllegalArgumentException("A cell cannot have the cell $value as its value. Use formula(\"$value\")")
+    is CellRange -> throw IllegalArgumentException("A cell cannot have the cells $value as its value. Use a formula such as SUM($value)")
+    // A path is an Iterable of its directories.
+    is Path -> value
+    is Iterable<*>, is Map<*, *>, is Sequence<*> -> throw IllegalArgumentException("A cell has one value, not an object of ${value.javaClass.simpleName}. Use cells(...) with a list")
     else -> {
+        require(!value.javaClass.isArray) { "A cell has one value, not an array. Use cells(*array)" }
+        require(value != Unit && value !is Function<*> && value.javaClass.getMethod("toString").declaringClass != Any::class.java) {
+            "A ${value.javaClass.name} has no text for a cell"
+        }
         require(!value.javaClass.isAnnotationPresent(JvmInline::class.java)) {
             "${value.javaClass.simpleName} is a value class, so it is not clear what the cell should show. Pass the value in it, or its text"
         }

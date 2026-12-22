@@ -1,7 +1,15 @@
+public final class com/wesleyhome/poi/kotlin/CellRange {
+	public final fun getAbsolute ()Ljava/lang/String;
+	public final fun getFirst ()Lcom/wesleyhome/poi/kotlin/CellRef;
+	public final fun getLast ()Lcom/wesleyhome/poi/kotlin/CellRef;
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class com/wesleyhome/poi/kotlin/CellRef {
 	public final fun getAbsolute ()Ljava/lang/String;
 	public final fun getColumn ()Ljava/lang/String;
 	public final fun getRow ()I
+	public final fun rangeTo (Lcom/wesleyhome/poi/kotlin/CellRef;)Lcom/wesleyhome/poi/kotlin/CellRange;
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -26,16 +34,6 @@ public final class com/wesleyhome/poi/kotlin/PrintScope {
 	public final fun repeatColumns (Ljava/lang/String;)V
 	public final fun repeatRows (Lkotlin/ranges/IntRange;)V
 	public final fun scale (I)V
-}
-
-public final class com/wesleyhome/poi/kotlin/ReportsScope {
-	public final fun getGenerator ()Lcom/wesleyhome/poi/api/report/ReportGenerator;
-	public final fun report (Ljava/lang/Iterable;Lcom/wesleyhome/poi/api/report/ReportConfiguration;)V
-	public final fun report (Ljava/lang/Iterable;Ljava/lang/Class;)V
-}
-
-public final class com/wesleyhome/poi/kotlin/ReportsScopeKt {
-	public static final fun reports (Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/api/report/ReportGenerator;
 }
 
 public final class com/wesleyhome/poi/kotlin/RowScope {
@@ -155,6 +153,8 @@ public abstract interface annotation class com/wesleyhome/poi/kotlin/WorkbookDsl
 
 public final class com/wesleyhome/poi/kotlin/WorkbookScope {
 	public final fun getGenerator ()Lcom/wesleyhome/poi/api/WorkbookGenerator;
+	public final fun report (Ljava/lang/Iterable;Lcom/wesleyhome/poi/api/report/ReportConfiguration;)V
+	public final fun report (Ljava/lang/Iterable;Ljava/lang/Class;)V
 	public final fun sheet (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/WorkbookSheet;
 	public final fun style (Ljava/lang/String;Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/Style;
 	public static synthetic fun style$default (Lcom/wesleyhome/poi/kotlin/WorkbookScope;Ljava/lang/String;Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/kotlin/Style;

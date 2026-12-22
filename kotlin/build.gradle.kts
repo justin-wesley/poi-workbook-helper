@@ -44,7 +44,7 @@ tasks.test {
 
 pitest {
     // Most of what survives are null checks that the Kotlin compiler adds, and lambdas that return Unit or null.
-    mutationThreshold = 77
+    mutationThreshold = 82
 }
 
 tasks.jacocoTestCoverageVerification {

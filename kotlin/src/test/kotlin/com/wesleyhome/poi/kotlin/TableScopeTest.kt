@@ -142,4 +142,57 @@ class TableScopeTest {
         assertThatIllegalStateException().isThrownBy { sheetWith { table { header("a", "b"); row { cell(1) { span(2) } } } } }
             .withMessage("A table cannot have merged cells")
     }
+
+    @Test
+    fun `headers are the same if they are to Excel`() {
+        assertThatIllegalArgumentException().isThrownBy { sheetWith { table { header("Straße", "STRASSE") } } }.withMessage("The table already has a column 'STRASSE'")
+        val sheet = sheetWith { table { header("a", "Straße", "caf\u00e9"); row { cells(1, 2, 3) }; totals { sum("STRASSE"); sum("CAFE\u0301") } } }
+        assertThat(listOf("B3", "C3").map(sheet::calculate)).containsExactly(2.0, 3.0)
+    }
+
+    @Test
+    fun `a label and a total for the same column are refused in their line`() {
+        fun refused(block: TableScope.() -> Unit) {
+            var reached = false
+            assertThatIllegalArgumentException().isThrownBy { sheetWith { table { header("Amount", "b"); block(); reached = true } } }
+                .withMessage("The column 'amount' cannot have both a label and a total. Use label(...) with another column")
+            assertThat(reached).isFalse()
+        }
+
+        refused { totals("Total") { sum("amount") } }
+        refused { totals("Total") { formula("amount", "1") } }
+        refused { totals { sum("Amount"); label("amount", "Total") } }
+        val sheet = sheetWith { table { header("Amount", "b"); row { cells(1, 2) }; totals { sum("Amount"); average("Amount"); label("b", "x"); label("b", "Mean") } } }
+        assertThat(sheet["A3"]!!.cellFormula).startsWith("SUBTOTAL(101,")
+        assertThat(sheet["B3"]!!.stringCellValue).isEqualTo("Mean")
+    }
+
+    @Test
+    fun `a table that fails is not left open`() {
+        val workbook = workbook {
+            sheet("A") {
+                assertThatIllegalArgumentException().isThrownBy { table("A1") { header("a"); row { cell(1) } } }
+                runCatching { table { header("b"); error("stop") } }
+                row { cell("next") }
+                table("Good") { header("c") }
+            }
+        }.reopen()
+
+        assertThat(workbook.getSheet("A").contents()).isEqualTo(mapOf("A1" to "a", "A2" to "1.0", "A3" to "b", "A4" to "next", "A5" to "c"))
+        assertThat(workbook.getSheet("A").table.name).isEqualTo("Good")
+    }
+
+    @Test
+    fun `a table that has ended is refused`() {
+        lateinit var table: TableScope
+        lateinit var failed: TableScope
+        sheetWith {
+            table { table = this; header("a") }
+            runCatching { table { failed = this; error("stop") } }
+        }
+
+        for (late in listOf<() -> Unit>({ table.row { } }, { table.totals("Total") }, { failed.header("a") })) {
+            assertThatIllegalStateException().isThrownBy(late).withMessage("The table has ended already")
+        }
+    }
 }

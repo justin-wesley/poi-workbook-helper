@@ -3,21 +3,24 @@
 package com.wesleyhome.poi.kotlin
 
 import com.wesleyhome.poi.api.Banding
-import com.wesleyhome.poi.api.DefaultTableConfiguration
+import com.wesleyhome.poi.api.CellNameHelper
 import com.wesleyhome.poi.api.PrintSetup
 import com.wesleyhome.poi.api.SheetGenerator
 import com.wesleyhome.poi.api.TableStyle
 import com.wesleyhome.poi.api.Validation
+import com.wesleyhome.poi.api.WorkbookType
+import org.apache.poi.ss.SpreadsheetVersion
 import java.util.BitSet
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind.EXACTLY_ONCE
 import kotlin.contracts.contract
 
 /**
- * A sheet. Every [row] and [table] goes below the last one, wherever other cells are.
+ * A sheet. Every [row] and [table] goes below the last one, wherever cells with an address are.
  *
- * @property generator the Java API, for what this one does not cover. Its rows and columns count from 0. This one does not know
- * of rows that are added there: use [skipRows] to go on below them.
+ * Reports on the same sheet count as well, and so do rows that are added through the [generator] below all others.
+ *
+ * @property generator the Java API, for what this one does not cover. Its rows and columns count from 0.
  */
 @WorkbookDsl
 public class SheetScope internal constructor(
@@ -25,15 +28,21 @@ public class SheetScope internal constructor(
     public val generator: SheetGenerator,
     internal val sheet: WorkbookSheet,
 ) {
-    private var nextRow = 0
+    /** Where the next block goes, if nothing else has added rows. See [nextRow]. */
+    private var rowAfterBlocks = 0
 
-    /** The columns that are taken, by the number of the row. */
-    private val taken = HashMap<Int, BitSet>()
+    /** The last row with anything from these blocks, also with cells at an address. */
+    private var lastOwnRow = -1
+    private val limits = if (generator.workbookType == WorkbookType.EXCEL_BIN) SpreadsheetVersion.EXCEL97 else SpreadsheetVersion.EXCEL2007
+
+    /** The columns that these blocks have taken, by the number of the row. */
+    private val takenColumns = HashMap<Int, BitSet>()
 
     /** Leaves rows free before the next row or table. */
     public fun skipRows(count: Int = 1) {
-        require(count >= 0) { "Cannot skip $count rows" }
-        nextRow += count
+        val row = nextRow()
+        require(count in 0..limits.maxRows - row) { "Cannot skip $count rows" }
+        rowAfterBlocks = row + count
     }
 
     /**
@@ -44,7 +53,11 @@ public class SheetScope internal constructor(
     public fun row(from: String = "A", block: RowScope.() -> Unit) {
         contract { callsInPlace(block, EXACTLY_ONCE) }
         val column = columnIndex(from)
-        RowScope(this, generator.row(nextRow++), column, tableEnd = null).block()
+        val row = nextRow()
+        checkFits(row, column, 1)
+        rowAfterBlocks = row + 1
+        lastOwnRow = maxOf(lastOwnRow, row)
+        RowScope(this, generator.row(row), column, tableEnd = null).block()
     }
 
     /**
@@ -62,9 +75,17 @@ public class SheetScope internal constructor(
         at(address).write({ withFormula(formula) }, styles, block)
 
     private fun at(address: String): CellScope {
-        val generator = generator.cell(address)
-        take(generator.rowNum(), generator.columnNum(), 1)
-        return CellScope(this, generator, inTable = false)
+        val (row, column) = CellNameHelper.parse(address).let { it.row to it.column }
+        // Before this cell hides the last row of a report.
+        rowAfterBlocks = nextRow()
+        take(row, column, 1)
+        return CellScope(this, generator.cell(row, column), inTable = false)
+    }
+
+    /** Where the next block goes: below the last one, and below the rows that reports and the Java API have added. */
+    private fun nextRow(): Int {
+        val rowBelowAll = generator.rowBelowAll
+        return if (rowBelowAll > lastOwnRow + 1) maxOf(rowAfterBlocks, rowBelowAll) else rowAfterBlocks
     }
 
     /**
@@ -79,9 +100,14 @@ public class SheetScope internal constructor(
      */
     public fun table(name: String? = null, style: TableStyle? = null, from: String = "A", block: TableScope.() -> Unit) {
         contract { callsInPlace(block, EXACTLY_ONCE) }
-        val table = TableScope(this, nextRow, columnIndex(from))
-        table.block()
-        nextRow = table.end(DefaultTableConfiguration(style, table.totals, name))
+        val table = TableScope(this, nextRow(), columnIndex(from))
+        try {
+            table.block()
+            table.end(style, name)
+        } finally {
+            table.close()
+            rowAfterBlocks = table.nextRow
+        }
     }
 
     /** Keeps rows at the top and columns on the left in view while the others scroll. It replaces an earlier call. */
@@ -125,13 +151,26 @@ public class SheetScope internal constructor(
     /** The address as a formula in the sheet whose block is running needs it. */
     internal fun fromCurrentSheet(address: String): String = if (workbook.currentSheet === this) address else ref(address)
 
-    /** Fails if one of the cells was written before. */
-    internal fun take(row: Int, column: Int, width: Int) {
-        val columns = taken.getOrPut(row, ::BitSet)
-        val occupied = columns.nextSetBit(column)
-        check(occupied < 0 || occupied >= column + width) {
-            "${addressOf(row, occupied)} on sheet '${sheet.name}' is taken already. Use skipRows or another address"
+    private fun columnIndex(letters: String): Int = com.wesleyhome.poi.kotlin.columnIndex(letters).also { checkFits(0, it, 1) }
+
+    private fun checkFits(row: Int, column: Int, width: Int) {
+        require(row < limits.maxRows && width <= limits.maxColumns - column) {
+            "${addressOf(row, if (row < limits.maxRows) maxOf(column, limits.maxColumns) else column)} is outside the sheet, which ends at ${addressOf(limits.lastRowIndex, limits.lastColumnIndex)}"
         }
+    }
+
+    internal fun columnsFrom(column: Int) = limits.maxColumns - column
+
+    /** Fails if one of the cells was written before, or is outside the sheet. */
+    internal fun take(row: Int, column: Int, width: Int) {
+        checkFits(row, column, width)
+        lastOwnRow = maxOf(lastOwnRow, row)
+        val columns = takenColumns.getOrPut(row, ::BitSet)
+        val occupied = columns.nextSetBit(column)
+        check(occupied < 0 || occupied >= column + width) { taken(row, occupied) }
         columns.set(column, column + width)
     }
+
+    internal fun taken(row: Int, column: Int) =
+        "${addressOf(row, column)} on sheet '${sheet.name}' is taken already. Use skipRows or another address"
 }

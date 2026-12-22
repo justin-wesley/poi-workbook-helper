@@ -2,6 +2,7 @@ package com.wesleyhome.poi.kotlin
 
 import com.wesleyhome.poi.api.Banding
 import com.wesleyhome.poi.api.Validation
+import com.wesleyhome.poi.api.WorkbookType
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import org.assertj.core.api.Assertions.assertThatIllegalStateException
@@ -118,13 +119,66 @@ class SheetScopeTest {
     }
 
     @Test
-    fun `rows of the Java API need skipRows`() {
-        val sheet = sheetWith {
-            generator.cell("A1").havingValue("java")
-            skipRows()
-            row { cell("kotlin") }
-        }
+    fun `rows of the Java API at the end of the sheet count`() {
+        val sheet = workbook {
+            generator.sheet("A").cell("A2").havingValue("java")
+            sheet("A") {
+                row { cell("kotlin") }
+                generator.nextRow().cell(0).havingValue("java")
+                skipRows()
+                row { cell("kotlin") }
+            }
+            generator.sheet("A").cell("A7").havingValue("java")
+            sheet("A") { table { header("a") } }
+        }.reopen().getSheetAt(0)
 
-        assertThat(sheet.contents()).isEqualTo(mapOf("A1" to "java", "A2" to "kotlin"))
+        assertThat(sheet.contents())
+            .isEqualTo(mapOf("A2" to "java", "A3" to "kotlin", "A4" to "java", "A6" to "kotlin", "A7" to "java", "A8" to "a"))
+    }
+
+    @Test
+    fun `a cell of the Java API cannot be written again`() {
+        assertThatIllegalStateException().isThrownBy { sheetWith { generator.cell("B1").havingValue("java"); cell("B1", 1) } }
+            .withMessageStartingWith("B1 on sheet 'Test' is taken already")
+        assertThatIllegalStateException().isThrownBy { sheetWith { row { generator.cell(1).havingValue("java"); cells(1, 2) } } }
+            .withMessageStartingWith("B1 on sheet 'Test' is taken already")
+    }
+
+    @Test
+    fun `places outside the sheet are refused where they are`() {
+        fun refused(message: String, type: WorkbookType = WorkbookType.EXCEL_OPEN, block: SheetScope.() -> Unit) =
+            assertThatIllegalArgumentException().isThrownBy { workbook(type) { sheet("Test", block) } }.withMessage(message)
+
+        val end = "is outside the sheet, which ends at XFD1048576"
+        refused("XFE1 $end") { row(from = "XFE") { } }
+        refused("XFE1 $end") { hide("XFE") }
+        refused("XFE1 $end") { autosize("XFE") }
+        refused("XFE1 $end") { row(from = "XFD") { cells(1, 2) } }
+        refused("XFE1 $end") { row { cell(1) { span(Int.MAX_VALUE) } } }
+        refused("XFE1 $end") { table(from = "XFD") { header("a", "b") } }
+        refused("A1048577 $end") { skipRows(1_048_576); row { } }
+        refused("Cannot skip 2147483647 rows") { row { }; skipRows(Int.MAX_VALUE) }
+        refused("Cannot skip 1048577 rows") { skipRows(1_048_577) }
+        refused("Cannot skip 1048576 rows") { row { }; skipRows(1_048_576) }
+        refused("Cannot skip 16384 cells") { row { cell(1); skip(16_384) } }
+        refused("IW1 is outside the sheet, which ends at IV65536", WorkbookType.EXCEL_BIN) { cell("IW1", 1) }
+        refused("A65537 is outside the sheet, which ends at IV65536", WorkbookType.EXCEL_BIN) { cell("A65537", 1) }
+    }
+
+    @Test
+    fun `the last places of a sheet can be used`() {
+        val sheet = sheetWith { skipRows(1_048_575); row { skip(16_382); cells(1, 2); skip(0) }; cell("XFD1", 3) }
+
+        assertThat(sheet.contents()).containsOnlyKeys("XFD1", "XFC1048576", "XFD1048576")
+    }
+
+    @Test
+    fun `a sheet that got another name goes on`() {
+        val workbook = workbook {
+            sheet("Old") { row { cell(1) }; generator.withSheetName("New"); table { header("a") } }
+            sheet("New") { row { cell(2) } }
+        }.reopen()
+
+        assertThat(workbook.getSheet("New").contents()).containsOnlyKeys("A1", "A2", "A4")
     }
 }

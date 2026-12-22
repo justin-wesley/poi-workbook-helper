@@ -230,14 +230,15 @@ fun writeSales(file: Path) {
   `cell("H1", "Best sale")` and `autosize("A", "B")`.
 - **Every row and table goes below the last one**, also after a cell at an address. A cell that is written twice throws.
 - **`cell` and `formula` return where the cell is**, for the text of a formula. On another sheet, its name comes with it:
-  `$rate` above becomes `Rates!B1`.
+  `$rate` above becomes `Rates!B1`. Two of them make a range, as in `formula("SUM(${first..last})")`.
 - **Tables start with their `header`**, and `totals` refer to its texts. A wrong one throws in the line where it is.
-- **Reports take data classes**: `reports { report(orders) }.writeTo(file)`. The class needs `@Report`, and the properties
-  `@ReportColumn val name: String`. A `@JvmRecord data class` needs neither.
-- **Pass the value inside a value class** to a cell, as in `cell(price.cents)`. The object itself is refused. Unsigned numbers work
-  in cells, but not in reports, where large ones become negative.
+- **`report(orders)` adds a report** on a data class, with a column for each property in its constructor. It goes to the sheet
+  with the name of the class, and a `sheet` block with that name goes on below it. Annotations change the columns, as in
+  `@ReportColumn(numberFormat = "0.0") val weight: Double`. Then only the properties that have one are columns.
+- **Pass the value inside a value class** to a cell, as in `cell(price.cents)`. The object itself is refused. Unsigned numbers
+  work in cells, but a data class with one needs a function with `@ReportColumn` that returns it as another type.
 - **`generator` is the Java API** of a workbook, sheet, row or cell, for everything else. There rows and columns count from 0.
-  The blocks do not know what is written that way, so call `skipRows()` for each row to go on below it.
+  Rows that it adds at the end of a sheet count for the blocks as well.
 
 ## File formats
 

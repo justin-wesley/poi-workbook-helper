@@ -1,7 +1,9 @@
 package com.wesleyhome.poi.kotlin
 
+import com.wesleyhome.poi.api.BuiltInStyles
 import com.wesleyhome.poi.api.WorkbookType
 import org.apache.poi.hssf.usermodel.HSSFWorkbook
+import org.apache.poi.ss.usermodel.HorizontalAlignment
 import org.apache.poi.xssf.streaming.SXSSFWorkbook
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatIllegalArgumentException
@@ -81,5 +83,27 @@ class WorkbookScopeTest {
         }.reopen()
 
         assertThat(workbook.getSheet("B")["A1"]!!.numericCellValue).isEqualTo(2.0)
+    }
+
+    @Test
+    fun `a style that the workbook has already is refused`() {
+        for (name in listOf("CURRENCY", "DATE", "WRAPPED_TEXT", "URL", BuiltInStyles.alignment(HorizontalAlignment.LEFT))) {
+            assertThatIllegalArgumentException().isThrownBy { workbook { style(name) { bold() } } }.withMessage("The workbook already has a style '$name'")
+        }
+        assertThatIllegalArgumentException().isThrownBy {
+            workbook { generator.cellStyler().withBoldFont().`as`("java"); style("java") { italic() } }
+        }.withMessage("The workbook already has a style 'java'")
+    }
+
+    @Test
+    fun `a style whose block failed can be defined again`() {
+        val sheet = workbook {
+            runCatching { style("head") { bold(); error("stop") } }
+            val head = style("head") { italic() }
+            sheet("A") { row { cell(1, head) } }
+        }.reopen().getSheetAt(0)
+
+        val font = sheet.workbook.getFontAt(sheet["A1"]!!.cellStyle.fontIndex)
+        assertThat(listOf(font.bold, font.italic)).containsExactly(false, true)
     }
 }

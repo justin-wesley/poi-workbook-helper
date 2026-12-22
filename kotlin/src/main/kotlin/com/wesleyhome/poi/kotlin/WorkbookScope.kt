@@ -5,6 +5,8 @@ package com.wesleyhome.poi.kotlin
 import com.wesleyhome.poi.api.SheetGenerator
 import com.wesleyhome.poi.api.WorkbookGenerator
 import com.wesleyhome.poi.api.WorkbookType
+import com.wesleyhome.poi.api.report.ReportConfiguration
+import com.wesleyhome.poi.api.report.ReportGenerator
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind.EXACTLY_ONCE
 import kotlin.contracts.contract
@@ -35,13 +37,12 @@ public fun workbook(type: WorkbookType = WorkbookType.EXCEL_OPEN, block: Workboo
 }
 
 /**
- * The sheets and named styles of a workbook.
+ * The sheets, reports and named styles of a workbook.
  *
  * @property generator the Java API, for what this one does not cover
  */
 @WorkbookDsl
 public class WorkbookScope internal constructor(public val generator: WorkbookGenerator) {
-    private val styleNames = HashSet<String>()
     private val sheets = HashMap<SheetGenerator, SheetScope>()
 
     /** The one whose block is running, or null. */
@@ -52,10 +53,10 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
      * Defines a named style for cells of this workbook.
      *
      * @param basedOn a style whose look this one starts from
-     * @throws IllegalArgumentException if there is one with this name already
+     * @throws IllegalArgumentException if there is one with this name already, also a built-in one such as `CURRENCY`
      */
     public fun style(name: String, basedOn: Style? = null, block: StyleScope.() -> Unit): Style {
-        require(styleNames.add(name)) { "The workbook already has a style '$name'" }
+        require(!generator.hasStyle(name)) { "The workbook already has a style '$name'" }
         val styler = generator.cellStyler().let { if (basedOn == null) it else it.usingStyle(nameOf(basedOn)) }
         StyleScope(styler).block()
         styler.`as`(name)
@@ -79,6 +80,35 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
             currentSheet = outer
         }
         return scope.sheet
+    }
+
+    /**
+     * Adds a report with a row for each of the [records], on the sheet that `@Report` names, or else one with the name of the
+     * class. If the sheet has rows already, it starts below all of them, with one free row between, whatever was skipped. A
+     * [sheet] block with that name goes on right below the report.
+     *
+     * The class can be a data class, whose columns are the properties in its constructor, or a record, or have `@Report`. As
+     * soon as one property has `@ReportColumn`, only those with it are columns. Write `@ReportColumn val name: String`, because
+     * with `@get:ReportColumn` the columns are sorted by name.
+     *
+     * An unsigned number or object of another value class in a data class needs a function with `@ReportColumn` that returns it
+     * as another type.
+     *
+     * @throws IllegalArgumentException if Excel could not open the report, an annotation is wrong, or the workbook is not an
+     * [EXCEL_OPEN][WorkbookType.EXCEL_OPEN] one, because the others have no tables
+     */
+    public inline fun <reified T : Any> report(records: Iterable<T>) {
+        report(records, T::class.java)
+    }
+
+    /** Adds a report on this class, see the function without it. */
+    public fun <T : Any> report(records: Iterable<T>, reportClass: Class<T>) {
+        ReportGenerator.into(generator).applyReport(records, reportClass)
+    }
+
+    /** Adds a report whose sheet, columns and look the configuration describes, see the function without it. */
+    public fun <T : Any> report(records: Iterable<T>, configuration: ReportConfiguration<T>) {
+        ReportGenerator.into(generator).applyReport(records, configuration)
     }
 
     internal fun nameOf(style: Style): String {

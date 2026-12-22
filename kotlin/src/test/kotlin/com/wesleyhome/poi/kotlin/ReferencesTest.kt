@@ -1,5 +1,7 @@
 package com.wesleyhome.poi.kotlin
 
+import com.wesleyhome.poi.api.Banding
+import com.wesleyhome.poi.api.Validation
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import org.junit.jupiter.api.Test
@@ -84,5 +86,41 @@ class ReferencesTest {
                 .withMessage("'$text' is not a column such as B")
         }
         assertThat(sheetWith { row(from = "b") { cell(1) } }.contents()).containsOnlyKeys("B1")
+    }
+
+    @Test
+    fun `a range of two cells works in formulas and validations of every sheet`() {
+        val workbook = workbook {
+            val first: CellRef
+            val last: CellRef
+            sheet("Costs 2026") {
+                row { first = cell(3) }
+                row { last = cell(4) }
+                row { formula("SUM(${first..last})") }
+                assertThat((first..last).absolute).isEqualTo("\$A\$1:\$A\$2")
+                banding("${first..last}", Banding.rows(rgb("#F2F2F2")))
+            }
+            sheet("Entry") {
+                row { formula("SUM(${first..last})"); formula("SUM(${(first..last).absolute})") }
+                validation("A2:A9", Validation.listFrom((first..last).absolute))
+            }
+        }.reopen()
+
+        assertThat(workbook.getSheet("Costs 2026")["A3"]!!.cellFormula).isEqualTo("SUM(A1:A2)")
+        val entry = workbook.getSheet("Entry")
+        assertThat(listOf("A1", "B1").map { entry[it]!!.cellFormula }).containsExactly("SUM('Costs 2026'!A1:A2)", "SUM('Costs 2026'!\$A\$1:\$A\$2)")
+        assertThat(entry.calculate("A1")).isEqualTo(7.0)
+        assertThat(entry.dataValidations.single().validationConstraint.formula1).isEqualTo("'Costs 2026'!\$A\$1:\$A\$2")
+    }
+
+    @Test
+    fun `a range across two sheets is refused`() {
+        workbook {
+            val here: CellRef
+            val there: CellRef
+            sheet("A") { row { here = cell(1) } }
+            sheet("B") { row { there = cell(1) } }
+            assertThatIllegalArgumentException().isThrownBy { here..there }.withMessage("A range cannot go from sheet 'A' to sheet 'B'")
+        }
     }
 }

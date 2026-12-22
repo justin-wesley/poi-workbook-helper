@@ -7,12 +7,10 @@ import com.wesleyhome.poi.api.TotalsRowFunction
 import com.wesleyhome.poi.api.Validation
 import com.wesleyhome.poi.api.WorkbookGenerator
 import com.wesleyhome.poi.api.report.ColumnType
-import com.wesleyhome.poi.api.report.ReportGenerator
 import com.wesleyhome.poi.api.report.annotations.CalculatedColumn
 import com.wesleyhome.poi.api.report.annotations.Report
 import com.wesleyhome.poi.api.report.annotations.ReportColumn
 import com.wesleyhome.poi.kotlin.CellRef
-import com.wesleyhome.poi.kotlin.reports
 import com.wesleyhome.poi.kotlin.rgb
 import com.wesleyhome.poi.kotlin.workbook
 import org.apache.poi.ss.usermodel.BorderStyle
@@ -69,7 +67,7 @@ fun invoice(items: List<Item>, discount: Double?): WorkbookGenerator = workbook 
         val net: CellRef
         row(from = "C") {
             cell("Net", sum)
-            net = formula("SUM(${amounts.first()}:${amounts.last()})", sum)
+            net = formula("SUM(${amounts.first()..amounts.last()})", sum)
         }
         if (discount != null) {
             row(from = "C") {
@@ -125,26 +123,34 @@ data class Order(
     val internalNote: String = "",
 )
 
-@JvmRecord
 data class Customer(val name: String, val city: String?)
 
-/** Reports on a data class with annotations and on a record without. */
-fun orders(orders: List<Order>, customers: List<Customer>): ReportGenerator = reports {
+/** Reports on data classes, one with annotations and one without, next to a sheet that uses them. */
+fun orders(orders: List<Order>, customers: List<Customer>): WorkbookGenerator = workbook {
     report(orders)
     report(customers)
+    sheet("Orders") {
+        skipRows()
+        row { cell("Prices without shipping") { italic() } }
+    }
+    sheet("Summary") {
+        row { cell("Orders"); formula("ROWS(Orders)") }
+        row { cell("Dollars"); formula("SUM(Orders[AMOUNT])") { currency() } }
+    }
 }
 
 /** A form: dropdowns, rules for what can be entered, and how it prints. */
 fun timesheet(people: List<String>): WorkbookGenerator = workbook {
     val head = style("head") { bold(); wrap(); background(IndexedColors.PALE_BLUE) }
 
-    val lists = sheet("Lists") {
-        people.forEach { row { cell(it) } }
+    val names = mutableListOf<CellRef>()
+    sheet("Lists") {
+        for (person in people) row { names += cell(person) }
     }
     sheet("Hours") {
         row { cells("Person", "Day", "Hours", "Kind of work", styles = listOf(head)) { width(18) } }
         freeze(rows = 1)
-        validation("A2:A200", Validation.listFrom(lists.ref("\$A\$1:\$A$${people.size}")))
+        validation("A2:A200", Validation.listFrom((names.first()..names.last()).absolute))
         validation("B2:B200", Validation.date().atLeast(LocalDate.of(2026, 1, 1)))
         validation("C2:C200", Validation.decimal().between(0.25, 12).withError("Hours", "Enter 0.25 to 12 hours."))
         validation("D2:D200", Validation.list("Project", "Support", "Vacation").refusingBlanks())

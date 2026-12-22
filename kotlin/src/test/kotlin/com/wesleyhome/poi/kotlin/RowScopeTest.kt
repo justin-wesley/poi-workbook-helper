@@ -6,6 +6,7 @@ import org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import org.assertj.core.api.Assertions.assertThatIllegalStateException
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.nio.file.Path
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.minutes
@@ -144,5 +145,34 @@ class RowScopeTest {
 
         assertThat(sheet.contents()).isEqualTo(mapOf("A1" to "1.0", "E1" to "java"))
         assertThat(sheet.workbook.getFontAt(sheet["A1"]!!.cellStyle.fontIndex).bold).isTrue()
+    }
+
+    @Test
+    fun `several values or none are refused as one`() {
+        fun refused(value: Any?, message: String) {
+            assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cell(value) } } }.withMessage(message)
+            assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cells(1, value) } } }.withMessage(message)
+            assertThatIllegalArgumentException().isThrownBy { sheetWith { cell("A1", value) } }.withMessage(message)
+        }
+
+        refused(arrayOf(1, 2), "A cell has one value, not an array. Use cells(*array)")
+        refused(intArrayOf(1, 2), "A cell has one value, not an array. Use cells(*array)")
+        refused(1..2, "A cell has one value, not an object of IntRange. Use cells(...) with a list")
+        refused(mapOf(1 to 2), "A cell has one value, not an object of SingletonMap. Use cells(...) with a list")
+        assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cells(sequenceOf(1, 2)) } } }.withMessageEndingWith("Use cells(...) with a list")
+        refused(Unit, "A kotlin.Unit has no text for a cell")
+        refused(Any(), "A java.lang.Object has no text for a cell")
+        assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cell({ 1 }) } } }.withMessageEndingWith("has no text for a cell")
+    }
+
+    @Test
+    fun `a path is a text`() {
+        assertThat(sheetWith { row { cell(Path.of("a")); cells(*arrayOf("b", "c")) } }.contents().values).containsExactly("a", "b", "c")
+    }
+
+    @Test
+    fun `a range as the value of a cell is refused`() {
+        assertThatIllegalArgumentException().isThrownBy { sheetWith { row { val one = cell(1); cell(one..one) } } }
+            .withMessage("A cell cannot have the cells A1:A1 as its value. Use a formula such as SUM(A1:A1)")
     }
 }
