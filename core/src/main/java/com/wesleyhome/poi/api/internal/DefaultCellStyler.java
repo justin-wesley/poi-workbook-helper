@@ -7,39 +7,28 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddress;
 
 import java.util.function.UnaryOperator;
-import java.util.stream.StreamSupport;
 
 public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> {
 
     private final CellStyleManager cellStyleManager;
     private CellStyleSpec currentCellStyle;
-    /** Whether the current style has a name. Changes then go to a new styler, so that others can start from this one. */
-    private boolean saved;
 
     DefaultCellStyler(CellStyleManager cellStyleManager) {
-        this(cellStyleManager, CellStyleSpec.EMPTY, false);
+        this(cellStyleManager, CellStyleSpec.EMPTY);
     }
 
-    private DefaultCellStyler(CellStyleManager cellStyleManager, CellStyleSpec cellStyle, boolean saved) {
+    DefaultCellStyler(CellStyleManager cellStyleManager, CellStyleSpec cellStyle) {
         this.cellStyleManager = cellStyleManager;
         this.currentCellStyle = cellStyle;
-        this.saved = saved;
-    }
-
-    static CellStyler ofSavedStyle(CellStyleManager cellStyleManager, CellStyleSpec cellStyle) {
-        return new DefaultCellStyler(cellStyleManager, cellStyle, true);
     }
 
     @Override
     public CellStyler reset() {
-        return new DefaultCellStyler(cellStyleManager);
+        return change(style -> CellStyleSpec.EMPTY);
     }
 
     @Override
     public CellStyler change(UnaryOperator<CellStyleSpec> change) {
-        if (saved) {
-            return new DefaultCellStyler(cellStyleManager, change.apply(currentCellStyle), false);
-        }
         this.currentCellStyle = change.apply(this.currentCellStyle);
         return this;
     }
@@ -52,7 +41,6 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
     @Override
     public CellStyler as(String cellStyleName) {
         cellStyleManager.saveStyle(cellStyleName, this.currentCellStyle);
-        this.saved = true;
         return this;
     }
 
@@ -68,10 +56,9 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
 
     @Override
     public CellStyler usingStyles(Iterable<String> styles) {
-        return StreamSupport.stream(styles.spliterator(), false)
-            .map(this::usingStyle)
-            .reduce(CellStyler::mergeWith)
-            .orElseGet(this::reset);
+        CellStyler combined = new DefaultCellStyler(cellStyleManager);
+        styles.forEach(style -> combined.mergeWith(usingStyle(style)));
+        return combined;
     }
 
     @Override
@@ -81,6 +68,6 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
 
     @Override
     public CellStyler mergeWith(CellStyler that) {
-        return new DefaultCellStyler(cellStyleManager, this.getCellStyle().merge(that.getCellStyle()), false);
+        return change(style -> style.merge(that.getCellStyle()));
     }
 }

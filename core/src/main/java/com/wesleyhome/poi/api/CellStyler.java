@@ -4,26 +4,30 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddress;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.function.*;
 import java.util.stream.Stream;
-import java.util.stream.StreamSupport;
 
 /**
  * Defines named styles, which cells use with {@link CellGenerator#usingStyle(String)}. Get one from
  * {@link WorkbookGenerator#generateStyles} or {@code cellStyler()}.
  *
  * <pre>{@code styles.withBoldFont().withFontSize(16).as("title");}</pre>
+ *
+ * <p>Every method that styles changes this styler and returns it. Only {@code usingStyle} and {@code usingStyles} return
+ * a new one.
  */
 public interface CellStyler extends Styleable<CellStyler> {
 
     /**
-     * Saves the styling so far as a style with this name, instead of any earlier one. Styling after this adds to a copy,
-     * so that another {@code as} saves a style that builds on this one.
+     * Saves the styling so far as a style with this name, instead of any earlier one. The styler goes on from there, so
+     * that another {@code as} saves a style that builds on this one, which stays as it was saved.
      */
     CellStyler as(String cellStyleName);
 
     /**
-     * Returns a styler that starts from a named style, which itself stays as it is.
+     * Returns a new styler that starts from a named style. Neither this styler nor the named style changes.
      *
      * @throws IllegalArgumentException if there is no such style
      */
@@ -54,13 +58,13 @@ public interface CellStyler extends Styleable<CellStyler> {
         return this;
     }
 
-    /** Returns a styler without any styling, to define another style with that has nothing from the last one. */
+    /** Removes all styling from this styler, to define another style that has nothing from the last one. */
     CellStyler reset();
 
     /** Returns the styling so far. */
     CellStyleSpec getCellStyle();
 
-    /** Returns the combination of both styles, in which the other one wins. */
+    /** Adds the styling of the other styler on top of this one. */
     CellStyler mergeWith(CellStyler that);
 
     /** Like {@link #usingStyle(String)} with several styles on top of each other, where the last one counts most. */
@@ -71,17 +75,14 @@ public interface CellStyler extends Styleable<CellStyler> {
         return usingStyles(Stream.concat(Stream.of(firstStyle), Stream.of(otherStyles)).toList());
     }
 
-    /** Calls the function for each value, after a {@link #reset()}. */
+    /** Calls the function for each value, each time with a new styler without any styling. */
     default <T> CellStyler applyEach(T[] values, BiConsumer<CellStyler, T> biConsumer) {
-        Stream.of(values)
-            .forEach(v-> biConsumer.accept(this.reset(), v));
-        return this;
+        return applyEach(Arrays.asList(values), biConsumer);
     }
 
-    /** Calls the function for each value, after a {@link #reset()}. */
+    /** Calls the function for each value, each time with a new styler without any styling. */
     default <T> CellStyler applyEach(Iterable<T> values, BiConsumer<CellStyler, T> biConsumer) {
-        StreamSupport.stream(values.spliterator(), false)
-            .forEach(v-> biConsumer.accept(this.reset(), v));
+        values.forEach(value -> biConsumer.accept(usingStyles(List.of()), value));
         return this;
     }
 }

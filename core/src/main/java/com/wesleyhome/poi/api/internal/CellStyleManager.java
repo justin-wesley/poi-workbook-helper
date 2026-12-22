@@ -36,7 +36,7 @@ public class CellStyleManager {
         if (style == null) {
             throw new IllegalArgumentException(String.format("The style '%s' does not exist in this workbook", styleName));
         }
-        return DefaultCellStyler.ofSavedStyle(this, style);
+        return new DefaultCellStyler(this, style);
     }
 
     /** Returns the named style, or null if there is no such style. */

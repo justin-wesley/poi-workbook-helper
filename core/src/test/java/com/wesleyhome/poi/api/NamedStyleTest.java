@@ -119,16 +119,16 @@ class NamedStyleTest {
     @Test
     void canBeTheStartOfSeveralStyles() {
         SheetGenerator generator = WorkbookGenerator.createSheet();
-        CellStyler saved = generator.cellStyler().reset().withBoldFont().as("saved");
-        for (CellStyler base : List.of(saved, generator.cellStyler().usingStyle("saved"))) {
-            base.withItalicFont().as("italic");
-            base.withUnderline().as("underlined");
+        CellStyler styles = generator.cellStyler();
+        styles.withBoldFont().as("saved");
+        styles.usingStyle("saved").withItalicFont().as("italic");
+        styles.usingStyle("saved").withUnderline().as("underlined");
 
-            assertThat(font(style(generator, "italic")).getUnderline()).isEqualTo(Font.U_NONE);
-            assertThat(font(style(generator, "underlined")).getItalic()).isFalse();
-            assertThat(font(style(generator, "underlined")).getBold()).isTrue();
-            assertThat(font(style(generator, "saved")).getItalic()).isFalse();
-        }
+        assertThat(font(style(generator, "italic")).getBold()).isTrue();
+        assertThat(font(style(generator, "italic")).getUnderline()).isEqualTo(Font.U_NONE);
+        assertThat(font(style(generator, "underlined")).getItalic()).isFalse();
+        assertThat(font(style(generator, "underlined")).getBold()).isTrue();
+        assertThat(font(style(generator, "saved")).getItalic()).isFalse();
     }
 
     /** Which of two merged styles set something. */
@@ -293,15 +293,56 @@ class NamedStyleTest {
         assertThat(font(style(generator, "combined")).getUnderline()).isEqualTo(Font.U_SINGLE);
         assertThat(font(style(generator, "bold")).getItalic()).isFalse();
     }
+
     @Test
     void isLeftAloneByChangesMadeAfterItWasSaved() {
-        CellStyler saved = WorkbookGenerator.createNewWorkbook().cellStyler().reset().withBoldFont().as("saved");
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        CellStyler styler = generator.cellStyler();
+        styler.withBoldFont();
+        styler.as("saved");
+        styler.withItalicFont();
+        styler.as("changed");
 
-        CellStyler changed = saved.withItalicFont();
+        assertThat(font(style(generator, "saved")).getBold()).isTrue();
+        assertThat(font(style(generator, "saved")).getItalic()).isFalse();
+        assertThat(font(style(generator, "changed")).getBold()).isTrue();
+        assertThat(font(style(generator, "changed")).getItalic()).isTrue();
+    }
 
-        assertThat(saved.getCellStyle().font().italic()).isNull();
-        assertThat(changed.getCellStyle().font().italic()).isTrue();
-        assertThat(changed.getCellStyle().font().bold()).isTrue();
+    @Test
+    void canBeDefinedInSeparateStatements() {
+        SheetGenerator generator = sheetWith(styles -> styles.withBackgroundColor(IndexedColors.RED).as("red"));
+        CellStyler styler = generator.cellStyler();
+        styler.withBoldFont();
+        styler.mergeWith(styler.usingStyle("red"));
+        styler.as("boldRed");
+        styler.reset();
+        styler.withItalicFont();
+        styler.as("italic");
+
+        assertThat(font(style(generator, "boldRed")).getBold()).isTrue();
+        assertThat(style(generator, "boldRed").getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex());
+        assertThat(font(style(generator, "italic")).getItalic()).isTrue();
+        assertThat(font(style(generator, "italic")).getBold()).isFalse();
+        assertThat(style(generator, "italic").getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+    }
+
+    @Test
+    void doesNotGetTheStylingOfAnEarlierValueOfAList() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        CellStyler styler = generator.cellStyler().withBoldFont();
+        styler.applyEach(List.of(HorizontalAlignment.LEFT, HorizontalAlignment.RIGHT), (style, alignment) -> {
+            if (alignment == HorizontalAlignment.LEFT) {
+                style.withItalicFont();
+            }
+            style.withHorizontalAlignment(alignment).as(alignment.name());
+        }).as("after");
+
+        assertThat(font(style(generator, "LEFT")).getItalic()).isTrue();
+        assertThat(font(style(generator, "LEFT")).getBold()).isFalse();
+        assertThat(font(style(generator, "RIGHT")).getItalic()).isFalse();
+        assertThat(font(style(generator, "after")).getBold()).isTrue();
+        assertThat(style(generator, "after").getAlignment()).isEqualTo(HorizontalAlignment.GENERAL);
     }
 
     @Test

@@ -243,6 +243,19 @@ styler.withBoldFont();
 styler.as("total");                // bold in both
 ```
 
+**`mergeWith` and `reset` change the styler**, as all styling does, and return it. In 1.6 they returned another one. To
+start several styles from the same one, call `usingStyle`, which returns a new styler.
+
+```java
+// 1.6
+base.mergeWith(red).as("baseRed");
+base.mergeWith(blue).as("baseBlue");
+// 2.0, where "baseBlue" would have what only "red" says as well
+base.as("base");
+base.usingStyle("base").mergeWith(red).as("baseRed");
+base.usingStyle("base").mergeWith(blue).as("baseBlue");
+```
+
 **Combined styles have no name.** 1.6 also saved `usingStyles(List.of("BOLD", "DATE"))` on the workbook's styler as
 `"DATE_BOLD"`. In 2.0, call `as("DATE_BOLD")` on the result.
 

@@ -27,6 +27,7 @@ covers these with examples, for code written for 1.6.
 - **`as(name)` saves exactly that name** (#2), without the name of the style that the cell or styler had before.
 - **`cellStyler()` returns a new styler every time**, so nothing carries over from one `generateStyles` to the next. Keep
   it in a variable to define a style in several steps.
+- **`reset()` and `mergeWith` change the styler** that they are called on, like all styling. They returned another one.
 - **A style name that does not exist throws**, in `createWorkbook()` for a cell and right away on `CellStyler`.
 - **Styling a cell returns the cell** and not a `CellStyler`, so that a value or `nextCell()` can follow.
 - **`isBold()` is `withBoldFont()`, and `withNumericStyle()` is `withNumericFormat()`** on cells.
