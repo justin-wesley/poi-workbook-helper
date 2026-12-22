@@ -7,14 +7,20 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
+import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -29,22 +35,21 @@ public final class WorkbookWriter {
     /** Writes and closes the workbook. A file that is already there is replaced only when the new one is complete. */
     public static void write(Workbook workbook, Path file) throws IOException {
         try (workbook) {
-            Path target = followLinks(file);
-            check(file, target);
-            if (Files.exists(target) && !Files.isRegularFile(target)) {
-                // A device or a pipe, such as /dev/stdout, which must not be replaced by a file.
-                try (OutputStream out = Files.newOutputStream(target)) {
+            if (Files.exists(file) && !Files.isRegularFile(file) && !Files.isDirectory(file)) {
+                // A device or a pipe, such as /dev/stdout. It must not be replaced, and its links need not lead to a path.
+                try (OutputStream out = Files.newOutputStream(file)) {
                     save(workbook, out);
                 }
                 return;
             }
+            Path target = followLinks(file);
+            check(file, target);
             // Not Files.createTempFile, whose files only their owner can read.
             Path temporary = target.resolveSibling("~" + UUID.randomUUID() + ".tmp");
             try {
-                try (OutputStream out = Files.newOutputStream(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                try (OutputStream out = create(temporary, target, file)) {
                     save(workbook, out);
                 }
-                copyPermissions(target, temporary);
                 replace(temporary, target, file);
             } catch (Throwable e) {
                 deleteAfter(e, temporary);
@@ -127,6 +132,9 @@ public final class WorkbookWriter {
         for (int i = 0; i < MAX_LINKS && Files.isSymbolicLink(target); i++) {
             target = target.resolveSibling(Files.readSymbolicLink(target));
         }
+        if (Files.isSymbolicLink(target)) {
+            throw new FileSystemLoopException(file.toString());
+        }
         return target;
     }
 
@@ -144,11 +152,35 @@ public final class WorkbookWriter {
         }
     }
 
-    private static void copyPermissions(Path from, Path to) throws IOException {
-        PosixFileAttributeView view = Files.getFileAttributeView(to, PosixFileAttributeView.class);
-        if (view != null && Files.exists(from)) {
-            view.setPermissions(Files.getPosixFilePermissions(from));
+    /** Creates the temporary file with the permissions of the target, so that nobody else can read it in the meantime. */
+    private static OutputStream create(Path temporary, Path target, Path file) throws IOException {
+        try {
+            if (!Files.exists(target) || !hasPermissions(target)) {
+                return Files.newOutputStream(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            }
+            Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(target);
+            // The owner of the target may not be allowed to write to it, but the owner of this file has to open it.
+            Set<PosixFilePermission> untilOpen = EnumSet.of(PosixFilePermission.OWNER_WRITE);
+            untilOpen.addAll(permissions);
+            Files.createFile(temporary, PosixFilePermissions.asFileAttribute(untilOpen));
+            OutputStream out = Files.newOutputStream(temporary, StandardOpenOption.WRITE);
+            try {
+                // The umask may have removed some. File systems without permissions of their own refuse any change.
+                if (!Files.getPosixFilePermissions(temporary).equals(permissions)) {
+                    Files.setPosixFilePermissions(temporary, permissions);
+                }
+            } catch (Throwable e) {
+                out.close();
+                throw e;
+            }
+            return out;
+        } catch (FileSystemException e) {
+            throw clearer(e, file, "a temporary file could not be created in its directory: " + reason(e));
         }
+    }
+
+    private static boolean hasPermissions(Path file) {
+        return Files.getFileAttributeView(file, PosixFileAttributeView.class) != null;
     }
 
     private static void replace(Path temporary, Path target, Path file) throws IOException {
@@ -159,11 +191,31 @@ public final class WorkbookWriter {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (FileSystemException e) {
-            FileSystemException clearer = new FileSystemException(file.toString(), null,
-                "the file could not be replaced. It may be open in another program, such as Excel");
-            clearer.initCause(e);
-            throw clearer;
+            // Windows has no exception of its own for a file that is in use, and gives the reason in the user's language.
+            boolean unclear = e.getClass() == FileSystemException.class && !hasPermissions(target);
+            boolean maybeInUse = Files.exists(target) && (e instanceof AccessDeniedException || unclear);
+            throw clearer(e, file, "the file could not be written: " + reason(e)
+                + (maybeInUse ? ". It may be open in another program, such as Excel" : ""));
         }
+    }
+
+    /** The same failure with the name that the caller gave instead of that of the temporary file. */
+    private static FileSystemException clearer(FileSystemException e, Path file, String message) {
+        FileSystemException clearer = e instanceof AccessDeniedException ? new AccessDeniedException(file.toString(), null, message)
+            : new FileSystemException(file.toString(), null, message);
+        clearer.initCause(e);
+        return clearer;
+    }
+
+    private static String reason(FileSystemException e) {
+        if (e.getReason() != null) {
+            return e.getReason().strip();
+        }
+        if (e instanceof FileAlreadyExistsException) {
+            // Even though it should be replaced, as for the device NUL of Windows.
+            return "something has this name that is not a file";
+        }
+        return e instanceof AccessDeniedException ? "access is denied" : e.getClass().getSimpleName();
     }
 
     private static void deleteAfter(Throwable failure, Path file) {
