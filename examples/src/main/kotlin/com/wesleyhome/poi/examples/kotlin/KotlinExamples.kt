@@ -50,7 +50,7 @@ fun invoice(items: List<Item>, discount: Double?): WorkbookGenerator = workbook 
 
     sheet("Invoice") {
         row { height(30); cell("Invoice 2026-017", title) { span(4) } }
-        row { cell(LocalDate.of(2026, 12, 22)) { date(); align(HorizontalAlignment.LEFT) } }
+        row { cell(LocalDate.of(2026, 12, 22)) { align(HorizontalAlignment.LEFT) } }
         skipRows()
         row { cells("Item", "Quantity", "Price", "Amount", styles = listOf(head)) }
 
@@ -90,7 +90,7 @@ fun sales(sales: List<Sale>): WorkbookGenerator = workbook {
             for (sale in sales) {
                 row {
                     cell(sale.region)
-                    cell(sale.date) { date() }
+                    cell(sale.date)
                     cell(sale.units)
                     cell(sale.price) { currency() }
                     formula("[@Units]*[@Price]") { currency() }

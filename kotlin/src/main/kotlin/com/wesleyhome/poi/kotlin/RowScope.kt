@@ -42,6 +42,11 @@ public class RowScope internal constructor(
      *
      * Numbers, dates, booleans and links stay what they are, and most other objects become their text.
      *
+     * Unless a style has a number format, dates look like 1/15/26, 1/15/26 13:45 or 13:45, depending on the type of the value.
+     * An `Instant` of Java or Kotlin becomes a text such as 2026-01-15T13:45:00Z, because its date depends on the time zone.
+     * Use `instant.atZone(zone)`, for one of Kotlin after `toJavaInstant()`. A Kotlin `Duration` is an object of a value class, so
+     * pass for example `duration.toDouble(DurationUnit.HOURS)`.
+     *
      * @throws IllegalArgumentException for a list or array, which needs [cells], for an object of a value class, where you
      * can pass what is in it, and for an object without a text of its own
      */
