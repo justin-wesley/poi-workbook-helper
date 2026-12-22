@@ -45,6 +45,21 @@ final class StyleExamples {
             .createWorkbook();
     }
 
+    /** Existing styles can be combined into a new one, which gets a name of its own and leaves them as they are. */
+    static Workbook combinedStyles() {
+        return WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styles -> {
+                styles.reset().withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note");
+                styles.reset().withFontColor(IndexedColors.RED).withBoldFont().as("urgent");
+                styles.usingStyles(List.of("note", "urgent")).withUnderline().as("urgentNote");
+            })
+            .sheet("Combined styles")
+            .nextCell().havingValue("Note").usingStyle("note")
+            .nextRow().nextCell().havingValue("Urgent").usingStyle("urgent")
+            .nextRow().nextCell().havingValue("Urgent note").usingStyle("urgentNote")
+            .createWorkbook();
+    }
+
     /** Styling set on a cell changes that cell only, on top of its named style. */
     static Workbook inlineStyles() {
         SheetGenerator sheet = WorkbookGenerator.createNewWorkbook()

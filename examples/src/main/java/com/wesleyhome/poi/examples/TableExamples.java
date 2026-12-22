@@ -40,6 +40,16 @@ final class TableExamples {
         return sheet.createWorkbook();
     }
 
+    /** A table can go without the colors, and keep its filter buttons. */
+    static Workbook tableWithoutStyle() {
+        return WorkbookGenerator.createSheet("Plain table")
+            .startTable().havingValue("Fruit")
+            .nextRow().nextCell().havingValue("Apple")
+            .nextRow().nextCell().havingValue("Pear")
+            .endTable(style(TableStyle.NONE))
+            .createWorkbook();
+    }
+
     private static DefaultTableConfiguration style(TableStyle style) {
         return DefaultTableConfiguration.builder().tableStyle(style).build();
     }

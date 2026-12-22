@@ -1,6 +1,14 @@
 # poi-workbook-helper
 
-#### Only supports open xml formats (XLSX files)
+Creates Excel workbooks with fluent builders, or from annotated classes, on top of Apache POI.
+
+| `WorkbookType` | File | Notes |
+| --- | --- | --- |
+| `EXCEL_OPEN` (default) | `.xlsx` | Supports everything. |
+| `EXCEL_STREAM` | `.xlsx` | POI keeps only the latest rows in memory. Tables are left out. |
+| `EXCEL_BIN` | `.xls` | The format of Excel 97 to 2003. Tables are left out. |
+
+Annotated reports always use `EXCEL_OPEN`.
 
 ## Building
 
@@ -10,5 +18,5 @@ Needs a JDK 17 or newer to start Gradle, which downloads JDK 17 for the build it
 ./gradlew build
 ```
 
-This also runs the [examples](examples/src/main/java/com/wesleyhome/poi/examples/Examples.java), which write their
+This also runs the [examples](examples/src/main/java/com/wesleyhome/poi/examples), which write their
 workbooks to `examples/build/workbooks`.

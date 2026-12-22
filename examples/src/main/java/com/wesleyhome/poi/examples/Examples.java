@@ -30,6 +30,7 @@ public final class Examples {
         save(ValueExamples.formulas(), directory.resolve("formulas.xlsx"));
         save(ValueExamples.addressedCells(), directory.resolve("addressed-cells.xlsx"));
         save(StyleExamples.namedStyles(), directory.resolve("named-styles.xlsx"));
+        save(StyleExamples.combinedStyles(), directory.resolve("combined-styles.xlsx"));
         save(StyleExamples.inlineStyles(), directory.resolve("inline-styles.xlsx"));
         save(StyleExamples.styleFromACell(), directory.resolve("style-from-a-cell.xlsx"));
         save(StyleExamples.bordersAndMergedCells(), directory.resolve("borders-and-merged-cells.xlsx"));
@@ -39,6 +40,7 @@ public final class Examples {
         save(LayoutExamples.sheetsAndRowsFromData(), directory.resolve("sheets-and-rows-from-data.xlsx"));
         save(TableExamples.table(), directory.resolve("table.xlsx"));
         save(TableExamples.twoTables(), directory.resolve("two-tables.xlsx"));
+        save(TableExamples.tableWithoutStyle(), directory.resolve("table-without-style.xlsx"));
         save(FormatExamples.xls(), directory.resolve("old-format.xls"));
         save(FormatExamples.streaming(), directory.resolve("streaming.xlsx"));
         save(ReportColumnExamples.columnTypes(), directory.resolve("report-column-types.xlsx"));
