@@ -1,0 +1,47 @@
+name: Build Gradle project
+
+on:
+  push:
+    branches:
+      - 'master'
+
+permissions:
+  contents: read
+
+# One at a time, so that the latest commit is the last one to publish.
+concurrency:
+  group: build-main
+  cancel-in-progress: false
+
+jobs:
+  build-snapshot-gradle-project:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project sources
+        uses: actions/checkout@v7
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'corretto'
+          cache: 'gradle'
+      - name: Run build with Gradle Wrapper
+        run: ./gradlew build javadoc --no-daemon
+      - name: Detect snapshot version
+        id: version
+        run: |
+          VERSION="$(grep '^version=' gradle.properties | cut -d'=' -f2)"
+          if [[ "${VERSION}" == *-SNAPSHOT ]]; then
+            echo "is_snapshot=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_snapshot=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish SNAPSHOT artifacts to Maven Central
+        if: steps.version.outputs.is_snapshot == 'true'
+        # Only this step gets the secrets.
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew :poi-workbook-helper:publishToMavenCentral --no-daemon

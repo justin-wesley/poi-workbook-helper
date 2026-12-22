@@ -10,6 +10,25 @@ Creates Excel workbooks with fluent builders, or from annotated classes, on top 
 
 Annotated reports always use `EXCEL_OPEN`.
 
+## Snapshots
+
+Every change on `master` publishes a snapshot to Maven Central's snapshot repository, which has to be added by name:
+
+```kotlin
+repositories {
+    mavenCentral()
+    maven("https://central.sonatype.com/repository/maven-snapshots/") {
+        mavenContent { snapshotsOnly() }
+    }
+}
+
+dependencies {
+    implementation("com.wesleyhome.poi:poi-workbook-helper:2.0.0-SNAPSHOT")
+}
+```
+
+The API still changes between snapshots.
+
 ## Building
 
 Needs a JDK 17 or newer to start Gradle, which downloads JDK 17 for the build itself if it is missing.

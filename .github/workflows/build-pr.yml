@@ -1,16 +1,14 @@
-name: Build
+name: Build pull request
 
+# For every base branch, so that pull requests that build on each other are checked too.
 on:
-  push:
-    branches:
-      - 'master'
   pull_request:
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -26,7 +24,7 @@ jobs:
           distribution: 'corretto'
           cache: 'gradle'
       - name: Run build with Gradle Wrapper
-        run: ./gradlew build --no-daemon
+        run: ./gradlew build javadoc --no-daemon
       - name: Keep reports and example workbooks
         if: always()
         uses: actions/upload-artifact@v7
