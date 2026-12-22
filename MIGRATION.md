@@ -271,8 +271,9 @@ other.usingStyle("mine_total"); // 1.6
 other.usingStyle("mine");       // 2.0
 ```
 
-**`cellStyler()` returns a new styler every time**, and `generateStyles` passes a new one to its function. In 1.6 the workbook had only one, so what
-was not yet saved with `as`, or came before the first `reset()`, ended up in the next style as well. A `reset()` at the
+**`cellStyler()` returns a new styler every time**, and `generateStyles` passes a new one to its function.
+In 1.6 the workbook had only one, so what was not yet saved with `as`, or came before the first `reset()`, ended up in
+the next style as well. A `reset()` at the
 start does no harm, but is not needed any more. Keep the styler in a variable to define a style in several steps.
 
 ```java
