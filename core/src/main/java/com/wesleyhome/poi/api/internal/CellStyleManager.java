@@ -14,25 +14,58 @@ import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** The named styles of one workbook generator, and the POI styles made from them for the workbooks being created. */
+/**
+ * The named styles of a workbook generator or of one report in it, and the POI styles made from them for the workbooks
+ * being created. The POI styles are shared by the whole generator, because a workbook can hold only so many.
+ */
 public class CellStyleManager {
 
+    /** What the names are valid in, for messages. */
+    private final String owner;
     private final Map<String, CellStyleSpec> namedStyles = new HashMap<>();
-    private final Map<List<String>, List<String>> styleNames = new HashMap<>();
+    private final Map<List<String>, List<String>> styleNames;
     // By index, because a CellStyle refers to its workbook and would keep it in memory.
-    private final Map<Workbook, Map<CellStyleSpec, Integer>> cellStyles = new WeakHashMap<>();
-    private final Map<Workbook, Map<CellStyleSpec.Font, Integer>> fonts = new WeakHashMap<>();
-    private final Map<CellLook, CellStyle> stylesOfCurrentWorkbook = new HashMap<>();
+    private final Map<Workbook, Map<CellStyleSpec, Integer>> cellStyles;
+    private final Map<Workbook, Map<CellStyleSpec.Font, Integer>> fonts;
+    private final Map<CellLook, CellStyle> stylesOfCurrentWorkbook;
 
-    /** What determines the style of a cell: the named styles from bottom to top, and the cell's own styling or null. */
-    private record CellLook(List<String> styleNames, CellStyleSpec inlineStyle) {
+    /**
+     * What determines the style of a cell: the named styles from bottom to top, who defined them, and the cell's own
+     * styling or null.
+     */
+    private record CellLook(CellStyleManager names, List<String> styleNames, CellStyleSpec inlineStyle) {
+    }
+
+    CellStyleManager() {
+        owner = "workbook";
+        styleNames = new HashMap<>();
+        cellStyles = new WeakHashMap<>();
+        fonts = new WeakHashMap<>();
+        stylesOfCurrentWorkbook = new HashMap<>();
+    }
+
+    private CellStyleManager(CellStyleManager parent, String owner) {
+        this.owner = owner;
+        styleNames = parent.styleNames;
+        cellStyles = parent.cellStyles;
+        fonts = parent.fonts;
+        stylesOfCurrentWorkbook = parent.stylesOfCurrentWorkbook;
+    }
+
+    /** Returns a manager without any named styles, whose cells still share their POI styles with those of this one. */
+    CellStyleManager newScope(String owner) {
+        return new CellStyleManager(this, owner);
+    }
+
+    String owner() {
+        return owner;
     }
 
     /** Returns a styler that starts from the named style. */
     DefaultCellStyler get(String styleName) {
         CellStyleSpec style = getStyle(styleName);
         if (style == null) {
-            throw new IllegalArgumentException(String.format("The style '%s' does not exist in this workbook", styleName));
+            throw new IllegalArgumentException(String.format("The style '%s' does not exist in this %s", styleName, owner));
         }
         return new DefaultCellStyler(this, style);
     }
@@ -58,7 +91,7 @@ public class CellStyleManager {
      * @param look what the names and the inline style add up to, which is only asked for once
      */
     void applyCellStyle(Cell cell, List<String> names, CellStyleSpec inlineStyle, Supplier<CellStyleSpec> look) {
-        cell.setCellStyle(stylesOfCurrentWorkbook.computeIfAbsent(new CellLook(names, inlineStyle),
+        cell.setCellStyle(stylesOfCurrentWorkbook.computeIfAbsent(new CellLook(this, names, inlineStyle),
             l -> getCellStyle(cell.getSheet().getWorkbook(), look.get())));
     }
 

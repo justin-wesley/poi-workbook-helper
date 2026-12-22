@@ -97,6 +97,7 @@ Most calls compile unchanged. These do not:
   new DefaultReportGenerator().applyReport(orders, new AnnotatedReportConfiguration<>(Order.class)).create();
   // 2.0
   ReportGenerator.createReport(orders, Order.class).createWorkbook();
+  ReportGenerator.createReport(orders, Order.class).writeTo(Path.of("orders.xlsx"));
   ReportGenerator.createNewWorkbook().applyReport(orders, configuration).createWorkbook();
   ```
 
@@ -170,6 +171,7 @@ These throw in `applyReport(...)`, before anything of the report is written.
   record.
 - **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Those with a `[` can refer to a table
   that comes later, so `createWorkbook()` checks them.
+- **A title or description style that does not exist** in the report. See [Named styles](#named-styles-belong-to-one-workbook).
 - **More records than there are rows** below the header in Excel, which has 1,048,576.
 
 A report that overrides `applyStyleAndValueToCell` may write something else than the column holds, so its texts and
@@ -311,6 +313,9 @@ void defineStyles(WorkbookGenerator workbook) {
 
 Call such a method for every workbook. In reports, the same goes for a `ReportStyler` that changes a built-in style such
 as `DATE`: it affects only the reports that use the styler, not the ones after it.
+
+The names that a `ReportStyler` defines are only known in the reports that use it. Two reports in one workbook can use the
+same name for different looks, and a report cannot use a name of another one.
 
 ### Links
 

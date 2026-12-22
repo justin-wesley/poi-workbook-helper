@@ -7,7 +7,8 @@ public interface ReportStyler {
 
     /**
      * Defines named styles for this report, on top of the built-in and the default ones. Redefining a built-in style such
-     * as DATE changes the cells of that type in this report only.
+     * as DATE changes the cells of that type in this report only. Other reports in the workbook do not know these names,
+     * and can use the same ones for other styles.
      *
      * <p>A style replaces the one of the same name entirely, with its number format. So a DATE style needs
      * {@link CellStyler#withDateFormat()} as well.

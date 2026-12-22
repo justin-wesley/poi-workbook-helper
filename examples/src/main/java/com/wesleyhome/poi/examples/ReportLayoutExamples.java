@@ -10,7 +10,6 @@ import com.wesleyhome.poi.api.report.ReportStyler;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.IndexedColors;
-import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.List;
 
@@ -28,9 +27,8 @@ final class ReportLayoutExamples {
     }
 
     /** A styler sets the look of the title and description, and a table style that of the table. */
-    static Workbook customStyle() {
-        return ReportGenerator.createReport(List.of(new StyledSale("Keyboard", 12), new StyledSale("Monitor", 3)), StyledSale.class)
-            .createWorkbook();
+    static ReportGenerator customStyle() {
+        return ReportGenerator.createReport(List.of(new StyledSale("Keyboard", 12), new StyledSale("Monitor", 3)), StyledSale.class);
     }
 
     @Report(sheetName = "Sales", title = "Sales", description = "Units sold in January",
@@ -57,10 +55,9 @@ final class ReportLayoutExamples {
     }
 
     /** Every report keeps the look of its own styler, also when stylers use the same style names. */
-    static Workbook differentStyles() {
+    static ReportGenerator differentStyles() {
         return ReportGenerator.createReport(NORTH, titled("North", IndexedColors.GREEN))
-            .applyReport(SOUTH, titled("South", IndexedColors.ORANGE))
-            .createWorkbook();
+            .applyReport(SOUTH, titled("South", IndexedColors.ORANGE));
     }
 
     private static ReportConfiguration<Sale> titled(String title, IndexedColors color) {
@@ -83,8 +80,8 @@ final class ReportLayoutExamples {
     }
 
     /** An empty title leaves only the table. */
-    static Workbook withoutHeading() {
-        return ReportGenerator.createReport(List.of(new PlainSale("Keyboard", 12)), PlainSale.class).createWorkbook();
+    static ReportGenerator withoutHeading() {
+        return ReportGenerator.createReport(List.of(new PlainSale("Keyboard", 12)), PlainSale.class);
     }
 
     @Report(sheetName = "Sales", title = "")
@@ -92,27 +89,24 @@ final class ReportLayoutExamples {
     }
 
     /** Reports with the same sheet name are stacked on that sheet. */
-    static Workbook oneSheet() {
+    static ReportGenerator oneSheet() {
         return ReportGenerator.createNewWorkbook()
             .applyReport(NORTH, sales("Sales", "North"))
-            .applyReport(SOUTH, sales("Sales", "South"))
-            .createWorkbook();
+            .applyReport(SOUTH, sales("Sales", "South"));
     }
 
     /** Reports with different sheet names get their own sheets. A later report can return to an earlier sheet. */
-    static Workbook severalSheets() {
+    static ReportGenerator severalSheets() {
         return ReportGenerator.createNewWorkbook()
             .applyReport(NORTH, sales("North", "January"))
             .applyReport(SOUTH, sales("South", "January"))
-            .applyReport(NORTH, sales("North", "February"))
-            .createWorkbook();
+            .applyReport(NORTH, sales("North", "February"));
     }
 
     /** Each report in a workbook can be of another class. */
-    static Workbook severalClasses() {
+    static ReportGenerator severalClasses() {
         return ReportGenerator.createReport(NORTH, Sale.class)
-            .applyReport(List.of(new Product("Keyboard", 79.99), new Product("Monitor", 249)), Product.class)
-            .createWorkbook();
+            .applyReport(List.of(new Product("Keyboard", 79.99), new Product("Monitor", 249)), Product.class);
     }
 
     @Report(sheetName = "Products")
@@ -120,8 +114,8 @@ final class ReportLayoutExamples {
     }
 
     /** Without records the table keeps its headers and gets one blank row. */
-    static Workbook emptyReport() {
-        return ReportGenerator.createReport(List.of(), Sale.class).createWorkbook();
+    static ReportGenerator emptyReport() {
+        return ReportGenerator.createReport(List.of(), Sale.class);
     }
 
     /** Overrides what the annotation says, for names known only at run time. */

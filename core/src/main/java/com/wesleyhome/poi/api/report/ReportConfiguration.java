@@ -33,7 +33,8 @@ public interface ReportConfiguration<T> {
     String getReportDescriptionDetailStyleName();
 
     /**
-     * Writes a value to its cell.
+     * Writes a value to its cell. The names of styles are looked up when the workbook is created, so what a name stands for
+     * cannot depend on the value. Use different names, or style the cell itself.
      *
      * @param cellGenerator       the cell
      * @param columnConfiguration the column of the cell

@@ -30,7 +30,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     /** By {@link SheetNames#toComparable}. */
     private final Map<String, DefaultSheetGenerator> sheetsByName = new HashMap<>();
     private DefaultSheetGenerator workingSheet;
-    private final CellStyleManager cellStyleManager = new CellStyleManager();
+    /** For new rows. Each row keeps the one that it started with. */
+    private CellStyleManager cellStyleManager = new CellStyleManager();
     /** The cell where the open table was started, or null if no table is open. */
     private CellGenerator tableStart;
     private int tableCount;
@@ -40,8 +41,23 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         createBuiltinStyles(cellStyler());
     }
 
-    /** Creates the {@link BuiltInStyles}, in place of any styles with these names. */
-    public static void createBuiltinStyles(CellStyler cellStyler) {
+    /**
+     * Gives the rows that are created from now on named styles of their own, of which only the {@link BuiltInStyles} are
+     * there yet. {@link #cellStyler()} defines styles for these rows from now on.
+     *
+     * @param owner what the styles belong to, for messages, such as "report"
+     */
+    public void startStyleScope(String owner) {
+        cellStyleManager = cellStyleManager.newScope(owner);
+        createBuiltinStyles(cellStyler());
+    }
+
+    /** Says whether {@link #cellStyler()} knows the named style. */
+    public boolean hasStyle(String styleName) {
+        return cellStyleManager.getStyle(styleName) != null;
+    }
+
+    private static void createBuiltinStyles(CellStyler cellStyler) {
         cellStyler.reset()
             .withAccountingFormat()
             .as(BuiltInStyles.ACCOUNTING)

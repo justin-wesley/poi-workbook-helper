@@ -25,7 +25,7 @@ import static com.wesleyhome.poi.api.internal.DefaultCellGenerator.GeneratorCell
 
 public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGenerator> {
     private static final int FIRST_YEAR_OF_EXCEL = 1900;
-    private final RowGenerator rowGenerator;
+    private final DefaultRowGenerator rowGenerator;
     private final int columnNum;
     /** Styling of this cell alone, on top of the named styles. Null if there is none. */
     private CellStyleSpec inlineStyle;
@@ -47,13 +47,13 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         FORMULA
     }
 
-    public DefaultCellGenerator(RowGenerator rowGenerator, int columnNum) {
+    DefaultCellGenerator(DefaultRowGenerator rowGenerator, int columnNum) {
         this.rowGenerator = rowGenerator;
         this.columnNum = columnNum;
     }
 
     private CellStyleManager cellStyleManager() {
-        return ((DefaultWorkbookGenerator) workbook()).cellStyleManager();
+        return rowGenerator.cellStyleManager();
     }
 
     @Override
@@ -204,7 +204,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
             CellStyleSpec style = cellStyleManager().getStyle(name);
             if (style == null) {
                 throw new IllegalArgumentException(String.format(
-                    "The style '%s' of cell %s on sheet '%s' does not exist in this workbook", name, cellAddress(), sheet()));
+                    "The style '%s' of cell %s on sheet '%s' does not exist in this %s", name, cellAddress(), sheet(), cellStyleManager().owner()));
             }
             look = look.merge(style);
         }

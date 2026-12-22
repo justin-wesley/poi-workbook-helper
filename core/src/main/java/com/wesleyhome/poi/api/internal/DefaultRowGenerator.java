@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 public class DefaultRowGenerator implements RowGenerator {
     private final SheetGenerator sheetGenerator;
     private final int rowNum;
+    private final CellStyleManager cellStyleManager;
     private Float rowHeight;
     private CellGenerator workingCell;
     private NavigableMap<Integer, DefaultCellGenerator> cells;
@@ -21,8 +22,14 @@ public class DefaultRowGenerator implements RowGenerator {
     public DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum) {
         this.sheetGenerator = sheetGenerator;
         this.rowNum = rowNum;
+        this.cellStyleManager = ((DefaultWorkbookGenerator) sheetGenerator.workbook()).cellStyleManager();
         this.cells = new TreeMap<>();
         this.startColumn = 0;
+    }
+
+    /** The named styles for the cells of this row. */
+    CellStyleManager cellStyleManager() {
+        return cellStyleManager;
     }
 
     @Override

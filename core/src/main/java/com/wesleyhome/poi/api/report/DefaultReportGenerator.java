@@ -4,9 +4,7 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableConfiguration;
-import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.internal.CellStyleSpec;
-import com.wesleyhome.poi.api.internal.DefaultCellStyler;
+import com.wesleyhome.poi.api.WorkbookType;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.internal.SheetNames;
 import org.apache.poi.ss.SpreadsheetVersion;
@@ -17,16 +15,9 @@ import java.util.*;
 
 final class DefaultReportGenerator implements ReportGenerator {
 
-    private static final String CELL_STYLE = "__REPORT_CELL__";
-
-    private final WorkbookGenerator workbookGenerator;
+    private final DefaultWorkbookGenerator workbookGenerator = new DefaultWorkbookGenerator(WorkbookType.EXCEL_OPEN);
     /** The names of the sheets used so far, by {@link SheetNames#toComparable}. */
     private final Map<String, String> sheetNames = new HashMap<>();
-    private final Map<CellStyleSpec, String> cellStyleNames = new HashMap<>();
-
-    DefaultReportGenerator() {
-        workbookGenerator = WorkbookGenerator.createNewWorkbook();
-    }
 
     @Override
     public <T> ReportGenerator applyReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration) {
@@ -52,6 +43,12 @@ final class DefaultReportGenerator implements ReportGenerator {
         List<Object[]> rows = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration))
             .read(Objects.requireNonNull(data, "data"), sheetName, SpreadsheetVersion.EXCEL2007.getLastRowIndex() - headerRow);
         createStyles(reportConfiguration);
+        if (hasTitle) {
+            checkStyle("title", titleStyleName);
+        }
+        if (hasDescription) {
+            checkStyle("description", descriptionStyleName);
+        }
 
         sheetNames.putIfAbsent(comparableName, sheetName);
         SheetGenerator sheet = workbookGenerator.sheet(sheetNames.get(comparableName));
@@ -94,22 +91,24 @@ final class DefaultReportGenerator implements ReportGenerator {
         return columns;
     }
 
-    /**
-     * Starts from the built-in and the default report styles, whatever an earlier report made of them. Styles that an
-     * earlier report added under names of its own remain.
-     */
+    /** The styles of a report are its own, so that reports can use the same names for different looks. */
     private void createStyles(ReportConfiguration<?> reportConfiguration) {
-        DefaultWorkbookGenerator.createBuiltinStyles(workbookGenerator.cellStyler());
-        new DefaultReportStyler().createStyles(workbookGenerator.cellStyler().reset());
-        workbookGenerator.generateStyles(reportConfiguration::createStyles);
+        workbookGenerator.startStyleScope("report");
+        new DefaultReportStyler().createStyles(workbookGenerator.cellStyler());
+        reportConfiguration.createStyles(workbookGenerator.cellStyler());
     }
 
-    private RowGenerator writeHeading(RowGenerator row, NavigableMap<Integer, String> headers, String styleName, String text) {
-        CellGenerator cell = row.cell(headers.firstKey())
+    private void checkStyle(String what, String styleName) {
+        if (!workbookGenerator.hasStyle(styleName)) {
+            throw new IllegalArgumentException(String.format("The style '%s' of the %s does not exist in this report", styleName, what));
+        }
+    }
+
+    private static RowGenerator writeHeading(RowGenerator row, NavigableMap<Integer, String> headers, String styleName, String text) {
+        row.cell(headers.firstKey())
             .usingStyle(styleName)
             .mergeWithNextXCells(headers.size() - 1)
             .havingValue(text);
-        keepStyle(cell);
         return row.nextRow();
     }
 
@@ -127,14 +126,13 @@ final class DefaultReportGenerator implements ReportGenerator {
     }
 
     /** Writes the rows below the headers and returns the last cell. */
-    private <T> CellGenerator writeRows(RowGenerator headerRow, List<Object[]> rows, NavigableMap<Integer, ColumnConfiguration<T>> columns, ReportConfiguration<T> reportConfiguration) {
+    private static <T> CellGenerator writeRows(RowGenerator headerRow, List<Object[]> rows, NavigableMap<Integer, ColumnConfiguration<T>> columns, ReportConfiguration<T> reportConfiguration) {
         if (rows.isEmpty()) {
             // A table needs at least one row below its header.
             RowGenerator blankRow = headerRow.nextRow();
             columns.keySet().forEach(blankRow::cell);
             return blankRow.cell(columns.lastKey());
         }
-        CellWriter<T> cellWriter = new CellWriter<>(reportConfiguration);
         CellGenerator cell = null;
         RowGenerator row = headerRow;
         for (Object[] values : rows) {
@@ -142,53 +140,9 @@ final class DefaultReportGenerator implements ReportGenerator {
             int i = 0;
             for (Map.Entry<Integer, ColumnConfiguration<T>> column : columns.entrySet()) {
                 cell = row.cell(column.getKey());
-                cellWriter.write(cell, column.getValue(), values[i++]);
+                reportConfiguration.applyStyleAndValueToCell(cell, column.getValue(), values[i++]);
             }
         }
         return cell;
-    }
-
-    /**
-     * Named styles are looked up when the workbook is written, by which time another report may have redefined them. So
-     * this gives the look that the cell has now a name that no styler uses, and returns that name.
-     */
-    private String keepStyle(CellGenerator cell) {
-        cell.as(CELL_STYLE);
-        CellStyleSpec look = ((DefaultCellStyler) workbookGenerator.cellStyler().usingStyle(CELL_STYLE)).getCellStyle();
-        String name = cellStyleNames.get(look);
-        if (name == null) {
-            name = CELL_STYLE + cellStyleNames.size();
-            cellStyleNames.put(look, name);
-            cell.as(name);
-        }
-        cell.usingStyle(name);
-        return name;
-    }
-
-    /** Writes the values of one report. */
-    private final class CellWriter<T> {
-        private final ReportConfiguration<T> reportConfiguration;
-        /** The kept styles, or null if the report styles its cells itself and may do so by value. */
-        private final Map<ColumnType, String> styleNames;
-
-        CellWriter(ReportConfiguration<T> reportConfiguration) {
-            this.reportConfiguration = reportConfiguration;
-            this.styleNames = AbstractReportConfiguration.writesByColumnType(reportConfiguration) ? new EnumMap<>(ColumnType.class) : null;
-        }
-
-        void write(CellGenerator cell, ColumnConfiguration<T> column, Object value) {
-            reportConfiguration.applyStyleAndValueToCell(cell, column, value);
-            if (styleNames == null) {
-                keepStyle(cell);
-                return;
-            }
-            ColumnType columnType = AbstractReportConfiguration.getColumnType(column, value);
-            String styleName = styleNames.get(columnType);
-            if (styleName == null) {
-                styleNames.put(columnType, keepStyle(cell));
-            } else {
-                cell.usingStyle(styleName);
-            }
-        }
     }
 }
