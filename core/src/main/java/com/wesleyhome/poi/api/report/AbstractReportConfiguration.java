@@ -3,11 +3,9 @@ package com.wesleyhome.poi.api.report;
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.CellStyler;
 import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.internal.DateKind;
 
 import java.math.BigInteger;
-import java.sql.Timestamp;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -127,10 +125,14 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
         if (!ColumnType.DERIVED.equals(columnType) || value == null) {
             return columnType;
         }
-        if (value instanceof Timestamp || value instanceof LocalDateTime) {
-            return ColumnType.TIMESTAMP;
-        } else if (value instanceof Date || value instanceof LocalDate) {
-            return ColumnType.DATE;
+        DateKind dateKind = DateKind.of(value.getClass());
+        if (dateKind != null) {
+            return switch (dateKind) {
+                case DATE -> ColumnType.DATE;
+                case DATE_TIME -> ColumnType.TIMESTAMP;
+                // There is no type for a time. The cell has the right format without one.
+                case TIME -> ColumnType.DERIVED;
+            };
         } else if (isWholeNumber(value)) {
             return ColumnType.INTEGER;
         } else if (value instanceof Number) {

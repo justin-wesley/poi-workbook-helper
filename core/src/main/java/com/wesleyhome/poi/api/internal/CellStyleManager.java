@@ -44,10 +44,10 @@ public class CellStyleManager {
     }
 
     /**
-     * What determines the style of a cell: the named styles from bottom to top, who defined them, and the cell's own
+     * What determines the style of a cell: the number format if no style has one, or null, the named styles from bottom to top, who defined them, and the cell's own
      * styling or null.
      */
-    private record CellLook(CellStyleManager names, List<String> styleNames, CellStyleSpec inlineStyle) {
+    private record CellLook(CellStyleManager names, String defaultFormat, List<String> styleNames, CellStyleSpec inlineStyle) {
     }
 
     CellStyleManager() {
@@ -112,8 +112,8 @@ public class CellStyleManager {
      *
      * @param look what the names and the inline style add up to, which is only asked for once
      */
-    void applyCellStyle(Cell cell, List<String> names, CellStyleSpec inlineStyle, Supplier<CellStyleSpec> look) {
-        cell.setCellStyle(stylesOfCurrentWorkbook.computeIfAbsent(new CellLook(this, names, inlineStyle),
+    void applyCellStyle(Cell cell, String defaultFormat, List<String> names, CellStyleSpec inlineStyle, Supplier<CellStyleSpec> look) {
+        cell.setCellStyle(stylesOfCurrentWorkbook.computeIfAbsent(new CellLook(this, defaultFormat, names, inlineStyle),
             l -> getCellStyle(cell, look.get())));
     }
 

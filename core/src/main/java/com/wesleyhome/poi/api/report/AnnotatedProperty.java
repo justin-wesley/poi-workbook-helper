@@ -1,12 +1,11 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.internal.DateKind;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 
 import java.beans.Introspector;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.*;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -148,7 +147,7 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
         if (Number.class.isAssignableFrom(type)) {
             return ColumnType.DECIMAL;
         }
-        return type == LocalDate.class || type == LocalDateTime.class || Date.class.isAssignableFrom(type) ? ColumnType.DATE : ColumnType.TEXT;
+        return DateKind.of(type) == null ? ColumnType.TEXT : ColumnType.DATE;
     }
 
     /**

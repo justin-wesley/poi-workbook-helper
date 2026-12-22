@@ -7,11 +7,12 @@ import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellUtil;
 
+import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.*;
-import java.time.temporal.ChronoField;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -24,7 +25,9 @@ import static com.wesleyhome.poi.api.creator.WorkbookCreator.formatCellRange;
 import static com.wesleyhome.poi.api.internal.DefaultCellGenerator.GeneratorCellType.*;
 
 public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGenerator> {
-    private static final int FIRST_YEAR_OF_EXCEL = 1900;
+    private static final LocalDateTime FIRST_MOMENT_OF_EXCEL = LocalDate.of(1900, 1, 1).atStartOfDay();
+    /** Excel rounds to seconds. From here on that is a day which it does not have, and it shows only ####. */
+    private static final LocalDateTime END_OF_EXCEL = LocalDateTime.of(9999, 12, 31, 23, 59, 59, 500_000_000);
     private final DefaultRowGenerator rowGenerator;
     private final int columnNum;
     /** Styling of this cell alone, on top of the named styles. Null if there is none. */
@@ -40,7 +43,6 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     enum GeneratorCellType {
         DATE,
-        TIMESTAMP,
         BOOLEAN,
         INTEGER,
         URL,
@@ -98,7 +100,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator havingValue(Object cellValue) {
-        this.cellValue = cellValue;
+        this.cellValue = DateKind.unchanging(cellValue);
         this.cellType = typeOf(cellValue);
         return this;
     }
@@ -108,16 +110,16 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
             return INTEGER;
         } else if (cellValue instanceof Number) {
             return NUMERIC;
-        } else if (cellValue instanceof Timestamp || cellValue instanceof LocalDateTime) {
-            return TIMESTAMP;
-        } else if (cellValue instanceof Date || cellValue instanceof LocalDate) {
-            return DATE;
         } else if (cellValue instanceof Boolean) {
             return BOOLEAN;
         } else if (cellValue instanceof Link) {
             return URL;
         }
-        return GeneratorCellType.STRING;
+        return dateKindOf(cellValue) == null ? GeneratorCellType.STRING : DATE;
+    }
+
+    private static DateKind dateKindOf(Object cellValue) {
+        return cellValue == null ? null : DateKind.of(cellValue.getClass());
     }
 
     @Override
@@ -190,7 +192,8 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator as(String cellStyleName) {
-        cellStyleManager().saveStyle(cellStyleName, look());
+        // Without the format of a date, which follows from the value and not from any styling.
+        cellStyleManager().saveStyle(cellStyleName, look(null));
         return this;
     }
 
@@ -200,9 +203,18 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         return this;
     }
 
-    /** The complete look of the cell: the named styles on top of each other, and its own styling on top of those. */
+    /** The number format if no style has one, or null. */
+    private String defaultFormat() {
+        return cellType == DATE ? dateKindOf(cellValue).defaultFormat() : inheritedFormat;
+    }
+
     private CellStyleSpec look() {
-        CellStyleSpec look = CellStyleSpec.EMPTY.withNumberFormat(inheritedFormat);
+        return look(defaultFormat());
+    }
+
+    /** The complete look of the cell: the named styles on top of each other, and its own styling on top of those. */
+    private CellStyleSpec look(String defaultFormat) {
+        CellStyleSpec look = CellStyleSpec.EMPTY.withNumberFormat(defaultFormat);
         for (String name : cellStyleNames) {
             CellStyleSpec style = cellStyleManager().getStyle(name);
             if (style == null) {
@@ -336,7 +348,6 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         Cell cell = CellUtil.getCell(row, columnNum);
         if (hasValue()) {
             switch (cellType) {
-                case TIMESTAMP:
                 case DATE:
                     setDateValue(cell);
                     break;
@@ -362,10 +373,8 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
             int v = (int) (cellWidth * 256);
             cell.getRow().getSheet().setColumnWidth(columnNum, v);
         }
-        if (inheritedFormat != null) {
-            cellStyleManager().applyCellStyle(cell, look());
-        } else if (cellsToMerge <= 0) {
-            cellStyleManager().applyCellStyle(cell, cellStyleNames, inlineStyle, this::look);
+        if (cellsToMerge <= 0) {
+            cellStyleManager().applyCellStyle(cell, defaultFormat(), cellStyleNames, inlineStyle, this::look);
         }
     }
 
@@ -402,7 +411,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
     }
 
     boolean hasDate() {
-        return cellType == DATE || cellType == TIMESTAMP;
+        return cellType == DATE;
     }
 
     /** Whether the cell holds this text, or this formula. */
@@ -425,15 +434,20 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
     }
 
     private void setDateValue(Cell cell) {
+        if (dateKindOf(cellValue) == DateKind.TIME) {
+            LocalTime time = cellValue instanceof Time ? LocalTime.from(localDate()) : (LocalTime) cellValue;
+            cell.setCellValue((double) time.toNanoOfDay() / Duration.ofDays(1).toNanos());
+            return;
+        }
         Temporal date = localDate();
-        if (date.get(ChronoField.YEAR) < FIRST_YEAR_OF_EXCEL) {
+        // Excel knows no time zones, so this is the time that a clock there showed.
+        LocalDateTime moment = date instanceof LocalDate ? ((LocalDate) date).atStartOfDay() : LocalDateTime.of(LocalDate.from(date), LocalTime.from(date));
+        if (moment.isBefore(FIRST_MOMENT_OF_EXCEL) || !moment.isBefore(END_OF_EXCEL)) {
             cell.setCellValue(date.toString());
-        } else if (cellValue instanceof LocalDate) {
-            cell.setCellValue((LocalDate) cellValue);
-        } else if (cellValue instanceof LocalDateTime) {
-            cell.setCellValue((LocalDateTime) cellValue);
-        } else {
+        } else if (cellValue instanceof Date) {
             cell.setCellValue((Date) cellValue);
+        } else {
+            cell.setCellValue(moment);
         }
     }
 
@@ -442,6 +456,9 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
             return (Temporal) cellValue;
         } else if (cellValue instanceof java.sql.Date) {
             return ((java.sql.Date) cellValue).toLocalDate();
+        } else if (cellValue instanceof Calendar) {
+            Calendar calendar = (Calendar) cellValue;
+            return LocalDateTime.ofInstant(calendar.toInstant(), calendar.getTimeZone().toZoneId());
         }
         return new Timestamp(((Date) cellValue).getTime()).toLocalDateTime();
     }
