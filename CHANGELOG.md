@@ -46,7 +46,7 @@ covers these with examples, for code written for 1.6.
   merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
   ended without a start.
 - **Values under merged cells throw.** Nobody saw them, but formulas still used them. Remove the value, or merge fewer cells.
-  Cells without a value can stay, for example for a border.
+  Cells without a value can stay, for example for a border (#19).
 - **Formulas that are too long for Excel throw** (#9), because it does not open such a workbook. In `.xlsx` files the limit is
   8,192 characters, with references to tables in the long form of the file. In `.xls` files it is 8,202 bytes, where a
   reference such as `A2` takes 5.
