@@ -1,6 +1,6 @@
 package com.wesleyhome.poi.examples;
 
-import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.BuiltInStyles;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import org.apache.poi.ss.usermodel.BorderStyle;
@@ -20,28 +20,27 @@ final class StyleExamples {
     static Workbook namedStyles() {
         return WorkbookGenerator.createNewWorkbook()
             .generateStyles(styles -> styles
-                // reset() starts a new style that has nothing from the one before.
-                .reset()
                 .withBackgroundColor(IndexedColors.DARK_BLUE)
                 .withFontColor(IndexedColors.WHITE)
                 .withFontSize(14)
                 .withBoldFont()
                 .withHorizontalAlignment(HorizontalAlignment.CENTER)
                 .as("heading")
+                // reset() starts a new style that has nothing from the one before.
                 .reset()
                 .withBackgroundColor(IndexedColors.LIGHT_YELLOW)
                 .withItalicFont()
                 .as("note")
-                // Without reset() the next style adds to the last one, and its name to that name: "urgent_note".
+                // Without reset() the next style adds to the last one.
                 .withFontColor(IndexedColors.RED)
                 .withUnderline()
                 .as("urgent"))
             .sheet("Named styles")
             .nextCell().havingValue("Heading").usingStyle("heading").autosize()
             .nextRow().nextCell().havingValue("Note").usingStyle("note")
-            .nextRow().nextCell().havingValue("Urgent note").usingStyle("urgent_note")
-            // Several styles are put on top of each other. CURRENCY is built in, like the other formats.
-            .nextRow().nextCell().havingValue(1200).usingStyles("note", "CURRENCY")
+            .nextRow().nextCell().havingValue("Urgent note").usingStyle("urgent")
+            // Several styles are put on top of each other. BuiltInStyles lists those that every workbook has.
+            .nextRow().nextCell().havingValue(1200).usingStyles("note", BuiltInStyles.CURRENCY)
             .createWorkbook();
     }
 
@@ -49,9 +48,9 @@ final class StyleExamples {
     static Workbook combinedStyles() {
         return WorkbookGenerator.createNewWorkbook()
             .generateStyles(styles -> {
-                styles.reset().withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note");
+                styles.withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note");
                 styles.reset().withFontColor(IndexedColors.RED).withBoldFont().as("urgent");
-                styles.usingStyles(List.of("note", "urgent")).withUnderline().as("urgentNote");
+                styles.usingStyles("note", "urgent").withUnderline().as("urgentNote");
             })
             .sheet("Combined styles")
             .nextCell().havingValue("Note").usingStyle("note")
@@ -62,26 +61,27 @@ final class StyleExamples {
 
     /** Styling set on a cell changes that cell only, on top of its named style. */
     static Workbook inlineStyles() {
-        SheetGenerator sheet = WorkbookGenerator.createNewWorkbook()
-            .generateStyles(styles -> styles.reset().withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note"))
-            .sheet("Inline styles");
-        // These methods return the styler of the cell, so that more styling can follow.
-        sheet.nextCell().havingValue("Red and bold").withFontColor(IndexedColors.RED).withBoldFont();
-        sheet.nextRow().nextCell().havingValue("A note").usingStyle("note");
-        sheet.nextRow().nextCell().havingValue("A bold note").usingStyle("note").isBold();
-        sheet.nextRow().nextCell().havingValue("A note without its background").usingStyle("note")
-            .withNoBackgroundColor();
-        sheet.nextRow().nextCell().havingValue("Text that is too long for one line").withWrappedText();
-        return sheet.createWorkbook();
+        return WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styles -> styles.withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note")
+                .withItalicFont().as("remark"))
+            .sheet("Inline styles")
+            .nextCell().havingValue("Red and bold").withFontColor(IndexedColors.RED).withBoldFont()
+            .nextCell().havingValue("Large and italic").withFontSize(18).withItalicFont()
+            .nextRow().nextCell().havingValue("A note").usingStyle("note")
+            .nextRow().nextCell().havingValue("A bold note").usingStyle("note").withBoldFont()
+            .nextRow().nextCell().havingValue("A note without its background").usingStyle("note").withNoBackgroundColor()
+            .nextRow().nextCell().havingValue("Underlined, not italic").usingStyle("remark").notItalic().withUnderline()
+            .nextRow().nextCell().havingValue("Text that is too long for one line").withWrappedText()
+            .createWorkbook();
     }
 
     /** The look of a finished cell can be saved as a named style for other cells. */
     static Workbook styleFromACell() {
-        SheetGenerator sheet = WorkbookGenerator.createSheet("Style from a cell");
-        CellGenerator first = sheet.nextCell().havingValue("Original");
-        first.withBackgroundColor(IndexedColors.LIGHT_GREEN).withBoldFont();
-        first.as("good");
-        return sheet.nextCell().havingValue("Same look").usingStyle("good").createWorkbook();
+        return WorkbookGenerator.createSheet("Style from a cell")
+            .nextCell().havingValue("Original")
+            .withBackgroundColor(IndexedColors.LIGHT_GREEN).withBoldFont().as("good")
+            .nextCell().havingValue("Same look").usingStyle("good")
+            .createWorkbook();
     }
 
     /** Borders can be set on all sides or one by one, and go around merged cells. */

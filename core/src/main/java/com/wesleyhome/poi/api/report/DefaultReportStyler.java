@@ -31,5 +31,6 @@ public class DefaultReportStyler implements ReportStyler {
     public void createStyles(CellStyler cellStyler) {
         cellStyler.reset().withBoldFont().withFontSize(28).as(REPORT_TITLE);
         cellStyler.reset().withItalicFont().withFontSize(10).as(REPORT_DESCRIPTION_DETAILS);
+        cellStyler.reset();
     }
 }

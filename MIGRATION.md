@@ -35,18 +35,59 @@ The group and artifact are still `com.wesleyhome.poi:poi-workbook-helper`.
 
 Most calls compile unchanged. These do not:
 
+- **Renamed methods of a cell:** `isBold()` is `withBoldFont()`, and `withNumericStyle()` is `withNumericFormat()`, as on
+  `CellStyler`.
+- **Styling a cell returns the cell**, where `withBackgroundColor`, `withFontColor`, `isBold`, `notBold`,
+  `withHorizontalAlignment` and the borders returned a `CellStyler`. A chain can now go on with a value or `nextCell()`. Code
+  that keeps the result in a `CellStyler` variable has to change, and so does code that calls these on it:
+
+  | `CellStyler` in 1.6 | Cell in 2.0 |
+  | --- | --- |
+  | `mergeWith(styler)` | `usingStyle(name)`, or `usingStyles(name, name)` for several |
+  | `reset()` | `withoutOwnStyling()`, which keeps the named styles |
+  | `applyEach(values, …)` | a loop of your own |
+
+  Look at the result when you change such a line, because 1.6 ignored styling like this one:
+
+  ```java
+  // "total" is green and bold. 1.6: the cell has no styling at all
+  cell.withFontColor(IndexedColors.RED).mergeWith(workbook.cellStyler().usingStyle("total"));
+  // 2.0: the cell is red and bold, because its own styling wins
+  cell.withFontColor(IndexedColors.RED).usingStyle("total");
+  // 2.0: the cell is green and bold
+  cell.usingStyle("total");
+  ```
+
+- **`DefaultTableConfiguration.builder()` is gone.** Pass the style to `endTable`:
+
+  ```java
+  // 1.6
+  cell.endTable(DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build());
+  // 2.0
+  cell.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+  ```
+
+- **Moved out of the `internal` package**, to `com.wesleyhome.poi.api`:
+
+  | 1.6.4 | 2.0 |
+  | --- | --- |
+  | `TableConfiguration`, `DefaultTableConfiguration` | the same names |
+  | `Hyperlink` with `getUrl()` and `getLinkText()` | the record `Link` with `address()` and `text()` |
+  | `DefaultWorkbookGenerator.BuiltinStyles` | `BuiltInStyles`, where `alignName` is `alignment` |
+
+- **Gone from `CellStyler`:** `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`. A style
+  that was saved with `as` does not change when you go on with its styler, so there is nothing to freeze.
 - **`new DefaultCellStyler()` and `new DefaultCellStyler(name)` are gone**, because styles now belong to a workbook.
 
   ```java
   // 1.6
   CellStyler styler = new DefaultCellStyler();
   // 2.0
-  CellStyler styler = workbook.cellStyler().reset();
+  CellStyler styler = workbook.cellStyler();
   ```
 
-- **Your own implementation of `CellStyler`** needs the new methods `withFractionFormat()` and
-  `withScientificFormat()`.
-- **Classes in the `internal` package** changed more than this guide lists.
+- **Your own implementation of `CellStyler`, `CellGenerator` or another generator** needs the new methods as well.
+- **`GeneratorHelper` and `CellNameHelper.CELL_PATTERN`** are no longer public.
 - **`DefaultReportGenerator` is no longer public, and `create()` is `createWorkbook()`.**
 
   ```java
@@ -71,6 +112,7 @@ Most calls compile unchanged. These do not:
 - **`DerivedFormatter`, `SafeLazyInitializer`, `SupplierInitializer`, `AnnotatedTableConfiguration`,
   `FieldColumnConfiguration`, `MethodColumnConfiguration` and `AbstractAnnotatedColumnConfiguration`** are gone or no
   longer public. For a column of your own, implement `ColumnConfiguration`.
+- **Classes in the `internal` package** changed more than this guide lists.
 
 ## Throws now
 
@@ -79,8 +121,8 @@ Most calls compile unchanged. These do not:
 Unless noted, the exception comes from `createWorkbook()` and names the sheet and the cell or range.
 
 **Table headers must be different texts.** 1.6 wrote tables with other headers, but Excel does not open such a
-file without repairing it. Blank headers, numbers, dates, formulas, and headers that differ only in case are refused,
-and so is a header with more than 255 characters.
+file without repairing it. Blank headers, numbers, dates, formulas, and headers that differ only in case or in an invisible
+character are refused, and so is a header with more than 255 characters.
 
 ```java
 // 1.6
@@ -99,9 +141,16 @@ cell.havingValue("2026").startTable();
 - `endTable(...)` without `startTable()`. 1.6 did nothing for `EXCEL_STREAM` and `EXCEL_BIN`, and threw a
   `NullPointerException` for `EXCEL_OPEN`.
 
-**Two sheet names that become the same in Excel** throw in `sheet(...)`. Excel does not allow some characters, and at
-most 31 of them, so "a/b" and "a b" are both "a b". 1.6 wrote both to one sheet. If you relied on that, use the same
-name for both.
+**A style name that does not exist** throws, and the message names the cell and the style. 1.6 wrote the cell without a
+style. The style may still be defined after the cell that uses it. On `CellStyler`, `usingStyle` and `usingStyles` throw
+right away. Look out for names that 1.6 joined, see [Styles on cells](#styles-on-cells).
+
+**A font size below 1 or above 409** throws in `withFontSize(...)`. Excel does not open such a file.
+
+**Two sheet names that become the same in Excel** throw in `sheet(...)`. Excel ignores case, does not allow some
+characters, and takes at most 31 of them, so "a/b", "a b" and "A b" are the same. So are "Straße" and "Strasse", and names
+that differ only in an invisible character. 1.6 wrote "a/b" and "a b" to one sheet,
+and failed for "A b" in `createWorkbook()`. If you relied on that, use the same name for both.
 
 ### Reports
 
@@ -184,46 +233,68 @@ the annotation if you do not want the column.
 
 ### Styles on cells
 
-**Styling that is set on a cell works.** 1.6 ignored `withBackgroundColor`, `withFontColor`, `isBold`, `notBold`, the
-borders and `withHorizontalAlignment`, unless you then called `as` on the cell itself. Leftover calls that never did
-anything now show.
+**Styling that is set on a cell works.** 1.6 ignored `withBackgroundColor`, `withFontColor`, `isBold` (now
+`withBoldFont`), `notBold`, the borders and `withHorizontalAlignment`, unless you then called `as` on the cell itself.
+Leftover calls that never did anything now show.
 
 ```java
 CellGenerator cell = sheet.nextCell().havingValue(1);
 cell.withBackgroundColor(IndexedColors.YELLOW); // 1.6: no color. 2.0: yellow
 ```
 
-**Formats add to the named style.** `withDateFormat`, `withDateTimeFormat`, `withIntegerFormat`, `withNumericStyle`,
+**Formats add to the named style.** `withDateFormat`, `withDateTimeFormat`, `withIntegerFormat`, `withNumericFormat`,
 `withCurrencyFormat`, `withAccountingFormat`, `withWrappedText` and `withNoBackgroundColor` used to replace the cell's
 style, and `usingStyle` replaced them. Now what is set on the cell always goes on top of its named style, in whichever
 order you call them.
 
 ```java
 // "total" is bold. 1.6: number format, not bold. 2.0: number format and bold
-cell.usingStyle("total").withNumericStyle();
+cell.usingStyle("total").withNumericFormat();
 ```
 
 `withoutWrappedText()` had no effect on a cell whose named style wraps text. Now it turns the wrapping off.
 
 **`usingStyles` combines more.** In 1.6 the last style removed bold, italic, underline and wrapping of the ones before
-it unless it had them too. Now it only does so if it says so, for example with `notBold()`.
+it unless it had them too. Now it only does so if it says so, with `notBold()`, `notItalic()`,
+`notUnderlined()` or `withoutWrappedText()`.
 
-**`as(name)` on a cell saves exactly that name.** 1.6 added the name of the style that the cell used, so its look went
-to `"mine_total"`.
+**`as(name)` saves exactly that name.** 1.6 added the name of the style that the cell or the styler had before, so
+search for style names with an underscore.
 
 ```java
-cell.usingStyle("total").as("mine");
+styles.withBoldFont().as("total").withItalicFont().as("mine");
 other.usingStyle("mine_total"); // 1.6
 other.usingStyle("mine");       // 2.0
 ```
 
-On the workbook's styler `as` still joins the names: "b" after "a" is saved as `"b_a"`.
+**`cellStyler()` returns a new styler every time**, and so does `generateStyles`. In 1.6 the workbook had only one, so what
+was not yet saved with `as`, or came before the first `reset()`, ended up in the next style as well. A `reset()` at the
+start does no harm, but is not needed any more. Keep the styler in a variable to define a style in several steps.
+
+```java
+workbook.cellStyler().withBoldFont();
+workbook.cellStyler().as("total"); // 1.6: bold. 2.0: a style without any styling
+
+CellStyler styler = workbook.cellStyler();
+styler.withBoldFont();
+styler.as("total");                // bold in both
+```
+
+**`mergeWith` and `reset` change the styler**, as all styling does, and return it. In 1.6 they returned another one. To
+start several styles from the same one, call `usingStyle`, which returns a new styler.
+
+```java
+// 1.6
+base.mergeWith(red).as("baseRed");
+base.mergeWith(blue).as("baseBlue");
+// 2.0, where "baseBlue" would have what only "red" says as well
+base.as("base");
+base.usingStyle("base").mergeWith(red).as("baseRed");
+base.usingStyle("base").mergeWith(blue).as("baseBlue");
+```
 
 **Combined styles have no name.** 1.6 also saved `usingStyles(List.of("BOLD", "DATE"))` on the workbook's styler as
 `"DATE_BOLD"`. In 2.0, call `as("DATE_BOLD")` on the result.
-
-A style name that does not exist is not an error in either version: the cell just has no style. So look for the names
-you use when a style goes missing.
 
 ### Named styles belong to one workbook
 
@@ -232,7 +303,7 @@ workbook starts with only the built-in styles.
 
 ```java
 void defineStyles(WorkbookGenerator workbook) {
-    workbook.cellStyler().reset().withBoldFont().as("total");
+    workbook.cellStyler().withBoldFont().as("total");
 }
 ```
 
@@ -262,6 +333,8 @@ as `DATE`: it affects only the reports that use the styler, not the ones after i
 - **Dates before 1900** are text such as `1850-01-01`. 1.6 wrote -1, which Excel cannot show as a date.
 - **`nextCell()` after `cell("D1")`** goes to E1. In 1.6, `cell(...)` did not change where the row went on.
 - **ZIP codes** with five digits show as `12345`. 1.6 showed `00001-2345`.
+- **`withSheetName`** renames the sheet: `sheet("Data")` then finds it by its new name, and its old name starts another
+  sheet. In 1.6 it was the other way round.
 - **Autosized columns** are a little wider, because Excel showed some values as `#####`.
 - **Table names** follow the order in which the tables were added. In 1.6 they were numbered sheet by sheet, and in
   no fixed order within a sheet, so check formulas that use table names.
@@ -279,3 +352,7 @@ These failed in 1.6 and work now:
 - Reports that return to a sheet after one on another sheet. 1.6 wrote them over the rows that were there.
 - `cell("AAA1")` and other columns after ZZ.
 - Calling `as(...)` on a cell only to make its styling show.
+- `withSheetName` with characters that Excel does not allow.
+- Opening a file and closing the workbook around `createWorkbook()`, only to save it. `writeTo(path)` does all of it, and
+  keeps a file that is already there until the new one is complete.
+- One `autosize(0)` for each column. `sheet.autosize()` sizes them all.

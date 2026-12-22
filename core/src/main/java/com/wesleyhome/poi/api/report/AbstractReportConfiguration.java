@@ -3,7 +3,6 @@ package com.wesleyhome.poi.api.report;
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.CellStyler;
 import com.wesleyhome.poi.api.Link;
-import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator.BuiltinStyles;
 
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -12,6 +11,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+
+import static com.wesleyhome.poi.api.BuiltInStyles.*;
 
 /**
  * What reports have in common: columns and styles that are created once, and the formats of the column types. Extend this
@@ -92,16 +93,16 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
 
     private static String styleNameOf(ColumnType columnType) {
         return switch (columnType) {
-            case INTEGER -> BuiltinStyles.INTEGER;
-            case DECIMAL -> BuiltinStyles.NUMERIC;
-            case CURRENCY -> BuiltinStyles.CURRENCY;
-            case ACCOUNTING -> BuiltinStyles.ACCOUNTING;
-            case FRACTION -> BuiltinStyles.FRACTION;
-            case SCI_NOTATION -> BuiltinStyles.SCI_NOTATION;
-            case ZIP -> BuiltinStyles.ZIP;
-            case DATE -> BuiltinStyles.DATE;
-            case TIMESTAMP -> BuiltinStyles.DATE_TIME;
-            case URL -> BuiltinStyles.URL;
+            case INTEGER -> INTEGER;
+            case DECIMAL -> NUMERIC;
+            case CURRENCY -> CURRENCY;
+            case ACCOUNTING -> ACCOUNTING;
+            case FRACTION -> FRACTION;
+            case SCI_NOTATION -> SCI_NOTATION;
+            case ZIP -> ZIP;
+            case DATE -> DATE;
+            case TIMESTAMP -> DATE_TIME;
+            case URL -> URL;
             case TEXT, FORMULA, BOOLEAN, DERIVED -> null;
         };
     }

@@ -1,9 +1,6 @@
 package com.wesleyhome.poi.api;
 
 import com.wesleyhome.poi.api.creator.WorkbookCreator;
-import org.apache.poi.ss.usermodel.BorderStyle;
-import org.apache.poi.ss.usermodel.HorizontalAlignment;
-import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 
@@ -13,7 +10,12 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public interface CellGenerator extends WorkbookCreator{
+/**
+ * A cell: its value, its look, and the size of its column. The styling methods change this cell only, on top of its named
+ * styles, whichever of them is called first.
+ */
+public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator> {
+
     /**
      * Puts a value into the cell, instead of any value or formula that it had. Null leaves the cell blank.
      *
@@ -22,8 +24,10 @@ public interface CellGenerator extends WorkbookCreator{
      */
     CellGenerator havingValue(Object cellValue);
 
+    /** Returns whether the cell has a value or a formula. */
     boolean hasValue();
 
+    /** Puts a formula into the cell that adds up the cells right above it, as many as given. */
     CellGenerator sumOfPreviousXRows(int numberOfRows);
 
     /**
@@ -32,63 +36,46 @@ public interface CellGenerator extends WorkbookCreator{
      */
     CellGenerator withFormula(String formula, Object... args);
 
+    /**
+     * Gives the cell the look of a named style, instead of the named styles that it had. The style may be defined later, but
+     * creating the workbook fails if it does not exist by then.
+     *
+     * @param cellStyle a name saved with {@link CellStyler#as(String)}, or one of {@link BuiltInStyles}
+     */
     CellGenerator usingStyle(String cellStyle);
 
+    /** Like {@link #usingStyle(String)} with several styles on top of each other, where the last one counts most. */
     CellGenerator usingStyles(String firstStyle, String... otherStyles);
 
+    /** Like {@link #usingStyles(String, String...)}. Without any names the cell has no named style. */
     CellGenerator usingStyles(Iterable<String> styles);
 
-    CellGenerator withDateFormat();
+    /** Removes the styling that was set on this cell itself, such as colors and formats. Its named styles stay. */
+    CellGenerator withoutOwnStyling();
 
-    CellGenerator withDateTimeFormat();
-
-    CellGenerator withIntegerFormat();
-
-    CellGenerator withCurrencyFormat();
-
-    CellGenerator withNumericStyle();
-
-    CellGenerator withAccountingFormat();
-
-    CellStyler withBackgroundColor(IndexedColors color);
-
-    CellStyler withFontColor(IndexedColors color);
-
+    /** Hides the whole column of this cell. */
     CellGenerator hide();
 
-    CellStyler isBold();
-
-    CellStyler notBold();
-
+    /**
+     * Saves the look that the cell has now as a named style for other cells, instead of any earlier one with that name.
+     *
+     * @throws IllegalArgumentException if a style that the cell uses does not exist yet
+     */
     CellGenerator as(String cellStyleName);
 
-    CellGenerator withNoBackgroundColor();
-
+    /** Sets the width of the whole column, in characters of the default font. */
     CellGenerator cellWidth(float width);
 
-    CellStyler withAllBorders(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withTopBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withBottomBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withLeftBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withRightBorder(BorderStyle borderStyle, IndexedColors color);
-
+    /** Merges this cell with as many cells on its right as given. {@link #nextCell()} then goes on after them. */
     CellGenerator mergeWithNextXCells(int numberOfCellsToMerge);
 
-    CellStyler withHorizontalAlignment(HorizontalAlignment horizontalAlignment);
-
-    CellGenerator withWrappedText();
-
-    CellGenerator withoutWrappedText();
-
-    /** Sizes the column of this cell, as {@link SheetGenerator#autosize(int)} does. */
+    /** Sizes the column of this cell, as {@link SheetGenerator#autosize(int...)} does. */
     CellGenerator autosize();
 
+    /** Returns the position of the cell on its sheet. */
     CellAddress cellAddress();
 
+    /** Calls the consumer with this cell if the condition holds for it, and goes on with this cell in any case. */
     default CellGenerator applyIf(Predicate<CellGenerator> filter, Consumer<CellGenerator> consumer) {
         if(filter.test(this)){
             consumer.accept(this);
@@ -96,6 +83,7 @@ public interface CellGenerator extends WorkbookCreator{
         return this;
     }
 
+    /** Goes on with what the function returns if the condition holds, and otherwise with this cell. */
     default CellGenerator applyIf(boolean filter, Function<CellGenerator, CellGenerator> function) {
         if(filter) {
             return function.apply(this);
@@ -103,17 +91,25 @@ public interface CellGenerator extends WorkbookCreator{
         return this;
     }
 
+    /** Goes on with what the function returns, which keeps a longer step within one chain of calls. */
     default CellGenerator generateCell(Function<CellGenerator, CellGenerator> cellGeneratorFunction) {
         return cellGeneratorFunction.apply(this);
     }
 
+    /**
+     * Calls the function for each value, with this cell for the first one and the next cell for each further one.
+     *
+     * @return the last cell
+     */
     default <T1> CellGenerator generateCells(Iterable<T1> iterable, BiFunction<CellGenerator, T1, CellGenerator> cellGeneratorFunction) {
         return GeneratorHelper.iterate(this, iterable, cellGeneratorFunction, WorkbookCreator::nextCell);
     }
 
+    /** Like {@link #generateCells(Iterable, BiFunction)}, for an array. */
     default <T1> CellGenerator generateCells(T1[] array, BiFunction<CellGenerator, T1, CellGenerator> cellGeneratorFunction) {
         return generateCells(Arrays.asList(array), cellGeneratorFunction);
     }
 
+    /** Returns the range from this cell to the one in the given row and column, which count from 0. */
     CellRangeAddress rangeAddress(int endRow, int columnNum);
 }

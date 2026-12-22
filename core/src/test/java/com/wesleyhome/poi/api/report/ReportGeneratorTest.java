@@ -124,6 +124,16 @@ class ReportGeneratorTest {
         assertThat(sheet.getRow(6).getPhysicalNumberOfCells()).isZero();
     }
 
+    @Test
+    void usesOneSheetForNamesThatAreTheSameToExcel() {
+        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+            .applyReport(PEOPLE, named("Stra\u00DFe"))
+            .applyReport(PEOPLE, named("STRASSE")));
+
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+        assertThat(workbook.getSheetAt(0).getTables()).hasSize(2);
+    }
+
     private static ReportConfiguration<Person> named(String sheetName) {
         return new AnnotatedReportConfiguration<>(Person.class) {
             @Override

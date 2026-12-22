@@ -50,7 +50,7 @@ class StyleSharingTest {
             generator.cellStyler().reset().withBoldFont().withBackgroundColor(IndexedColors.RED).as("same look");
             generator.nextCell().usingStyle("alert");
             generator.nextCell().usingStyle("same look");
-            generator.nextCell().isBold().withBackgroundColor(IndexedColors.RED);
+            generator.nextCell().withBoldFont().withBackgroundColor(IndexedColors.RED);
             generator.sheet("Other").nextCell().withBackgroundColor(IndexedColors.RED).withBoldFont();
         })).isEqualTo(1);
     }
@@ -71,7 +71,7 @@ class StyleSharingTest {
     void sharesFontsBetweenStylesThatDifferInOtherWays(WorkbookType type) throws IOException {
         try (Workbook workbook = workbookWith(type, generator -> {
             for (IndexedColors color : COLORS) {
-                generator.nextRow().nextCell().isBold().withBackgroundColor(color);
+                generator.nextRow().nextCell().withBoldFont().withBackgroundColor(color);
                 generator.row().nextCell().withFontColor(IndexedColors.RED).withFontSize(20).withBackgroundColor(color);
             }
         })) {
@@ -120,13 +120,13 @@ class StyleSharingTest {
     private static void addLooks(SheetGenerator generator, int count) {
         for (int look = 0; look < count; look++) {
             RowGenerator row = look % 100 == 0 ? generator.nextRow() : generator.row();
-            CellStyler styler = row.nextCell().havingValue(look).withBackgroundColor(fill(look))
+            CellGenerator cell = row.nextCell().havingValue(look).withBackgroundColor(fill(look))
                 .withTopBorder(BorderStyle.THIN, top(look)).withHorizontalAlignment(alignment(look));
             if (look / COLORS.size() / ALIGNMENTS.length % 2 == 1) {
-                styler.withWrappedText();
+                cell.withWrappedText();
             }
             if (look / COLORS.size() / ALIGNMENTS.length / 2 % 2 == 1) {
-                styler.withBoldFont();
+                cell.withBoldFont();
             }
         }
     }

@@ -1,19 +1,17 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
-import org.openxmlformats.schemas.spreadsheetml.x2006.main.STTotalsRowFunction;
 
-import java.util.ArrayList;
 import java.util.List;
 
+/** How a table looks. */
 public interface TableConfiguration {
 
+    /** The colors of the table, or null for the default ones. */
     TableStyle getTableStyle();
 
-//    boolean hasTotalRow();
-
+    /** One function for each column. They are not written to the workbook yet. */
     default List<TotalsRowFunction> getTotalRowFunctions() {
-        return new ArrayList();
+        return List.of();
     }
 }

@@ -12,9 +12,11 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
@@ -25,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 class TableTest {
 
     private static final TableConfiguration BLUE =
-        DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build();
+        new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2);
 
     @Test
     void coversTheCellsBetweenItsStartAndItsEnd() {
@@ -100,10 +102,14 @@ class TableTest {
         assertThat(workbook.getSheet("Other").getTables()).extracting(XSSFTable::getName).containsExactly("Table13");
     }
 
-    @ParameterizedTest
-    @EnumSource(value = TableStyle.class, mode = EnumSource.Mode.EXCLUDE, names = "NONE")
-    void usesTheNameThatExcelGivesTheStyle(TableStyle style) {
-        assertThat(style.toString()).matches("TableStyle(Light([1-9]|1[0-9]|2[01])|Medium([1-9]|1[0-9]|2[0-8])|Dark([1-9]|1[01]))");
+    @Test
+    void usesTheNamesThatExcelGivesTheStyles() {
+        List<String> names = new ArrayList<>(List.of("None"));
+        IntStream.rangeClosed(1, 21).forEach(i -> names.add("TableStyleLight" + i));
+        IntStream.rangeClosed(1, 28).forEach(i -> names.add("TableStyleMedium" + i));
+        IntStream.rangeClosed(1, 11).forEach(i -> names.add("TableStyleDark" + i));
+
+        assertThat(TableStyle.values()).extracting(TableStyle::toString).containsExactlyElementsOf(names);
     }
 
     @ParameterizedTest
@@ -148,6 +154,23 @@ class TableTest {
     }
 
     @Test
+    void canBeOpenWhileItsSheetIsRenamed() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Before");
+        sheet.nextCell().startTable().havingValue("Header");
+        sheet.withSheetName("After");
+
+        assertThatIllegalStateException().isThrownBy(sheet::createWorkbook).withMessageContaining("'After'");
+        assertThatIllegalStateException().isThrownBy(() -> sheet.sheet("Before").endTable(BLUE))
+            .withMessageContaining("started on sheet 'After'").withMessageContaining("end on sheet 'Before'");
+        sheet.sheet("After").nextRow().nextCell().havingValue(1).endTable(BLUE);
+
+        XSSFWorkbook workbook = build(sheet);
+        assertThat(workbook.getSheet("After").getTables()).singleElement()
+            .satisfies(table -> assertThat(table.getArea().formatAsString()).isEqualTo("A1:A2"));
+        assertThat(workbook.getSheet("Before").getTables()).isEmpty();
+    }
+
+    @Test
     void needsARowBelowItsHeader() {
         CellGenerator table = WorkbookGenerator.createSheet("Report").nextCell().startTable().havingValue("Header").endTable(BLUE);
 
@@ -176,10 +199,21 @@ class TableTest {
     void hasTheStyleOfReportTablesUnlessAnotherIsChosen() {
         SheetGenerator generator = WorkbookGenerator.createSheet();
         generator.nextCell().havingValue("Header").startTable()
-            .nextRow().nextCell().havingValue(1).endTable(DefaultTableConfiguration.builder().build());
+            .nextRow().nextCell().havingValue(1).endTable(new DefaultTableConfiguration(null));
 
         assertThat(build(generator).getSheetAt(0).getTables().get(0).getStyle().getName())
             .isEqualTo("TableStyleMedium6");
+    }
+
+    @Test
+    void canBeEndedWithOnlyAStyle() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        CellGenerator last = generator.nextCell().havingValue("Header").startTable()
+            .nextRow().nextCell().havingValue(1);
+
+        assertThat(last.endTable(TableStyle.TABLE_STYLE_DARK_3)).isSameAs(last);
+
+        assertThat(build(generator).getSheetAt(0).getTables()).extracting(XSSFTable::getStyleName).containsExactly("TableStyleDark3");
     }
 
     @Test
@@ -187,7 +221,7 @@ class TableTest {
         SheetGenerator generator = WorkbookGenerator.createSheet();
         generator.nextCell().havingValue("Header").startTable()
             .nextRow().nextCell().havingValue(1)
-            .endTable(DefaultTableConfiguration.builder().tableStyle(TableStyle.NONE).build());
+            .endTable(new DefaultTableConfiguration(TableStyle.NONE));
 
         XSSFTable table = build(generator).getSheetAt(0).getTables().get(0);
 

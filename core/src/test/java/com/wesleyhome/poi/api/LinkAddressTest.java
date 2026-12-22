@@ -34,6 +34,14 @@ class LinkAddressTest {
     }
 
     @Test
+    void isShortenedInTheMessageAfter200Characters() {
+        String longest = "x|" + "x".repeat(198);
+
+        assertRefused(longest, "'" + longest + "'");
+        assertRefused(longest + "x", "'" + longest.substring(0, 197) + "...'");
+    }
+
+    @Test
     void canHave8192Characters() {
         String address = "https://e.com/" + "x".repeat(8178);
 

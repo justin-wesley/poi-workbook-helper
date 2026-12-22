@@ -14,9 +14,8 @@ import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.IOException;
-import java.util.Collection;
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -24,91 +23,67 @@ import java.util.stream.Collectors;
 
 public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
-    public interface BuiltinStyles {
-        String ACCOUNTING = "ACCOUNTING";
-        String CURRENCY = "CURRENCY";
-        String DATE_TIME = "DATE_TIME";
-        String INTEGER = "INTEGER";
-        String NO_BACKGROUND_COLOR = "NO_BACKGROUND_COLOR";
-        String NUMERIC = "NUMERIC";
-        String WRAPPED_TEXT = "WRAPPED_TEXT";
-        String BOLD = "BOLD";
-        String DATE = "DATE";
-        String ZIP = "ZIP";
-        String URL = "URL";
-        String FRACTION = "FRACTION";
-        String SCI_NOTATION = "SCI_NOTATION";
-
-        static String alignName(HorizontalAlignment ha) {
-            return ha.name()+"_H_ALIGN";
-        }
-    }
-
     private static final String DEFAULT_SHEET_NAME = "Sheet1";
 
     private final WorkbookType workbookType;
-    private Map<String, DefaultSheetGenerator> sheets;
-    /** The names as they were given, by the names that Excel allows. */
-    private final Map<String, String> givenSheetNames = new HashMap<>();
+    private final List<DefaultSheetGenerator> sheets = new ArrayList<>();
+    /** By {@link SheetNames#toComparable}. */
+    private final Map<String, DefaultSheetGenerator> sheetsByName = new HashMap<>();
     private DefaultSheetGenerator workingSheet;
     private final CellStyleManager cellStyleManager = new CellStyleManager();
-    private CellStyler cellStyler;
-    private Table currentTable;
-    private SheetGenerator currentTableSheet;
+    /** The cell where the open table was started, or null if no table is open. */
+    private CellGenerator tableStart;
     private int tableCount;
-    private Map<DefaultSheetGenerator, Map<Table, TableConfiguration>> tables;
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
         this.workbookType = workbookType;
-        sheets = new LinkedHashMap<>();
-        tables = new HashMap<>();
-        this.cellStyler = createBuiltinStyles(new DefaultCellStyler(cellStyleManager));
+        createBuiltinStyles(cellStyler());
     }
 
-    /** Creates the {@link BuiltinStyles}, in place of any styles with these names. */
-    public static CellStyler createBuiltinStyles(CellStyler cellStyler) {
-        return cellStyler.reset()
+    /** Creates the {@link BuiltInStyles}, in place of any styles with these names. */
+    public static void createBuiltinStyles(CellStyler cellStyler) {
+        cellStyler.reset()
             .withAccountingFormat()
-            .as(BuiltinStyles.ACCOUNTING)
+            .as(BuiltInStyles.ACCOUNTING)
             .reset()
             .withCurrencyFormat()
-            .as(BuiltinStyles.CURRENCY)
+            .as(BuiltInStyles.CURRENCY)
             .reset()
             .withDateTimeFormat()
-            .as(BuiltinStyles.DATE_TIME)
+            .as(BuiltInStyles.DATE_TIME)
             .reset()
             .withDateFormat()
-            .as((BuiltinStyles.DATE))
+            .as(BuiltInStyles.DATE)
             .reset()
             .withIntegerFormat()
-            .as(BuiltinStyles.INTEGER)
+            .as(BuiltInStyles.INTEGER)
             .reset()
             .withNoBackgroundColor()
-            .as(BuiltinStyles.NO_BACKGROUND_COLOR)
+            .as(BuiltInStyles.NO_BACKGROUND_COLOR)
             .reset()
             .withNumericFormat()
-            .as(BuiltinStyles.NUMERIC)
+            .as(BuiltInStyles.NUMERIC)
             .reset()
             .withWrappedText()
-            .as(BuiltinStyles.WRAPPED_TEXT)
+            .as(BuiltInStyles.WRAPPED_TEXT)
             .reset()
             .withBoldFont()
-            .as(BuiltinStyles.BOLD)
+            .as(BuiltInStyles.BOLD)
             .reset()
             .withZipCodeFormat()
-            .as(BuiltinStyles.ZIP)
+            .as(BuiltInStyles.ZIP)
             .reset()
             .withUnderline()
             .withFontColor(IndexedColors.BLUE)
-            .as(BuiltinStyles.URL)
+            .as(BuiltInStyles.URL)
             .reset()
             .withFractionFormat()
-            .as(BuiltinStyles.FRACTION)
+            .as(BuiltInStyles.FRACTION)
             .reset()
             .withScientificFormat()
-            .as(BuiltinStyles.SCI_NOTATION)
+            .as(BuiltInStyles.SCI_NOTATION)
             .reset()
-            .applyEach(HorizontalAlignment.values(), (cs, ha)->cs.withHorizontalAlignment(ha).as(BuiltinStyles.alignName(ha)));
+            .applyEach(HorizontalAlignment.values(), (cs, ha) -> cs.withHorizontalAlignment(ha).as(BuiltInStyles.alignment(ha)));
     }
 
     @Override
@@ -119,7 +94,11 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public CellStyler cellStyler() {
-        return this.cellStyler;
+        return new DefaultCellStyler(cellStyleManager);
+    }
+
+    CellStyleManager cellStyleManager() {
+        return cellStyleManager;
     }
 
     @Override
@@ -130,12 +109,35 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public SheetGenerator sheet(String sheetName) {
-        String safeSheetName = WorkbookUtil.createSafeSheetName(sheetName);
-        String usedName = givenSheetNames.putIfAbsent(safeSheetName, sheetName);
-        if (usedName != null && !usedName.equals(sheetName)) {
-            throw new IllegalArgumentException(String.format("The sheets '%s' and '%s' would both be named '%s' in Excel", usedName, sheetName, safeSheetName));
+        DefaultSheetGenerator sheet = sheetsByName.get(comparable(sheetName));
+        if (sheet == null) {
+            sheet = new DefaultSheetGenerator(this, sheetName);
+            sheets.add(sheet);
+            sheetsByName.put(comparable(sheetName), sheet);
+        } else if (!sheet.givenName().equals(sheetName)) {
+            throw sameName(sheet, sheetName);
         }
-        return workingSheet = sheets.computeIfAbsent(safeSheetName, name->new DefaultSheetGenerator(this, name));
+        return workingSheet = sheet;
+    }
+
+    /** Checks the name before the sheet takes it, so that a refused name changes nothing. */
+    void moveToName(DefaultSheetGenerator sheet, String givenName) {
+        String newName = comparable(givenName);
+        DefaultSheetGenerator other = sheetsByName.get(newName);
+        if (other != null && other != sheet) {
+            throw sameName(other, givenName);
+        }
+        sheetsByName.remove(comparable(sheet.givenName()));
+        sheetsByName.put(newName, sheet);
+    }
+
+    private static String comparable(String givenName) {
+        return SheetNames.toComparable(WorkbookUtil.createSafeSheetName(givenName));
+    }
+
+    private static IllegalArgumentException sameName(DefaultSheetGenerator sheet, String givenName) {
+        return new IllegalArgumentException(String.format(
+            "The sheets '%s' and '%s' would have the same name in Excel, which ignores case and invisible characters: '%s'", sheet.givenName(), givenName, sheet));
     }
 
     @Override
@@ -148,17 +150,17 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public Workbook createWorkbook() {
-        if (currentTable != null) {
-            throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", currentTableSheet));
+        if (tableStart != null) {
+            throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", tableStart.sheet()));
         }
         // Excel cannot open a file without a sheet. The generator must not keep this one, or it would join later sheets.
-        Collection<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets.values();
+        List<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets;
         Workbook workbook = createNewWorkbook();
 
         try {
             writtenSheets
-                .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of())));
-        } catch (RuntimeException e) {
+                .forEach(sheetGen -> sheetGen.applySheet(workbook));
+        } catch (Throwable e) {
             // Deletes the temporary files of a streamed workbook.
             try {
                 workbook.close();
@@ -236,7 +238,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public String toString() {
-        return this.sheets.values().stream().map(Object::toString).collect(Collectors.joining(","));
+        return this.sheets.stream().map(Object::toString).collect(Collectors.joining(","));
     }
 
     @Override
@@ -251,35 +253,30 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
     CellGenerator startTable(CellGenerator cell) {
-        if (currentTable != null) {
+        if (tableStart != null) {
             throw new IllegalStateException("A table is already open: call endTable before the next startTable");
         }
-        currentTable = new Table(cell);
-        currentTableSheet = cell.sheet();
+        tableStart = cell;
         return cell;
     }
 
     CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
         checkTableCanEndOn(cell.sheet());
-        currentTable.setEndCell(cell);
-        currentTable.setNumber(++tableCount);
-        tables.computeIfAbsent((DefaultSheetGenerator) cell.sheet(), s -> new LinkedHashMap<>())
-            .put(currentTable, tableConfiguration);
-        currentTable = null;
-        currentTableSheet = null;
+        ((DefaultSheetGenerator) cell.sheet()).addTable(Table.between(tableStart, cell, ++tableCount, tableConfiguration));
+        tableStart = null;
         return cell;
     }
 
-    Table openTable() {
-        return currentTable;
+    CellGenerator tableStart() {
+        return tableStart;
     }
 
     void checkTableCanEndOn(SheetGenerator sheet) {
-        if (currentTable == null) {
+        if (tableStart == null) {
             throw new IllegalStateException("There is no open table: call startTable before endTable");
         }
-        if (sheet != currentTableSheet) {
-            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", currentTableSheet, sheet));
+        if (sheet != tableStart.sheet()) {
+            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", tableStart.sheet(), sheet));
         }
     }
 }

@@ -18,7 +18,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 /** Tables that Excel would refuse to open. */
 class InvalidTableTest {
 
-    private static final TableConfiguration TABLE = DefaultTableConfiguration.builder().build();
+    private static final TableConfiguration TABLE = new DefaultTableConfiguration(null);
 
     private final SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
 

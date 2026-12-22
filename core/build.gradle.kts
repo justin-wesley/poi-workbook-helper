@@ -16,10 +16,6 @@ dependencies {
     }
     // api, because the classes of poi-ooxml refer to it in their signatures.
     api(libs.poi.ooxml.full)
-    implementation(libs.commons.lang3)
-    implementation(libs.guava)
-    compileOnly(libs.lombok)
-    annotationProcessor(libs.lombok)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

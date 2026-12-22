@@ -116,6 +116,41 @@ class LayoutTest {
         assertThat(sheet.isColumnHidden(1)).isTrue();
     }
 
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void autosizesSeveralColumns(WorkbookType type) {
+        String text = "0".repeat(30);
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet(type).autosize(0, 2)
+            .generateRow(row -> row.generateCells(List.of(text, text, text), CellGenerator::havingValue))
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isGreaterThan(30 * 256);
+        assertThat(sheet.getColumnWidth(1)).isEqualTo(sheet.getDefaultColumnWidth() * 256);
+        assertThat(sheet.getColumnWidth(2)).isGreaterThan(30 * 256);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void autosizesEveryColumnWithAValueAndNoWidth(WorkbookType type) {
+        String text = "0".repeat(30);
+        // Called first, because it is about the cells that the sheet ends up with.
+        SheetGenerator generator = WorkbookGenerator.createSheet(type).autosize().autosize(3);
+        generator.cell("A1").havingValue(text);
+        generator.cell("B1").withBoldFont();
+        generator.cell("C1").havingValue(text).cellWidth(5);
+        generator.cell("D1").havingValue(text).cellWidth(5);
+        generator.cell("E2").havingValue(text + text).mergeWithNextXCells(1);
+        Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isGreaterThan(30 * 256);
+        assertThat(sheet.getColumnWidth(1)).isEqualTo(sheet.getDefaultColumnWidth() * 256);
+        assertThat(sheet.getColumnWidth(2)).isEqualTo(5 * 256);
+        assertThat(sheet.getColumnWidth(3)).isGreaterThan(30 * 256);
+        assertThat(sheet.getColumnWidth(4)).isBetween(30 * 256, 40 * 256);
+        assertThat(sheet.getColumnWidth(5)).isEqualTo(sheet.getColumnWidth(4));
+        assertThat(sheet.getColumnWidth(6)).isEqualTo(sheet.getDefaultColumnWidth() * 256);
+    }
+
     @Test
     void keepsSheetsInOrderWithSafeNames() {
         WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
@@ -132,14 +167,70 @@ class LayoutTest {
     @CsvSource({
         "Revenue by region and month 2025, Revenue by region and month 2026",
         "a/b, a b",
-        "a b, a/b"})
+        "a b, a/b",
+        "Data, data",
+        "stra\u00DFe, STRASSE",
+        "a\u00ADb, ab",
+        "a\u200Eb, ab",
+        "\u00E9, e\u0301",
+        "\u0130, i",
+        "Data/2026, DATA 2026"})
     void refusesTwoNamesThatBecomeTheSame(String first, String second) {
         WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
         SheetGenerator sheet = generator.sheet(first);
 
         assertThatIllegalArgumentException().isThrownBy(() -> generator.sheet(second))
             .withMessageContaining("'" + first + "'").withMessageContaining("'" + second + "'");
+        SheetGenerator other = generator.sheet("Other");
+        assertThatIllegalArgumentException().isThrownBy(() -> other.withSheetName(second))
+            .withMessageContaining("'" + first + "'").withMessageContaining("'" + second + "'");
         assertThat(generator.sheet(first)).isSameAs(sheet);
+        assertThat(generator.sheet("Other")).isSameAs(other);
+        assertThat(generator.createWorkbook().getNumberOfSheets()).isEqualTo(2);
+    }
+
+    @Test
+    void takesNamesThatDifferInAnAccent() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        generator.sheet("Resume");
+        generator.sheet("R\u00E9sum\u00E9");
+
+        assertThat(saveAndReopen(generator.createWorkbook())).extracting(Sheet::getSheetName).containsExactly("Resume", "R\u00E9sum\u00E9");
+    }
+
+    @Test
+    void refusesToRenameASheetToTheNameOfAnother() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        generator.sheet("One");
+        SheetGenerator two = generator.sheet("Two");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> two.withSheetName("One")).withMessageContaining("'One'");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Second/Quarter, Second Quarter",
+        "Revenue by region and month 2025, Revenue by region and month 202",
+        "FIRST, FIRST"})
+    void renamesASheetToASafeName(String name, String written) {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        SheetGenerator sheet = generator.sheet("First");
+        generator.sheet("Last");
+
+        assertThat(sheet.withSheetName(name)).isSameAs(sheet);
+
+        assertThat(sheet).hasToString(written);
+        assertThat(generator.sheet(name)).isSameAs(sheet);
+        assertThat(saveAndReopen(generator.createWorkbook())).extracting(Sheet::getSheetName).containsExactly(written, "Last");
+    }
+
+    @Test
+    void freesTheOldNameOfARenamedSheet() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        SheetGenerator sheet = generator.sheet("First").withSheetName("Second");
+
+        assertThat(generator.sheet("First")).isNotSameAs(sheet);
+        assertThat(saveAndReopen(generator.createWorkbook())).extracting(Sheet::getSheetName).containsExactly("Second", "First");
     }
 
     @ParameterizedTest
