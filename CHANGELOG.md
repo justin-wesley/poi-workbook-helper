@@ -92,7 +92,8 @@ covers these with examples, for code written for 1.6.
 ### Changed
 
 - `autosize` is much faster, because POI only measures the widest cells of a column: a workbook of 10,000 rows and 20 columns
-  takes about a third of the time. The widths are the same.
+  takes about a third of the time. The widths are the same but for rounding, at most 2/256 of a character. Texts with
+  emoji, combining characters, or scripts such as Arabic take as long as before.
 - `withSheetName` replaces characters that Excel does not allow, as `sheet(name)` does (#7).
 - Autosized columns are 10% and two characters wider than POI measures, which was too narrow for Excel
   (#1).

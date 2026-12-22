@@ -19,17 +19,19 @@ import java.util.Set;
 /**
  * Makes the columns of one sheet as wide as their contents. POI lays out the text of every cell for that, which takes
  * most of the time of a workbook. This adds up the widths of the characters instead, and lets POI measure only the cell
- * with the widest text of each style. That assumes horizontal text: the width of rotated text depends on its height too.
+ * with the widest text of each style. Texts whose characters can join or have no width of their own are still measured
+ * by POI, each of them. All of this assumes horizontal text: the width of rotated text depends on its height too.
  */
 final class ColumnSizer {
     private static final int MAX_COLUMN_WIDTH = 255 * 256;
-    /** Letters from here on can change their shape or combine with others. */
-    private static final char FIRST_COMBINING_CHARACTER = '\u0300';
-
     private final Set<Integer> columns;
     private final Map<Group, Widest> widestCells = new HashMap<>();
     private final Map<Integer, TextWidths> fonts = new HashMap<>();
     private final DataFormatter formatter = new DataFormatter();
+    /** The largest width of each column in characters, as far as POI has measured it. */
+    private final Map<Integer, Double> measured = new HashMap<>();
+    /** Null until the first text is measured, because this loads the fonts. */
+    private Float digitWidth;
 
     ColumnSizer(Set<Integer> columns) {
         this.columns = columns;
@@ -65,17 +67,29 @@ final class ColumnSizer {
 
     private void add(int column, Cell cell, int cellsToMerge) {
         CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
-        if (type == CellType.BLANK) {
+        // POI makes an error of NaN and infinity, and does not measure errors.
+        if (type == CellType.BLANK || type == CellType.ERROR) {
             return;
         }
         CellStyle style = cell.getCellStyle();
         Widest widest = widestCells.computeIfAbsent(new Group(column, Short.toUnsignedInt(style.getIndex()), cellsToMerge),
             group -> new Widest(widthsOf(cell, style), style));
         double width = widest.widths.of(text(cell, type, widest));
-        if (width > widest.width) {
+        if (Double.isNaN(width)) {
+            measure(column, cell, cellsToMerge);
+        } else if (width > widest.width) {
             widest.width = width;
             widest.cell = cell;
         }
+    }
+
+    private void measure(int column, Cell cell, int cellsToMerge) {
+        if (digitWidth == null) {
+            digitWidth = SheetUtil.getDefaultCharWidthAsFloat(cell.getSheet().getWorkbook());
+        }
+        List<CellRangeAddress> merged = cellsToMerge == 0 ? List.of() : List.of(new CellRangeAddress(
+            cell.getRowIndex(), cell.getRowIndex(), cell.getColumnIndex(), cell.getColumnIndex() + cellsToMerge));
+        measured.merge(column, SheetUtil.getCellWidth(cell, digitWidth, formatter, true, merged), Math::max);
     }
 
     private TextWidths widthsOf(Cell cell, CellStyle style) {
@@ -92,11 +106,14 @@ final class ColumnSizer {
 
     /** Sizes the columns after all cells were added. */
     void apply(Sheet sheet) {
-        float digitWidth = SheetUtil.getDefaultCharWidthAsFloat(sheet.getWorkbook());
-        List<CellRangeAddress> mergedRegions = sheet.getMergedRegions();
-        Map<Integer, Double> measured = new HashMap<>();
-        widestCells.forEach((group, widest) -> measured.merge(group.column(),
-            SheetUtil.getCellWidth(widest.cell, digitWidth, formatter, true, mergedRegions), Math::max));
+        if (columns.isEmpty()) {
+            return;
+        }
+        widestCells.forEach((group, widest) -> {
+            if (widest.cell != null) {
+                measure(group.column(), widest.cell, group.cellsToMerge());
+            }
+        });
         for (int column : columns) {
             double characters = measured.getOrDefault(column, -1.0);
             boolean isMeasured = characters >= 0;
@@ -126,7 +143,7 @@ final class ColumnSizer {
             return new TextWidths(SheetUtil.canComputeColumnWidth(font) ? new java.awt.Font(font.getFontName(), style, font.getFontHeightInPoints()) : null);
         }
 
-        /** The width of the longest line. */
+        /** The width of the longest line, or NaN if it is not the sum of the widths of the characters. */
         double of(String text) {
             double longest = 0;
             for (int start = 0; start <= text.length(); ) {
@@ -145,12 +162,25 @@ final class ColumnSizer {
             double width = 0;
             for (int i = start; i < end; i++) {
                 char character = text.charAt(i);
-                if (character >= FIRST_COMBINING_CHARACTER) {
-                    return font.getStringBounds(text, start, end, CONTEXT).getWidth();
+                if (!standsAlone(character)) {
+                    return Double.NaN;
                 }
                 width += characters.computeIfAbsent(character, c -> font.getStringBounds(String.valueOf(c), CONTEXT).getWidth());
             }
             return width;
+        }
+
+        /** Whether the character always has the same width: Latin, Greek, Cyrillic, common signs, and those of East Asia. */
+        private static boolean standsAlone(char character) {
+            return character >= ' ' && character < '\u007F'
+                || character >= '\u00A0' && character < '\u0300' && character != '\u00AD'
+                || character >= '\u0370' && character < '\u0483'
+                || character >= '\u2010' && character < '\u2028'
+                || character >= '\u20A0' && character < '\u20C0'
+                || character >= '\u3041' && character < '\u3097'
+                || character >= '\u30A0' && character < '\u3100'
+                || character >= '\u4E00' && character < '\uA000'
+                || character >= '\uAC00' && character < '\uD7A4';
         }
     }
 }

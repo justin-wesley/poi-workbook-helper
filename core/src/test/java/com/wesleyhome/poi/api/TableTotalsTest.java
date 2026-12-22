@@ -123,6 +123,36 @@ class TableTotalsTest {
         assertThat(written.getRow(3).getCell(0).getCTCell().isSetV()).isFalse();
     }
 
+    /** Excel shows the total of an error as that error. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void leaveValuesToExcelThatDependOnErrors(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type).autosize(0, 1);
+        sheet.startTable().generateCells(List.of("Ratio", "Count"), CellGenerator::havingValue)
+            .nextRow().generateCells(List.of(Double.NaN, Double.POSITIVE_INFINITY), CellGenerator::havingValue)
+            .nextRow().generateCells(List.of(7, 7), CellGenerator::havingValue)
+            .endTable(TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(SUM, COUNT)));
+
+        Sheet written = reopened(sheet);
+
+        assertThat(convertToCell(written, "A4").getCellFormula()).startsWith("SUBTOTAL(109");
+        assertThat(convertToCell(written, "A4").getNumericCellValue()).isZero();
+        assertThat(convertToCell(written, "B4").getNumericCellValue()).isEqualTo(2);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void leaveATotalToExcelThatIsTooLarge(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type).autosize(0);
+        sheet.startTable().havingValue("Huge").nextRow().nextCell().havingValue(1.7e308).nextRow().nextCell().havingValue(1.7e308)
+            .endTable(TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(SUM)));
+
+        Cell total = convertToCell(reopened(sheet), "A4");
+
+        assertThat(total.getCellFormula()).startsWith("SUBTOTAL(109");
+        assertThat(total.getCachedFormulaResultType()).isEqualTo(CellType.NUMERIC);
+    }
+
     @Test
     void ignoreTextsLikeExcel() {
         SheetGenerator sheet = WorkbookGenerator.createSheet();

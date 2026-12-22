@@ -17,12 +17,15 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.awt.Font;
+import java.lang.reflect.Proxy;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
 
 /** Columns are as wide as POI makes them, which measures every cell. */
@@ -62,6 +65,14 @@ class ColumnSizerTest {
             sheet.nextRow().nextCell().havingValue(true);
             sheet.nextRow().nextCell().havingValue(false);
         }),
+        /** POI writes these as errors, which it does not measure. */
+        NOT_A_NUMBER(sheet -> {
+            texts(sheet, "text");
+            for (double value : new double[]{Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY}) {
+                sheet.nextRow().nextCell().havingValue(value);
+            }
+        }),
+        ONLY_NOT_A_NUMBER(sheet -> sheet.nextRow().nextCell().havingValue(Double.NaN)),
         LINKS(sheet -> sheet.nextRow().nextCell().havingValue(new Link("https://example.com", "the text of a link"))),
         FORMULA(sheet -> sheet.nextRow().nextCell().withFormula("SUM(1,2,3,4,5,6,7,8)").withAccountingFormat()),
         TOTAL(sheet -> {
@@ -76,6 +87,13 @@ class ColumnSizerTest {
         JOINED_LETTERS(sheet -> texts(sheet, "\u0644\u0627".repeat(12), "x".repeat(12))),
         CHINESE(sheet -> texts(sheet, "\u6f22\u5b57".repeat(6), "x".repeat(16))),
         EMOJI(sheet -> texts(sheet, "\ud83d\ude00".repeat(8), "x".repeat(10))),
+        HEART(sheet -> texts(sheet, "VERDICT", "Wonderful", "\u2764\uFE0F".repeat(6), "\u2764\uFE0F".repeat(3))),
+        SOFT_HYPHEN(sheet -> texts(sheet, "co\u00ADop\u00ADer\u00ADa\u00ADtion", "cooperations")),
+        MONGOLIAN_SELECTOR(sheet -> texts(sheet, "a\u180B\u180Cb".repeat(4), "x".repeat(10))),
+        MERGED_HEARTS(sheet -> {
+            texts(sheet, "short");
+            sheet.nextRow().nextCell().havingValue("\u2764\uFE0F".repeat(60)).mergeWithNextXCells(2);
+        }),
         MERGED(sheet -> {
             texts(sheet, "short");
             sheet.nextRow().nextCell().havingValue("0".repeat(90)).withBoldFont().mergeWithNextXCells(2);
@@ -139,6 +157,25 @@ class ColumnSizerTest {
         assertThat(columns.getColumn(0, false).getBestFit()).isTrue();
         assertThat(columns.getColumn(1, false).getBestFit()).isFalse();
         assertThat(columns.getColumn(2, false).getBestFit()).isFalse();
+    }
+
+    /** Loading the fonts takes time, and fails on some systems without any. */
+    @Test
+    void doesNotNeedFontsIfThereIsNothingToSize() {
+        Sheet withoutFonts = (Sheet) Proxy.newProxyInstance(Sheet.class.getClassLoader(), new Class<?>[]{Sheet.class}, (proxy, method, arguments) -> {
+            throw new AssertionError(method + " was called");
+        });
+
+        assertThatCode(() -> new ColumnSizer(Set.of()).apply(withoutFonts)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void addsUpOnlyCharactersThatStandAlone() {
+        TextWidths widths = new TextWidths(new Font(Font.DIALOG, Font.PLAIN, 10));
+
+        assertThat(widths.of("\u007E\u00A0\u02FF\u0370\u0482\u2010\u2027\u20A0\u20BF\u3041\u3096\u30A0\u30FF\u4E00\u9FFF\uAC00\uD7A3")).isPositive();
+        assertThat("\u001F\u007F\u009F\u00AD\u0300\u036F\u0483\u200F\u2028\u209F\u20C0\u3040\u3097\u309F\u3100\u4DFF\uA000\uABFF\uD7A4".chars())
+            .allSatisfy(character -> assertThat(widths.of("a" + Character.toString(character))).isNaN());
     }
 
     @Test

@@ -83,7 +83,7 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
                 return;
             }
             notBlank++;
-            if (cell.getCellType() == CellType.FORMULA) {
+            if (cell.getCellType() == CellType.FORMULA || cell.getCellType() == CellType.ERROR) {
                 known = false;
             } else if (cell.getCellType() == CellType.NUMERIC) {
                 double value = cell.getNumericCellValue();
@@ -107,13 +107,14 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
             if (!known || numbers < needed) {
                 return OptionalDouble.empty();
             }
-            return OptionalDouble.of(switch (function) {
+            double result = switch (function) {
                 case MIN -> numbers == 0 ? 0 : min;
                 case MAX -> numbers == 0 ? 0 : max;
                 case AVERAGE -> sum / numbers;
                 case STD_DEV -> Math.sqrt(squares / (numbers - 1));
                 default -> sum;
-            });
+            };
+            return Double.isFinite(result) ? OptionalDouble.of(result) : OptionalDouble.empty();
         }
     }
 }
