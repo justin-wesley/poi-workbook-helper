@@ -30,6 +30,9 @@ pitest {
     // library, so a run over some classes or tests has no threshold.
     if (listOf("pitTargets", "pitTests").none { providers.gradleProperty(it).isPresent }) {
         mutationThreshold = 97
+    } else {
+        // An annotation or a plain interface has nothing to mutate.
+        failWhenNoMutations = false
     }
     // Through provider, not tasks.test.map, which would make the pitest task run the tests first.
     jvmArgs = provider { tasks.test.get().systemProperties.map { (key, value) -> "-D$key=$value" } }

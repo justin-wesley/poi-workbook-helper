@@ -41,21 +41,36 @@ jobs:
             examples/build/workbooks
           retention-days: 7
 
+  # Only for the classes that changed. mutation-tests.yml runs them for the whole library after the merge.
   mutation-tests:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout project sources
         uses: actions/checkout@v7
+        with:
+          # The merge commit and its parents, to compare it with the base branch.
+          fetch-depth: 2
+      - name: Find the changed classes
+        id: changed
+        run: |
+          classes="$(bash .github/scripts/changed-classes.sh)"
+          echo "classes=${classes}" >> "$GITHUB_OUTPUT"
+          echo "Mutation tests for: ${classes:-no classes}" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Set up JDK 17
+        if: steps.changed.outputs.classes != ''
         uses: actions/setup-java@v6
         with:
           java-version: '17'
           distribution: 'corretto'
           cache: 'gradle'
       - name: Run PIT with Gradle Wrapper
+        if: steps.changed.outputs.classes != ''
+        env:
+          ORG_GRADLE_PROJECT_pitTargets: ${{ steps.changed.outputs.classes }}
         run: ./gradlew pitest --no-daemon
       - name: Summarize surviving mutants
-        if: always()
+        # There is no report if the classes have nothing to mutate, such as annotations.
+        if: always() && hashFiles('core/build/reports/pitest/mutations.xml') != ''
         run: |
           {
             echo '```'
@@ -63,7 +78,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the report
-        if: always()
+        if: always() && steps.changed.outputs.classes != ''
         uses: actions/upload-artifact@v7
         with:
           name: pitest-report
