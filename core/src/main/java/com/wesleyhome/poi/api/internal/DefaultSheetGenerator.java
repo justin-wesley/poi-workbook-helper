@@ -372,9 +372,12 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
 
-    void applySheet(Workbook workbook, WrittenTables writtenTables) {
+    Sheet createSheet(Workbook workbook) {
+        return workbook.createSheet(sheetName);
+    }
+
+    void applySheet(Sheet sheet, WrittenTables writtenTables) {
         this.writtenTables = writtenTables;
-        Sheet sheet = workbook.createSheet(this.sheetName);
         hyperlinkCount = 0;
         ColumnSizer columnSizer = new ColumnSizer(columnsToAutosize());
         List<Table> tablesWithTotals = tables.stream().filter(table -> table.totals() != null).toList();
@@ -394,6 +397,9 @@ public class DefaultSheetGenerator implements SheetGenerator {
         }
         if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
             tables.forEach(table -> createTable((XSSFSheet) sheet, table));
+        }
+        if (sheet instanceof HSSFSheet) {
+            ArrayConstants.correct((HSSFSheet) sheet);
         }
     }
 
