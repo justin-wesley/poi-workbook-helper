@@ -179,9 +179,9 @@ final class ColumnSizer {
         /** Whether the character always has the same width: Latin, Greek, Cyrillic, common signs, and those of East Asia. */
         private static boolean standsAlone(char character) {
             return character >= ' ' && character < '\u007F'
-                || character >= '\u00A0' && character < '\u0300' && character != '\u00AD'
-                || character >= '\u0370' && character < '\u0483'
-                || character >= '\u2010' && character < '\u2028'
+                || character >= '\u00A0' && character < '\u02B0' && character != '\u00AD'
+                || character >= '\u0370' && character < '\u0483' && character != '\u03D3'
+                || character >= '\u2010' && character < '\u2028' && character != '\u2011'
                 || character >= '\u20A0' && character < '\u20C0'
                 || character >= '\u3041' && character < '\u3097'
                 || character >= '\u30A0' && character < '\u3100'

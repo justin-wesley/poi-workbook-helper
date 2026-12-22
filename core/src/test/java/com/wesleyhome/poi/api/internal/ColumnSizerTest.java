@@ -187,8 +187,8 @@ class ColumnSizerTest {
     void addsUpOnlyCharactersThatStandAlone() {
         TextWidths widths = new TextWidths(new Font(Font.DIALOG, Font.PLAIN, 10));
 
-        assertThat(widths.of("\u007E\u00A0\u02FF\u0370\u0482\u2010\u2027\u20A0\u20BF\u3041\u3096\u30A0\u30FF\u4E00\u9FFF\uAC00\uD7A3")).isFinite().isPositive();
-        assertThat("\u001F\u007F\u009F\u00AD\u0300\u036F\u0483\u200F\u2028\u209F\u20C0\u3040\u3097\u309F\u3100\u4DFF\uA000\uABFF\uD7A4".chars())
+        assertThat(widths.of("\u007E\u00A0\u02AF\u0370\u03D2\u03D4\u0482\u2010\u2012\u2027\u20A0\u20BF\u3041\u3096\u30A0\u30FF\u4E00\u9FFF\uAC00\uD7A3")).isFinite().isPositive();
+        assertThat("\u001F\u007F\u009F\u00AD\u02B0\u02DA\u02DE\u02E5\u02E9\u0300\u036F\u03D3\u0483\u200F\u2011\u2028\u209F\u20C0\u3040\u3097\u309F\u3100\u4DFF\uA000\uABFF\uD7A4".chars())
             .allSatisfy(character -> assertThat(widths.of("a" + Character.toString(character))).isNaN());
     }
 
