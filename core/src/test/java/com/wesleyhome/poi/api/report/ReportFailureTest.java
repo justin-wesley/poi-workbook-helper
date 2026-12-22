@@ -6,6 +6,7 @@ import com.wesleyhome.poi.api.internal.TableConfiguration;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 
@@ -100,7 +101,9 @@ class ReportFailureTest {
         }
 
         assertThatThrownBy(() -> failure.report.accept(generator)).isInstanceOf(RuntimeException.class);
-        assertThat(generator.create().getSheet("Rows") != null).isEqualTo(afterAnotherReport);
+        Workbook workbook = generator.create();
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+        assertThat(workbook.getSheetName(0)).isEqualTo(afterAnotherReport ? "Rows" : "Sheet1");
 
         XSSFSheet sheet = generate(generator.applyReport(List.of(new Row("next")), rows())).getSheet("Rows");
         assertThat(sheet.getTables()).extracting(ReportSheets::area)

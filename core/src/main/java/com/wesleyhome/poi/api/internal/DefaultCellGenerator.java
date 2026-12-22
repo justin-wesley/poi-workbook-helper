@@ -467,16 +467,20 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     private void applyHyperlink(Cell cell) {
         Hyperlink value = (Hyperlink) cellValue;
         cell.setCellValue(value.getLinkText());
-        if (((DefaultSheetGenerator) sheet()).addHyperlink()) {
-            org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
-            try {
-                hyperlink.setAddress(value.getUrl().replace(" ", "%20"));
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException(String.format("The link in cell %s on sheet '%s' has an invalid address: %s",
-                    cellAddress(), cell.getSheet().getSheetName(), value.getUrl()), e);
-            }
-            cell.setHyperlink(hyperlink);
+        String address = value.getUrl();
+        if (address == null || address.isEmpty() || !((DefaultSheetGenerator) sheet()).addHyperlink()) {
+            return;
         }
+        // The old file format takes any address.
+        if (getWorkbookType() != WorkbookType.EXCEL_BIN) {
+            LinkAddressRules.problemOf(address).ifPresent(problem -> {
+                throw new IllegalArgumentException(String.format("The link in cell %s on sheet '%s' %s",
+                    cellAddress(), cell.getSheet().getSheetName(), problem));
+            });
+        }
+        org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
+        hyperlink.setAddress(LinkAddressRules.toWritten(address));
+        cell.setHyperlink(hyperlink);
     }
 
     @Override

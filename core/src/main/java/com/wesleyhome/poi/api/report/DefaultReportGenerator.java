@@ -4,15 +4,15 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.internal.ExtendedCellStyle;
 import com.wesleyhome.poi.api.internal.Hyperlink;
+import com.wesleyhome.poi.api.internal.LinkAddressRules;
 import com.wesleyhome.poi.api.internal.TableConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.*;
 
 public class DefaultReportGenerator implements ReportGenerator {
@@ -89,7 +89,7 @@ public class DefaultReportGenerator implements ReportGenerator {
             for (ColumnConfiguration<T> column : columns) {
                 Object value = column.getColumnValue(record);
                 if (value instanceof Hyperlink) {
-                    checkAddress(column, ((Hyperlink) value).getUrl());
+                    checkAddress(column, (Hyperlink) value);
                 }
                 values[i++] = value;
             }
@@ -98,25 +98,22 @@ public class DefaultReportGenerator implements ReportGenerator {
         return rows;
     }
 
-    /** Makes the check that POI makes when the workbook is created, which is too late to say where the address came from. */
-    private static void checkAddress(ColumnConfiguration<?> column, String address) {
-        try {
-            if (address != null) {
-                new URI(address.replace(" ", "%20"));
-                return;
-            }
-        } catch (URISyntaxException e) {
-            throw invalidAddress(column, address, e);
+    /** The same check is made when the workbook is created, but that is too late to say where the address came from. */
+    private static void checkAddress(ColumnConfiguration<?> column, Hyperlink link) {
+        if (StringUtils.isEmpty(link.getUrl())) {
+            return;
         }
-        throw invalidAddress(column, null, null);
+        LinkAddressRules.problemOf(link.getUrl()).ifPresent(problem -> {
+            throw new IllegalArgumentException(String.format("The link of property '%s' %s", column.getPropertyName(), problem));
+        });
     }
 
-    private static IllegalArgumentException invalidAddress(ColumnConfiguration<?> column, String address, Exception cause) {
-        return new IllegalArgumentException(String.format("The link of property '%s' has an invalid address: '%s'", column.getPropertyName(), address), cause);
-    }
-
-    /** Starts from the default styles, so that a styler that leaves one out does not get that of an earlier report. */
+    /**
+     * Starts from the built-in and the default report styles, whatever an earlier report made of them. Styles that an
+     * earlier report added under names of its own remain.
+     */
     private void createStyles(ReportConfiguration<?> reportConfiguration) {
+        DefaultWorkbookGenerator.createBuiltinStyles(workbookGenerator.cellStyler());
         new DefaultReportStyler().createStyles(workbookGenerator.cellStyler().reset());
         workbookGenerator.generateStyles(reportConfiguration::createStyles);
     }
