@@ -45,6 +45,8 @@ covers these with examples, for code written for 1.6.
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
   merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
   ended without a start.
+- **Formulas of more than 8,192 characters throw** (#9), with references to tables in the long form of the file. Excel did not
+  open such a workbook.
 - **Reports with duplicate headers or identifiers throw** (#2), as do those without a column.
 - **Values in `urlFormattingText` are escaped** (#2), except at its start or as `${raw:property}`.
 - **Report formatters are applied** (#2), and also receive null. `formatter` had no effect before.

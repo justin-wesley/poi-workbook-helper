@@ -341,6 +341,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     void applyFormula(Cell cell, DefaultCellGenerator generator) {
         Optional<TableFormula> tableFormula = TableFormula.of(generator.text(), generator, writtenTables);
+        tableFormula.map(FormulaLength::problemOf).orElseGet(() -> FormulaLength.problemOf(generator.text())).ifPresent(problem -> {
+            throw new IllegalArgumentException(String.format("The formula '%s' in cell %s on sheet '%s' %s",
+                LinkAddressRules.abbreviate(generator.text()), generator.cellAddress(), sheetName, problem));
+        });
         try {
             cell.setCellFormula(tableFormula.map(TableFormula::withoutRefs).orElseGet(generator::text));
         } catch (FormulaParseException | IllegalArgumentException | IllegalStateException e) {

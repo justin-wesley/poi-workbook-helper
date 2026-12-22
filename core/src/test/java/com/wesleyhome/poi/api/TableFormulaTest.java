@@ -327,6 +327,34 @@ class TableFormulaTest {
             .hasMessageStartingWith("The formula 'SUM(Order)' in cell B2 on sheet 'Orders' cannot be read: ").hasMessageContaining("'Order'");
     }
 
+    /** Excel does not open a file with a longer formula, not counting the equals sign. */
+    @Test
+    void canHaveAsManyCharactersAsExcelReads() {
+        Workbook workbook = WorkbookGenerator.createSheet("Orders").cell("B2").withFormula("=1" + "+1".repeat(4095) + " ").createWorkbook();
+
+        assertThat(cell(workbook, "Orders", "B2").getCellFormula()).hasSize(8192);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void cannotBeLongerThanExcelReads(WorkbookType type) {
+        CellGenerator cell = WorkbookGenerator.createNewWorkbook(type).sheet("Orders").cell("B2").withFormula("1" + "+1".repeat(4096));
+
+        assertThatThrownBy(cell::createWorkbook).isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("The formula '1" + "+1".repeat(98) + "...' in cell B2 on sheet 'Orders' has 8193 characters, but Excel can read only 8192");
+    }
+
+    @Test
+    void areAsLongAsTheirLongForm() {
+        String formula = "[@Quantity]" + "+[@Quantity]".repeat(271) + "+1".repeat(16);
+
+        assertThat(cell(inTable(formula + " "), "Data", "E3").getCellFormula()).hasSize(8192);
+        assertThatThrownBy(() -> inTable(formula + "  ")).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageStartingWith("The formula '[@Quantity]+[@Quantity]")
+            .hasMessageEndingWith("...' in cell E3 on sheet 'Data' has 8193 characters with its references to tables in the long form of the file, "
+                + "but Excel can read only 8192");
+    }
+
     @Test
     void saysWhereAFormulaWithATextThatIsTooLongIs() {
         CellGenerator cell = WorkbookGenerator.createNewWorkbook().sheet("Orders").cell("B2").withFormula("LEN(\"" + "x".repeat(256) + "\")");
