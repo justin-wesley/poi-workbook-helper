@@ -104,6 +104,14 @@ class PlainRecordTest {
                 + "Set a different columnHeader on one of them, and add @ReportColumn to every other component that is to stay a column");
     }
 
+    record Annotated(@ReportColumn int fooBar, @ReportColumn int foo_bar) {
+    }
+
+    @Test
+    void doesNotAskForAnnotationsThatAreThere() {
+        assertThatThrownBy(() -> sheetOf(Annotated.class)).hasMessageEndingWith("Set a different columnHeader on one of them");
+    }
+
     record After(@ReportColumn int fooBar, @ReportColumn(columnHeader = "Other foo") int foo_bar, @ReportColumn String other) {
     }
 
