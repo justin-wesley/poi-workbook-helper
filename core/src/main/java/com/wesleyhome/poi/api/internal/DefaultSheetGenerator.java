@@ -145,12 +145,13 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public CellGenerator startTable() {
-        return this.workbookGenerator.startTable();
+        return cell().startTable();
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        return this.workbookGenerator.endTable(tableConfiguration);
+        ((DefaultWorkbookGenerator) workbookGenerator).checkTableCanEndOn(this);
+        return cell().endTable(tableConfiguration);
     }
 
 

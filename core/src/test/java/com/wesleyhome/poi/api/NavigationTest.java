@@ -95,6 +95,24 @@ class NavigationTest {
     }
 
     @Test
+    void returnsItselfForItsOwnLevel() {
+        CellGenerator cell = WorkbookGenerator.createSheet().cell("B2");
+
+        assertThat(cell.row().row()).isSameAs(cell.row());
+        assertThat(cell.sheet().sheet()).isSameAs(cell.sheet());
+        assertThat(cell.workbook().workbook()).isSameAs(cell.workbook());
+    }
+
+    @Test
+    void sharesOneStylerInTheWholeWorkbook() {
+        CellGenerator cell = WorkbookGenerator.createSheet().cell("B2");
+
+        assertThat(cell.cellStyler()).isNotNull().isSameAs(cell.workbook().cellStyler());
+        assertThat(cell.row().cellStyler()).isSameAs(cell.workbook().cellStyler());
+        assertThat(cell.sheet().cellStyler()).isSameAs(cell.workbook().cellStyler());
+    }
+
+    @Test
     void reportsTheCurrentPositionAtEveryLevel() {
         CellGenerator cell = WorkbookGenerator.createSheet().cell("C5");
 

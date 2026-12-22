@@ -18,12 +18,14 @@ public interface WorkbookCreator {
 
     SheetGenerator sheet(String sheetName);
 
+    /** Goes to the row below the last row of this sheet, whichever row is the current one. */
     RowGenerator nextRow();
 
     RowGenerator row();
 
     RowGenerator row(int rowNum);
 
+    /** Goes to the cell after the current cell of the row, which is the one that was last created or addressed. */
     CellGenerator nextCell();
 
     CellGenerator cell();
@@ -34,8 +36,10 @@ public interface WorkbookCreator {
 
     int columnNum();
 
+    /** Starts a table at this cell, or at the current cell of this row, sheet or workbook. */
     CellGenerator startTable();
 
+    /** Ends the open table at this cell, or at the current cell of this row, sheet or workbook. */
     CellGenerator endTable(TableConfiguration tableConfiguration);
 
     default CellGenerator cell(String cellName){
@@ -43,6 +47,7 @@ public interface WorkbookCreator {
         return cell(address.getRow(), address.getColumn());
     }
 
+    /** The styler for the named styles, which the whole workbook shares. It does not style this cell or row. */
     CellStyler cellStyler();
 
     static String formatCellRange(CellRangeAddress cellRangeAddress) {

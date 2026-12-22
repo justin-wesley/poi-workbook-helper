@@ -134,12 +134,13 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellGenerator startTable() {
-        return this.sheetGenerator.startTable();
+        return cell().startTable();
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        return this.sheetGenerator.endTable(tableConfiguration);
+        ((DefaultWorkbookGenerator) workbook()).checkTableCanEndOn(sheetGenerator);
+        return cell().endTable(tableConfiguration);
     }
 
     @Override

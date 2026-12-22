@@ -213,32 +213,42 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         return this.sheets.values().stream().map(Object::toString).collect(Collectors.joining(","));
     }
 
-    // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
     @Override
     public CellGenerator startTable() {
-        if (currentTable != null) {
-            throw new IllegalStateException("A table is already open: call endTable before the next startTable");
-        }
-        CellGenerator currentCell = this.cell();
-        currentTable = new Table(currentCell);
-        currentTableSheet = currentCell.sheet();
-        return currentCell;
+        return sheet().startTable();
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        if (currentTable == null) {
-            throw new IllegalStateException("There is no open table: call startTable before endTable");
+        return sheet().endTable(tableConfiguration);
+    }
+
+    // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
+    CellGenerator startTable(CellGenerator cell) {
+        if (currentTable != null) {
+            throw new IllegalStateException("A table is already open: call endTable before the next startTable");
         }
-        if (sheet() != currentTableSheet) {
-            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", currentTableSheet, sheet()));
-        }
-        CellGenerator currentCell = this.cell();
-        currentTable.setEndCell(currentCell);
-        tables.computeIfAbsent((DefaultSheetGenerator) currentCell.sheet(), s -> new LinkedHashMap<>())
+        currentTable = new Table(cell);
+        currentTableSheet = cell.sheet();
+        return cell;
+    }
+
+    CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
+        checkTableCanEndOn(cell.sheet());
+        currentTable.setEndCell(cell);
+        tables.computeIfAbsent((DefaultSheetGenerator) cell.sheet(), s -> new LinkedHashMap<>())
             .put(currentTable, tableConfiguration);
         currentTable = null;
         currentTableSheet = null;
-        return currentCell;
+        return cell;
+    }
+
+    void checkTableCanEndOn(SheetGenerator sheet) {
+        if (currentTable == null) {
+            throw new IllegalStateException("There is no open table: call startTable before endTable");
+        }
+        if (sheet != currentTableSheet) {
+            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", currentTableSheet, sheet));
+        }
     }
 }
