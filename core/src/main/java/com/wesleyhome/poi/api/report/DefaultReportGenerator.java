@@ -3,12 +3,11 @@ package com.wesleyhome.poi.api.report;
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
+import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.internal.ExtendedCellStyle;
-import com.wesleyhome.poi.api.Link;
-import com.wesleyhome.poi.api.internal.LinkAddressRules;
-import com.wesleyhome.poi.api.TableConfiguration;
+import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
 
@@ -28,7 +27,7 @@ public class DefaultReportGenerator implements ReportGenerator {
     }
 
     @Override
-    public <T> ReportGenerator applyReport(Iterable<T> data, ReportConfiguration<T> reportConfiguration) {
+    public <T> ReportGenerator applyReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration) {
         // Everything that can fail on what the caller supplies comes first, so that a report that fails is not half written.
         NavigableMap<Integer, ColumnConfiguration<T>> columns = placeColumns(reportConfiguration);
         NavigableMap<Integer, String> headers = TableHeaders.of(columns, reportConfiguration.columnHeaders());
@@ -36,16 +35,23 @@ public class DefaultReportGenerator implements ReportGenerator {
         String title = reportConfiguration.getReportTitle();
         String titleStyleName = reportConfiguration.getReportTitleStyleName();
         String description = reportConfiguration.getReportDescriptionDetail();
+        String descriptionStyleName = reportConfiguration.getReportDescriptionDetailStyleName();
+        RecordReader.checkHeading("title", title);
+        RecordReader.checkHeading("description", description);
         boolean hasTitle = isPresent(title);
         // A description that repeats the title says nothing.
         boolean hasDescription = isPresent(description) && !description.equals(title);
-        String descriptionStyleName = reportConfiguration.getReportDescriptionDetailStyleName();
         TableConfiguration tableConfiguration = Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
-        List<Object[]> rows = readRows(Objects.requireNonNull(data, "data"), columns.values());
+
+        String usedSheetName = sheetNames.get(sheetName);
+        int firstRow = usedSheetName == null ? 0 : workbookGenerator.sheet(usedSheetName).rowNum() + 2;
+        int headerRow = firstRow + (hasTitle ? 1 : 0) + (hasDescription ? 1 : 0) + (hasTitle || hasDescription ? 1 : 0);
+        List<Object[]> rows = new RecordReader<>(columns.values())
+            .read(Objects.requireNonNull(data, "data"), sheetName, SpreadsheetVersion.EXCEL2007.getLastRowIndex() - headerRow);
         createStyles(reportConfiguration);
 
-        String usedSheetName = sheetNames.putIfAbsent(sheetName, sheetName);
-        SheetGenerator sheet = workbookGenerator.sheet(usedSheetName == null ? sheetName : usedSheetName);
+        sheetNames.putIfAbsent(sheetName, sheetName);
+        SheetGenerator sheet = workbookGenerator.sheet(sheetNames.get(sheetName));
         RowGenerator row = usedSheetName == null ? sheet.row() : sheet.nextRow().nextRow();
         if (hasTitle) {
             row = writeHeading(row, headers, titleStyleName, title);
@@ -56,7 +62,6 @@ public class DefaultReportGenerator implements ReportGenerator {
         if (hasTitle || hasDescription) {
             row = row.nextRow();
         }
-
         CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
         CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
         firstCell.startTable();
@@ -84,33 +89,6 @@ public class DefaultReportGenerator implements ReportGenerator {
             }
         }
         return columns;
-    }
-
-    private static <T> List<Object[]> readRows(Iterable<T> data, Collection<ColumnConfiguration<T>> columns) {
-        List<Object[]> rows = new ArrayList<>();
-        for (T record : data) {
-            Object[] values = new Object[columns.size()];
-            int i = 0;
-            for (ColumnConfiguration<T> column : columns) {
-                Object value = column.getColumnValue(record);
-                if (value instanceof Link) {
-                    checkAddress(column, (Link) value);
-                }
-                values[i++] = value;
-            }
-            rows.add(values);
-        }
-        return rows;
-    }
-
-    /** The same check is made when the workbook is created, but that is too late to say where the address came from. */
-    private static void checkAddress(ColumnConfiguration<?> column, Link link) {
-        if (!isPresent(link.address())) {
-            return;
-        }
-        LinkAddressRules.problemOf(link.address()).ifPresent(problem -> {
-            throw new IllegalArgumentException(String.format("The link of property '%s' %s", column.getPropertyName(), problem));
-        });
     }
 
     /**

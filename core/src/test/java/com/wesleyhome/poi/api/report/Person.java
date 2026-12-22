@@ -7,7 +7,7 @@ import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-@Report(sheetName = "MySheet", title = "My Title")
+@Report(sheetName = "MySheet", title = "My Title", description = "MySheet")
 class Person {
 
     @ReportColumn(columnIdentifier = "A")

@@ -241,7 +241,7 @@ class ReportConfigurationTest {
             arguments("x1", "X1"),
             arguments("öÄü", "ÖÄü"),
             arguments("naïveName", "NAïVE NAME"),
-            arguments("?x", "?X"));
+            arguments("𐐨x", "𐐀X"));
     }
 
     /** The headers are those that Guava and Apache Commons made, which the library used before. */

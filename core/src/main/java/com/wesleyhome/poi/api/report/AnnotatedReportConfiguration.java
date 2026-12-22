@@ -46,7 +46,7 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
 
     @Override
     public String getReportDescriptionDetail() {
-        return orElse(annotation.description(), getReportSheetName());
+        return orElse(annotation.description(), null);
     }
 
     private static String orElse(String value, String defaultValue) {

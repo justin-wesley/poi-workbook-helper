@@ -1,0 +1,153 @@
+package com.wesleyhome.poi.api.report;
+
+import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.report.CodedColumn.CodedReport;
+import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.Iterator;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static com.wesleyhome.poi.api.report.ReportSheets.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Reports that no sheet can hold. They are refused before anything is written. */
+class ReportLimitsTest {
+
+    private static final int MAX_LENGTH = 32_767;
+
+    @Report(sheetName = "Mixed")
+    record Mixed(@ReportColumn Object value, @ReportColumn(columnType = ColumnType.TEXT) Object text) {
+    }
+
+    enum Text {
+        STRING, BUILDER, OBJECT, LINK;
+
+        Object of(int length) {
+            String text = "x".repeat(length);
+            return switch (this) {
+                case STRING -> text;
+                case BUILDER -> new StringBuilder(text);
+                case OBJECT -> new Object() {
+                    @Override
+                    public String toString() {
+                        return text;
+                    }
+                };
+                case LINK -> new Link("https://example.com", text);
+            };
+        }
+    }
+
+    @GeneratedParametersTest
+    void namesTheRecordWithATextThatIsTooLong(Text type, boolean inTextColumn) {
+        Object tooLong = type.of(MAX_LENGTH + 1);
+        List<Mixed> records = List.of(new Mixed("a", "b"), inTextColumn ? new Mixed("a", tooLong) : new Mixed(tooLong, "b"));
+
+        assertThatThrownBy(() -> apply(Mixed.class, records))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining(inTextColumn ? "'text'" : "'value'").hasMessageContaining("record 2").hasMessageContaining("32767");
+    }
+
+    @GeneratedParametersTest
+    void writesTheLongestText(Text type, boolean inTextColumn) {
+        Object longest = type.of(MAX_LENGTH);
+
+        XSSFSheet sheet = sheetOf(Mixed.class, inTextColumn ? new Mixed("a", longest) : new Mixed(longest, "b"));
+
+        assertThat(cell(sheet, inTextColumn ? "B4" : "A4").getStringCellValue()).hasSize(MAX_LENGTH);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"title", "description"})
+    void refusesAHeadingThatIsTooLong(String heading) {
+        String text = "x".repeat(MAX_LENGTH + 1);
+
+        assertThatThrownBy(() -> new DefaultReportGenerator().applyReport(List.of(), new AnnotatedReportConfiguration<>(Mixed.class) {
+            @Override
+            public String getReportTitle() {
+                return heading.equals("title") ? text : "Title";
+            }
+
+            @Override
+            public String getReportDescriptionDetail() {
+                return heading.equals("description") ? text : null;
+            }
+        })).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(heading).hasMessageContaining("32767");
+    }
+
+    @Report(sheetName = "Formulas", title = "", description = "")
+    record Formula(@ReportColumn(columnType = ColumnType.FORMULA) String result) {
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SUM(1", "1+", "UNKNOWN_NAME+1", ""})
+    void namesTheRecordWithAFormulaThatCannotBeRead(String formula) {
+        assertThatThrownBy(() -> apply(Formula.class, List.of(new Formula("1+1"), new Formula(formula))))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("'result'").hasMessageContaining("record 2").hasMessageContaining("'" + formula + "'");
+    }
+
+    @Test
+    void writesFormulasThatReferToOtherSheetsAndTables() {
+        ReportGenerator generator = new DefaultReportGenerator()
+            .applyReport(List.of(new Mixed(1, "a")), new AnnotatedReportConfiguration<>(Mixed.class))
+            .applyReport(List.of(new Formula("=SUM(Mixed!A4)"), new Formula("SUM(Table1[VALUE])"), new Formula("SUM('Not there'!A1)"), new Formula(null)),
+                new AnnotatedReportConfiguration<>(Formula.class));
+
+        XSSFSheet sheet = generate(generator).getSheet("Formulas");
+
+        assertThat(cell(sheet, "A2").getCellFormula()).isEqualTo("SUM(Mixed!A4)");
+        assertThat(cell(sheet, "A3").getCellFormula()).isEqualTo("SUM(Table1[VALUE])");
+        assertThat(cell(sheet, "A4").getCellFormula()).isEqualTo("SUM('Not there'!A1)");
+    }
+
+    /** Excel has 1,048,576 rows. One is for the header. */
+    @Test
+    void stopsAtTheFirstRecordThatDoesNotFit() {
+        assertThat(recordsReadBeforeFailing(new DefaultReportGenerator())).isEqualTo(1_048_576);
+    }
+
+    @Test
+    void countsTheRowsAboveTheReport() {
+        ReportGenerator generator = new DefaultReportGenerator().applyReport(List.of("a", "b"), counting());
+
+        // The first report fills three rows, and one is left blank before the next header.
+        assertThat(recordsReadBeforeFailing(generator)).isEqualTo(1_048_572);
+    }
+
+    private static int recordsReadBeforeFailing(ReportGenerator generator) {
+        AtomicInteger count = new AtomicInteger();
+        Iterable<String> endless = () -> new Iterator<>() {
+            @Override
+            public boolean hasNext() {
+                return true;
+            }
+
+            @Override
+            public String next() {
+                count.incrementAndGet();
+                return "x";
+            }
+        };
+        assertThatThrownBy(() -> generator.applyReport(endless, counting()))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("1048576").hasMessageContaining("Coded");
+        return count.get();
+    }
+
+    private static ReportConfiguration<String> counting() {
+        return new CodedReport(new CodedColumn("A", "one", ColumnType.INTEGER, record -> 1));
+    }
+
+    private static <T> void apply(Class<T> reportClass, List<T> records) {
+        new DefaultReportGenerator().applyReport(records, new AnnotatedReportConfiguration<>(reportClass));
+    }
+}
