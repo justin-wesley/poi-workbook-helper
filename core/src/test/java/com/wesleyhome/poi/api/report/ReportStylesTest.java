@@ -13,7 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
@@ -186,12 +186,12 @@ class ReportStylesTest {
     }
 
     @Report(sheetName = "Dates", title = "")
-    record Dated(@ReportColumn LocalDate date) {
+    record Dated(@ReportColumn LocalDateTime date) {
     }
 
     /** Also without a call to reset() after the one of the superclass. */
     @ParameterizedTest
-    @CsvSource({"false, General", "true, m/d/yy"})
+    @CsvSource({"false, m/d/yy h:mm", "true, m/d/yy h:mm AM/PM"})
     void replacesABuiltInStyleWithItsFormat(boolean withFormat, String format) {
         ReportConfiguration<Dated> redefining = new AnnotatedReportConfiguration<>(Dated.class) {
             @Override
@@ -201,13 +201,13 @@ class ReportStylesTest {
                     public void createStyles(CellStyler styler) {
                         super.createStyles(styler);
                         CellStyler yellow = styler.withBackgroundColor(IndexedColors.YELLOW);
-                        (withFormat ? yellow.withDateFormat() : yellow).as("DATE");
+                        (withFormat ? yellow.withDateTimeFormat() : yellow).as("DATE_TIME");
                     }
                 };
             }
         };
 
-        XSSFSheet sheet = sheetOf(redefining, List.of(new Dated(LocalDate.of(2024, 5, 6))));
+        XSSFSheet sheet = sheetOf(redefining, List.of(new Dated(LocalDateTime.of(2024, 5, 6, 7, 8))));
 
         assertThat(cell(sheet, "A2").getCellStyle().getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
         assertThat(font(sheet, "A2").getItalic()).isFalse();

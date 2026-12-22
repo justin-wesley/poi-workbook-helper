@@ -118,8 +118,8 @@ Most calls compile unchanged. These do not:
   `getTotals()`, such as `TableTotals.of(functions)` for a function per column.
 - **`createReportTitleStyle()` of `DefaultReportStyler` is gone.** Override `createStyles` instead.
 - **After `super.createStyles(styler)` of `DefaultReportStyler`, the styler holds no styling.** In 1.6 it held the
-  title's, and `styler.withBackgroundColor(YELLOW).as("DATE")` had no effect. Now it replaces `DATE`, with its format,
-  so add `withDateFormat()`.
+  title's, and `styler.withBackgroundColor(YELLOW).as("DATE")` had no effect. Now it replaces `DATE`. Dates
+  still look like dates, but for other styles, such as `CURRENCY`, add the format.
 - **`DerivedFormatter`, `SafeLazyInitializer`, `SupplierInitializer`, `AnnotatedTableConfiguration`,
   `FieldColumnConfiguration`, `MethodColumnConfiguration` and `AbstractAnnotatedColumnConfiguration`** are gone or no
   longer public. For a column of your own, implement `ColumnConfiguration`.
@@ -378,6 +378,11 @@ same name for different looks, and a report cannot use a name of another one.
 
 - **`havingValue` follows the new value.** After `havingValue(true)`, `havingValue("true")` writes text, where 1.6 wrote
   a boolean. After `havingValue("x")` or a formula, a number is written as a number, where 1.6 wrote text or a formula.
+- **Dates without a number format** look like dates. 1.6 showed `46037` for January 15, 2026. If you want that number, use
+  `withNumberFormat("General")`.
+- **`LocalTime`, `ZonedDateTime`, `OffsetDateTime` and `Calendar`** are written as times and dates. 1.6 wrote their
+  `toString()`. Excel knows no time zones, so the cell has the time of the value's own zone, and the zone is lost. Call
+  `havingValue(value.toString())` to keep it.
 - **Dates before 1900** are text such as `1850-01-01`. 1.6 wrote -1, which Excel cannot show as a date.
 - **`nextCell()` after `cell("D1")`** goes to E1. In 1.6, `cell(...)` did not change where the row went on.
 - **ZIP codes** with five digits show as `12345`. 1.6 showed `00001-2345`.

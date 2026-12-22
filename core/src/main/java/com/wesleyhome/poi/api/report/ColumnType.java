@@ -4,7 +4,7 @@ package com.wesleyhome.poi.api.report;
 public enum ColumnType {
     /**
      * Follows from each value: {@link #INTEGER}, {@link #DECIMAL}, {@link #DATE}, {@link #TIMESTAMP}, {@link #BOOLEAN},
-     * {@link #URL} for a {@link com.wesleyhome.poi.api.Link}, and {@link #TEXT} for anything else.
+     * {@link #URL} for a {@link com.wesleyhome.poi.api.Link}, and {@link #TEXT} for anything else. A time without a date looks like 13:45.
      */
     DERIVED,
     /** The value as text, also if it is a number or a date. No format. */

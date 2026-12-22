@@ -1,0 +1,263 @@
+package com.wesleyhome.poi.api;
+
+import com.wesleyhome.poi.api.report.ReportGenerator;
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.GregorianCalendar;
+import java.util.List;
+import java.util.TimeZone;
+import java.util.function.UnaryOperator;
+
+import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+
+/** Dates and times in cells whose styles say nothing about the number format. */
+class DateFormatTest {
+
+    private static final LocalDate DAY = LocalDate.of(2026, 1, 15);
+    private static final LocalDateTime MOMENT = DAY.atTime(13, 45);
+    /** The number of the day in Excel, and of the time as a part of a day. */
+    private static final double DAY_NUMBER = 46037;
+    private static final double TIME_NUMBER = 0.572916666666667;
+
+    enum Value {
+        LOCAL_DATE(DAY, "m/d/yy", DAY_NUMBER),
+        SQL_DATE(java.sql.Date.valueOf(DAY), "m/d/yy", DAY_NUMBER),
+        DATE(new Date(Timestamp.valueOf(MOMENT).getTime()), "m/d/yy", DAY_NUMBER + TIME_NUMBER),
+        CALENDAR(calendar(MOMENT, "Asia/Tokyo"), "m/d/yy", DAY_NUMBER + TIME_NUMBER),
+        LOCAL_DATE_TIME(MOMENT, "m/d/yy h:mm", DAY_NUMBER + TIME_NUMBER),
+        TIMESTAMP(Timestamp.valueOf(MOMENT), "m/d/yy h:mm", DAY_NUMBER + TIME_NUMBER),
+        ZONED_DATE_TIME(ZonedDateTime.of(MOMENT, ZoneId.of("Asia/Tokyo")), "m/d/yy h:mm", DAY_NUMBER + TIME_NUMBER),
+        OFFSET_DATE_TIME(OffsetDateTime.of(MOMENT, ZoneOffset.ofHours(-11)), "m/d/yy h:mm", DAY_NUMBER + TIME_NUMBER),
+        LOCAL_TIME(MOMENT.toLocalTime(), "h:mm", TIME_NUMBER),
+        SQL_TIME(Time.valueOf(MOMENT.toLocalTime()), "h:mm", TIME_NUMBER);
+
+        private final Object value;
+        private final String format;
+        private final double number;
+
+        Value(Object value, String format, double number) {
+            this.value = value;
+            this.format = format;
+            this.number = number;
+        }
+    }
+
+    private static Calendar calendar(LocalDateTime moment, String zone) {
+        return GregorianCalendar.from(moment.atZone(ZoneId.of(zone)));
+    }
+
+    private static Row firstRow(CellGenerator cell) {
+        return saveAndReopen(cell.createWorkbook()).getSheetAt(0).getRow(0);
+    }
+
+    private static String format(Cell cell) {
+        return cell.getCellStyle().getDataFormatString();
+    }
+
+    @GeneratedParametersTest
+    void looksLikeADate(Value value, WorkbookType type) {
+        Cell cell = firstRow(WorkbookGenerator.createSheet(type).nextCell().havingValue(value.value)).getCell(0);
+
+        assertThat(format(cell)).isEqualTo(value.format);
+        assertThat(cell.getNumericCellValue()).isEqualTo(value.number, within(1e-9));
+    }
+
+    enum Chosen {
+        INLINE("0.0", cell -> cell.withNumberFormat("0.0")),
+        GENERAL("General", cell -> cell.withNumberFormat("General")),
+        EMPTY("General", cell -> cell.withNumberFormat("")),
+        LONG_DATE("m/d/yy h:mm AM/PM", CellGenerator::withDateTimeFormat),
+        NAMED("0.00", cell -> cell.usingStyle("two decimals")),
+        NAMED_BELOW_ANOTHER("0.00", cell -> cell.usingStyles("two decimals", "red"));
+
+        private final String format;
+        private final UnaryOperator<CellGenerator> choice;
+
+        Chosen(String format, UnaryOperator<CellGenerator> choice) {
+            this.format = format;
+            this.choice = choice;
+        }
+    }
+
+    @GeneratedParametersTest
+    void hasTheFormatThatWasChosen(Chosen chosen, boolean beforeTheValue) {
+        CellGenerator cell = WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styler -> styler.withNumberFormat("0.00").as("two decimals").reset().withFontColor(IndexedColors.RED).as("red"))
+            .nextCell();
+
+        cell = beforeTheValue ? chosen.choice.apply(cell).havingValue(DAY) : chosen.choice.apply(cell.havingValue(DAY));
+
+        assertThat(format(firstRow(cell).getCell(0))).isEqualTo(chosen.format);
+    }
+
+    @Test
+    void keepsOtherStyling() {
+        Row row = firstRow(WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styler -> styler.withBackgroundColor(IndexedColors.RED).as("red"))
+            .nextCell().havingValue(DAY).usingStyle("red")
+            .nextCell().havingValue(1).usingStyle("red")
+            .nextCell().havingValue(MOMENT).usingStyle("red")
+            .nextCell().havingValue(DAY).withBackgroundColor(IndexedColors.RED));
+
+        assertThat(row).extracting(DateFormatTest::format).containsExactly("m/d/yy", "General", "m/d/yy h:mm", "m/d/yy");
+        assertThat(row).allSatisfy(cell -> assertThat(cell.getCellStyle().getFillForegroundColor()).isEqualTo(IndexedColors.RED.getIndex()));
+        assertThat(row.getCell(3).getCellStyle().getIndex()).isEqualTo(row.getCell(0).getCellStyle().getIndex());
+    }
+
+    @Test
+    void formatsMergedCells() {
+        assertThat(format(firstRow(WorkbookGenerator.createSheet().nextCell().havingValue(DAY).mergeWithNextXCells(2)).getCell(0))).isEqualTo("m/d/yy");
+    }
+
+    @Test
+    void followsTheLastValue() {
+        Row row = firstRow(WorkbookGenerator.createSheet()
+            .nextCell().havingValue(DAY).havingValue(5)
+            .nextCell().havingValue(5).havingValue(DAY)
+            .nextCell().havingValue(DAY).withFormula("1+1"));
+
+        assertThat(row).extracting(DateFormatTest::format).containsExactly("General", "m/d/yy", "General");
+    }
+
+    /** The style is for other cells, whose values are not necessarily dates. */
+    @Test
+    void isNotPartOfAStyleThatIsSavedFromTheCell() {
+        Row row = firstRow(WorkbookGenerator.createSheet()
+            .nextCell().havingValue(DAY).withBoldFont().as("bold date")
+            .nextCell().havingValue(5).usingStyle("bold date"));
+
+        assertThat(row).extracting(DateFormatTest::format).containsExactly("m/d/yy", "General");
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void needsOneStyleForAllCells(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+        for (int i = 0; i < 50; i++) {
+            sheet.nextRow().nextCell().havingValue(DAY.plusDays(i)).nextCell().havingValue(DAY).withDateFormat();
+        }
+
+        try (Workbook one = WorkbookGenerator.createSheet(type).nextCell().havingValue(DAY).createWorkbook(); Workbook many = sheet.createWorkbook()) {
+            assertThat(many.getNumCellStyles()).isEqualTo(one.getNumCellStyles());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @GeneratedParametersTest
+    void doesNotCountAsAFormatOfTheUser(WorkbookType type, boolean first) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+        if (first) {
+            addOneOfEach(sheet);
+        }
+        for (int i = 0; i < 206; i++) {
+            sheet.nextRow().nextCell().havingValue(i).withNumberFormat("0 \"" + i + "\"");
+        }
+        if (!first) {
+            addOneOfEach(sheet);
+        }
+
+        assertThat(saveAndReopen(sheet.createWorkbook()).getSheetAt(0).getLastRowNum()).isEqualTo(206);
+    }
+
+    private static void addOneOfEach(SheetGenerator sheet) {
+        RowGenerator row = sheet.nextRow();
+        for (Value value : Value.values()) {
+            row.nextCell().havingValue(value.value);
+        }
+    }
+
+    @GeneratedParametersTest
+    void isInheritedByTheTotalOfTheColumn(Value value) {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .startTable().havingValue("When").nextCell().havingValue("Count")
+            .nextRow().nextCell().havingValue(value.value).nextCell().havingValue(value.value)
+            .endTable(TableStyle.NONE, TableTotals.NONE.with("When", TotalsRowFunction.MAX).with("Count", TotalsRowFunction.COUNT))
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(format(sheet.getRow(2).getCell(0))).isEqualTo(value.format);
+        assertThat(sheet.getRow(2).getCell(0).getNumericCellValue()).isEqualTo(value.number, within(1e-9));
+        assertThat(format(sheet.getRow(2).getCell(1))).isEqualTo("General");
+    }
+
+    @Test
+    void autosizesTheColumnForTheFormattedDate() {
+        Sheet sheet = WorkbookGenerator.createSheet()
+            .nextCell().havingValue(MOMENT).autosize()
+            .nextCell().havingValue(MOMENT).withNumberFormat("m/d/yy h:mm").autosize()
+            .createWorkbook().getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isEqualTo(sheet.getColumnWidth(1));
+    }
+
+    record Times(LocalTime start, Time end, Calendar day, ZonedDateTime moment, OffsetDateTime other, LocalDateTime local, Date date) {
+    }
+
+    /** The column types DATE and TIMESTAMP have formats of their own, and there is none for a time. */
+    @Test
+    void looksLikeADateInAReport() {
+        Times times = new Times(MOMENT.toLocalTime(), Time.valueOf("13:45:00"), calendar(MOMENT, "Asia/Tokyo"), MOMENT.atZone(ZoneOffset.UTC),
+            MOMENT.atOffset(ZoneOffset.UTC), MOMENT, new Date(Timestamp.valueOf(MOMENT).getTime()));
+
+        Row row = saveAndReopen(ReportGenerator.createReport(List.of(times), Times.class).createWorkbook()).getSheetAt(0).getRow(3);
+
+        assertThat(row).extracting(DateFormatTest::format).containsExactly("h:mm", "h:mm", "m/d/yy", "m/d/yy h:mm AM/PM", "m/d/yy h:mm AM/PM",
+            "m/d/yy h:mm AM/PM", "m/d/yy");
+        assertThat(row).allSatisfy(cell -> assertThat(cell.getCellType()).isEqualTo(CellType.NUMERIC));
+        assertThat(new DataFormatter().formatCellValue(row.getCell(0))).isEqualTo("13:45");
+    }
+
+    /** As the value says, and not when it is that moment elsewhere. */
+    @Test
+    void keepsTheTimeOfAnotherZone() {
+        TimeZone original = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+        try {
+            LocalDateTime skipped = LocalDateTime.of(2026, 3, 8, 2, 30);
+            Row row = firstRow(WorkbookGenerator.createSheet()
+                .nextCell().havingValue(skipped.atZone(ZoneOffset.UTC))
+                .nextCell().havingValue(skipped.atOffset(ZoneOffset.UTC))
+                .nextCell().havingValue(calendar(skipped, "UTC")));
+
+            assertThat(row).extracting(Cell::getLocalDateTimeCellValue).containsOnly(skipped);
+        } finally {
+            TimeZone.setDefault(original);
+        }
+    }
+
+    @Test
+    void writesTimesBeforeTheFirstDateOfExcelAsText() {
+        LocalDateTime old = LocalDateTime.of(1899, 12, 31, 13, 45);
+        Row row = firstRow(WorkbookGenerator.createSheet()
+            .nextCell().havingValue(old.atOffset(ZoneOffset.UTC))
+            .nextCell().havingValue(old.atZone(ZoneId.of("UTC")))
+            .nextCell().havingValue(calendar(old, "UTC")));
+
+        assertThat(row).extracting(Cell::getStringCellValue).containsExactly("1899-12-31T13:45Z", "1899-12-31T13:45Z[UTC]", "1899-12-31T13:45");
+    }
+}

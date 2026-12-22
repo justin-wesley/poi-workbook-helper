@@ -99,7 +99,7 @@ public class SalesQuickStart {
         for (Sale sale : sales) {
             sheet.nextRow()
                 .nextCell().havingValue(sale.region())
-                .nextCell().havingValue(sale.date()).withDateFormat()
+                .nextCell().havingValue(sale.date())
                 .nextCell().havingValue(sale.amount()).withCurrencyFormat();
         }
         sheet.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
@@ -197,6 +197,8 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports
   be defined after the cell that uses it. `BuiltInStyles` has the names of those that every workbook has.
 - **Text in a number format needs quotes.** `withNumberFormat("0.00 \"kg\"")` shows 1.5 as `1.50 kg`. Without the quotes, `g`
   would be a part of a date, and Excel would not open the file. The common mistakes of this kind are refused at once.
+- **Dates look like dates.** A `LocalDate`, `LocalDateTime` or `LocalTime` shows as `1/15/26`, `1/15/26 13:45` or `13:45` unless a style
+  of the cell has a number format. `withDateTimeFormat()` shows `1/15/26 1:45 PM`.
 - **Currency shows whole dollars.** `withCurrencyFormat()` and `ColumnType.CURRENCY` show 12.75 as `$13`. To show cents,
   use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
 - **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.

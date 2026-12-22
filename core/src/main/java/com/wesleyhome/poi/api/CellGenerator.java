@@ -19,6 +19,11 @@ public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator>
     /**
      * Puts a value into the cell, instead of any value or formula that it had. Null leaves the cell blank.
      *
+     * <p>Dates and times are numbers to Excel. If no style of the cell has a number format, they look like 1/15/26, 1/15/26 13:45 or
+     * 13:45, depending on the type of the value: a {@code java.util.Date} and a {@code Calendar} show only the date. To see the
+     * number, use {@code withNumberFormat("General")}. A {@code ZonedDateTime}, an {@code OffsetDateTime} and a {@code Calendar} are
+     * written with the time of their own zone, because Excel knows no zones.
+     *
      * <p>Excel has no dates before 1900, so earlier ones are written as text like "1850-01-01". Of the links on a sheet,
      * Excel allows 65,530, and any more are written as plain text.
      */
