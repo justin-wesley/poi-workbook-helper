@@ -6,6 +6,8 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 
@@ -51,14 +53,24 @@ class ReportSheetLayoutTest {
         assertThat(text(workbook.getSheet("X"), "A7")).isEqualTo("X");
     }
 
-    @Test
-    void stacksReportsWhoseSheetNamesBecomeTheSame() {
+    @ParameterizedTest
+    @CsvSource({
+        "a/b, a b",
+        "Sales, SALES",
+        "a/b, A B",
+        "A name of more than 31 characters 1, A name of more than 31 characters 2"
+    })
+    void stacksReportsWhoseSheetNamesAreTheSameToExcel(String first, String second) {
         XSSFWorkbook workbook = generate(new DefaultReportGenerator()
-            .applyReport(ROWS, on("a/b"))
-            .applyReport(ROWS, on("a b")));
+            .applyReport(ROWS, on("Other"))
+            .applyReport(ROWS, on(first))
+            .applyReport(ROWS, on("Other"))
+            .applyReport(ROWS, on(second)));
 
-        assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
-        assertThat(areas(workbook.getSheet("a b"))).containsExactlyInAnyOrder("A3:C5", "A9:C11");
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
+        assertThat(areas(workbook.getSheet(first.replace('/', ' ').substring(0, Math.min(first.length(), 31)))))
+            .containsExactlyInAnyOrder("A3:C5", "A9:C11");
+        assertThat(areas(workbook.getSheet("Other"))).containsExactlyInAnyOrder("A3:C5", "A9:C11");
     }
 
     @Test

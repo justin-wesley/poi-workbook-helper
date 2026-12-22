@@ -4,7 +4,9 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.CellStyler;
 import com.wesleyhome.poi.api.internal.Hyperlink;
 import com.wesleyhome.poi.api.internal.TableConfiguration;
+import org.apache.poi.ss.util.NumberToTextConverter;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -122,7 +124,7 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
     @Override
     public boolean hasReportDescriptionDetails() {
         String reportDescription = this.reportDescriptionInitializer.get();
-        return reportDescription != null && !Objects.equals(reportDescription, this.reportTitleInitializer.get());
+        return reportDescription != null && !reportDescription.isEmpty() && !Objects.equals(reportDescription, this.reportTitleInitializer.get());
     }
 
     @Override
@@ -193,8 +195,22 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
         if (ColumnType.FORMULA.equals(columnType) && transformedValue != null) {
             return cg.withFormula(transformedValue.toString());
         }
+        if (ColumnType.TEXT.equals(columnType) && transformedValue != null && !(transformedValue instanceof Hyperlink)) {
+            return cg.havingValue(toText(transformedValue));
+        }
         return cg
             .havingValue(transformedValue);
+    }
+
+    private static String toText(Object value) {
+        if (value instanceof BigDecimal) {
+            return ((BigDecimal) value).toPlainString();
+        }
+        if ((value instanceof Double || value instanceof Float) && Double.isFinite(((Number) value).doubleValue())) {
+            // As Excel shows the number, so 1.0E7 becomes 10000000. The string keeps a float from gaining digits.
+            return NumberToTextConverter.toText(Double.parseDouble(value.toString()));
+        }
+        return value.toString();
     }
 
     private static boolean isWholeNumber(Object value) {

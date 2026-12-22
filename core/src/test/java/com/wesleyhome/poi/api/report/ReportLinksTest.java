@@ -47,6 +47,31 @@ class ReportLinksTest {
     }
 
     @Test
+    void writesAnEmptyLinkAsABlankCell() {
+        XSSFSheet sheet = sheetOf(Link.class, new Link("", "", "s"));
+
+        assertThat(cell(sheet, "A4").getCellType()).isEqualTo(CellType.BLANK);
+        assertThat(cell(sheet, "B4").getCellType()).isEqualTo(CellType.BLANK);
+        assertThat(sheet.getHyperlinkList()).isEmpty();
+    }
+
+    @Report(sheetName = "Links")
+    record Named(
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "${address}") String name,
+        @ReportColumn(display = false) String address
+    ) {
+    }
+
+    @Test
+    void writesOnlyTheTextOfALinkWithoutAnAddress() {
+        XSSFSheet sheet = sheetOf(Named.class, new Named("home", "https://example.com"), new Named("nowhere", null));
+
+        assertThat(cell(sheet, "A4").getHyperlink().getAddress()).isEqualTo("https://example.com");
+        assertThat(text(sheet, "A5")).isEqualTo("nowhere");
+        assertThat(cell(sheet, "A5").getHyperlink()).isNull();
+    }
+
+    @Test
     void treatsANullReferencedColumnAsEmptyText() {
         XSSFSheet sheet = sheetOf(Link.class, new Link("x", "p", null));
 

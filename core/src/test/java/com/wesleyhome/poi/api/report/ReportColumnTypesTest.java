@@ -1,14 +1,18 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.internal.Hyperlink;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.math.BigDecimal;
@@ -17,9 +21,12 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.Map;
 import java.util.stream.Stream;
 
+import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
+import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
@@ -44,8 +51,7 @@ class ReportColumnTypesTest {
     }
 
     private final XSSFSheet typed = sheetOf(Typed.class,
-        new Typed(1234.0, 1234.5, 0.75, 12345.0, 7, 1234.5, MOMENT.toLocalDate(), MOMENT, 123456789, "plain", true),
-        new Typed(null, null, null, null, null, null, null, null, null, null, null));
+        new Typed(1234.0, 1234.5, 0.75, 12345.0, 7, 1234.5, MOMENT.toLocalDate(), MOMENT, 123456789, "plain", true));
 
     @Test
     void formatsMoney() {
@@ -82,10 +88,111 @@ class ReportColumnTypesTest {
         assertThat(format(typed, "K4")).isEqualTo("General");
     }
 
+    private static final Map<ColumnType, Object> VALUES = Map.ofEntries(
+        entry(ColumnType.DERIVED, 1),
+        entry(ColumnType.TEXT, 1),
+        entry(ColumnType.FORMULA, "1+1"),
+        entry(ColumnType.INTEGER, 1),
+        entry(ColumnType.DECIMAL, 1.5),
+        entry(ColumnType.CURRENCY, 1.5),
+        entry(ColumnType.ACCOUNTING, 1.5),
+        entry(ColumnType.URL, new Hyperlink("https://example.com", "link")),
+        entry(ColumnType.DATE, MOMENT.toLocalDate()),
+        entry(ColumnType.TIMESTAMP, MOMENT),
+        entry(ColumnType.FRACTION, 1.5),
+        entry(ColumnType.SCI_NOTATION, 1.5),
+        entry(ColumnType.ZIP, 12345),
+        entry(ColumnType.BOOLEAN, true));
+
+    /** The cell types that are not NUMERIC. */
+    private static final Map<ColumnType, CellType> CELL_TYPES = Map.of(
+        ColumnType.TEXT, CellType.STRING,
+        ColumnType.URL, CellType.STRING,
+        ColumnType.FORMULA, CellType.FORMULA,
+        ColumnType.BOOLEAN, CellType.BOOLEAN);
+
+    @GeneratedParametersTest
+    void writesAValueInACellOfItsTypeAndNullInABlankOne(ColumnType columnType, boolean isNull) {
+        CellGenerator cell = WorkbookGenerator.createSheet().nextCell();
+        new AnnotatedReportConfiguration<>(Derived.class)
+            .applyStyleAndValueToCell(cell, new Column(columnType), isNull ? null : VALUES.get(columnType));
+        XSSFSheet sheet = (XSSFSheet) saveAndReopen(cell.createWorkbook()).getSheetAt(0);
+
+        assertThat(cell(sheet, "A1").getCellType())
+            .isEqualTo(isNull ? CellType.BLANK : CELL_TYPES.getOrDefault(columnType, CellType.NUMERIC));
+    }
+
+    private record Column(ColumnType getColumnType) implements ColumnConfiguration<Derived> {
+        @Override
+        public boolean isDisplayed() {
+            return true;
+        }
+
+        @Override
+        public String getColumnHeader() {
+            return "Column";
+        }
+
+        @Override
+        public Object getColumnValue(Derived value) {
+            return value.value();
+        }
+
+        @Override
+        public String getColumn() {
+            return "A";
+        }
+
+        @Override
+        public String getPropertyName() {
+            return "column";
+        }
+    }
+
+    @Report(sheetName = "Text")
+    record Text(@ReportColumn(columnType = ColumnType.TEXT) Object value) {
+    }
+
+    static Stream<Arguments> texts() {
+        return Stream.of(
+            arguments("00123", "00123"),
+            arguments(123, "123"),
+            arguments(1234567890123456789L, "1234567890123456789"),
+            arguments(12345678.0, "12345678"),
+            arguments(0.5f, "0.5"),
+            arguments(0.1f, "0.1"),
+            arguments(Double.NaN, "NaN"),
+            arguments(new BigDecimal("1E+3"), "1000"),
+            arguments(new BigDecimal("10.50"), "10.50"),
+            arguments(LocalDate.of(2026, 1, 15), "2026-01-15"),
+            arguments(true, "true"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("texts")
+    void writesTextColumnsAsTextWhateverTheirValues(Object value, String text) {
+        XSSFSheet sheet = sheetOf(Text.class, new Text(value));
+
+        assertThat(cell(sheet, "A4").getCellType()).isEqualTo(CellType.STRING);
+        assertThat(cell(sheet, "A4").getStringCellValue()).isEqualTo(text);
+    }
+
     @Test
-    void writesNullsAsBlankCellsOfEveryType() {
-        assertThat(typed.getRow(4).cellIterator()).toIterable().hasSize(11)
-            .allSatisfy(cell -> assertThat(cell.getCellType()).isEqualTo(CellType.BLANK));
+    void keepsAHyperlinkInATextColumn() {
+        XSSFSheet sheet = sheetOf(Text.class, new Text(new Hyperlink("https://example.com", "A")));
+
+        assertThat(text(sheet, "A4")).isEqualTo("A");
+        assertThat(cell(sheet, "A4").getHyperlink().getAddress()).isEqualTo("https://example.com");
+    }
+
+    @Report(sheetName = "Zip")
+    record Zip(@ReportColumn(columnType = ColumnType.ZIP) Integer code) {
+    }
+
+    @ParameterizedTest
+    @CsvSource({"12345, 12345", "1234, 01234", "99999, 99999", "100000, 00010-0000", "123456789, 12345-6789", "12345678, 01234-5678"})
+    void showsShortAndLongZipCodes(int code, String text) {
+        assertThat(text(sheetOf(Zip.class, new Zip(code)), "A4")).isEqualTo(text);
     }
 
     @Report(sheetName = "Formulas")

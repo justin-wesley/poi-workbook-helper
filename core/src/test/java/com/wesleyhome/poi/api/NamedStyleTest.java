@@ -167,7 +167,7 @@ class NamedStyleTest {
             .reset().withIntegerFormat().withZipCodeFormat().as("text"));
 
         assertThat(style(generator, "number").getDataFormatString()).isEqualTo("0");
-        assertThat(style(generator, "text").getDataFormatString()).isEqualTo("00000-0000");
+        assertThat(style(generator, "text").getDataFormatString()).isEqualTo("[<=99999]00000;00000-0000");
     }
 
     @Test
@@ -194,7 +194,7 @@ class NamedStyleTest {
         assertThat(style(generator, "numeric").getDataFormatString()).isEqualTo("#,##0.00");
         assertThat(style(generator, "currency").getDataFormatString()).isEqualTo("\"$\"#,##0_);(\"$\"#,##0)");
         assertThat(style(generator, "accounting").getDataFormatString()).startsWith("_(\"$\"* #,##0.00_)");
-        assertThat(style(generator, "zip").getDataFormatString()).isEqualTo("00000-0000");
+        assertThat(style(generator, "zip").getDataFormatString()).isEqualTo("[<=99999]00000;00000-0000");
     }
 
     @Test
