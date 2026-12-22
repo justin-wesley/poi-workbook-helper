@@ -469,7 +469,12 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         cell.setCellValue(value.getLinkText());
         if (((DefaultSheetGenerator) sheet()).addHyperlink()) {
             org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
-            hyperlink.setAddress(value.getUrl().replace(" ", "%20"));
+            try {
+                hyperlink.setAddress(value.getUrl().replace(" ", "%20"));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(String.format("The link in cell %s on sheet '%s' has an invalid address: %s",
+                    cellAddress(), cell.getSheet().getSheetName(), value.getUrl()), e);
+            }
             cell.setHyperlink(hyperlink);
         }
     }

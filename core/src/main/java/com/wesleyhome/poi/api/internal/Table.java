@@ -33,6 +33,10 @@ public class Table {
         this.endCol = cell.columnNum();
     }
 
+    int getStartRow() {
+        return startRow;
+    }
+
     public boolean isValid() {
         return Stream.of(startRow, startCol, endRow, endCol).allMatch(i->i>=0);
     }

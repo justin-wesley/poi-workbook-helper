@@ -13,6 +13,7 @@ import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -149,6 +150,14 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         try {
             sheets.values()
                 .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of())));
+        } catch (RuntimeException e) {
+            // Deletes the temporary files of a streamed workbook.
+            try {
+                workbook.close();
+            } catch (IOException closing) {
+                e.addSuppressed(closing);
+            }
+            throw e;
         } finally {
             cellStyleManager.finishWorkbook();
         }
@@ -251,6 +260,10 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         currentTable = null;
         currentTableSheet = null;
         return cell;
+    }
+
+    int startRowOfOpenTable() {
+        return currentTable.getStartRow();
     }
 
     void checkTableCanEndOn(SheetGenerator sheet) {

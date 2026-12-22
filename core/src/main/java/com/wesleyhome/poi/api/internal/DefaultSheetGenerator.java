@@ -80,6 +80,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
         return workingRow = rows.computeIfAbsent(rowNum, rn -> new DefaultRowGenerator(this, rn));
     }
 
+    int lastColumnOf(int rowNum) {
+        return rows.get(rowNum).lastColumn();
+    }
+
     @Override
     public RowGenerator row() {
         if (this.workingRow == null) {
@@ -223,7 +227,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
                 throw invalidTable(table, "cannot contain the merged cells " + merged.formatAsString());
             }
         }
-        Set<String> headers = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Set<String> headers = new HashSet<>();
         Row headerRow = sheet.getRow(range.getFirstRow());
         for (int columnNum = range.getFirstColumn(); columnNum <= range.getLastColumn(); columnNum++) {
             Cell cell = headerRow.getCell(columnNum);
@@ -231,8 +235,12 @@ public class DefaultSheetGenerator implements SheetGenerator {
             if (cell == null || cell.getCellType() != CellType.STRING || cell.getStringCellValue().isEmpty()) {
                 throw invalidTable(table, "needs a text as the header in " + address);
             }
-            if (!headers.add(cell.getStringCellValue())) {
-                throw invalidTable(table, String.format("has two columns with the same header, ignoring case: %s is '%s'", address, cell.getStringCellValue()));
+            String header = cell.getStringCellValue();
+            TableHeaderRules.problemOf(header).ifPresent(problem -> {
+                throw invalidTable(table, String.format("cannot have the header in %s, which %s", address, problem));
+            });
+            if (!headers.add(TableHeaderRules.toComparable(header))) {
+                throw invalidTable(table, String.format("has two columns with the same header, ignoring case: %s is '%s'", address, header));
             }
         }
     }

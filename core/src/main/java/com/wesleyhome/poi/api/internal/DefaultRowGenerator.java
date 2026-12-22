@@ -118,6 +118,10 @@ public class DefaultRowGenerator implements RowGenerator {
         return this.sheetGenerator.cellStyler();
     }
 
+    int lastColumn() {
+        return cells.isEmpty() ? startColumn : cells.lastKey();
+    }
+
     void applyRow(Sheet sheet) {
         Row row = sheet.createRow(this.rowNum);
         if (this.rowHeight != null) {
@@ -150,6 +154,11 @@ public class DefaultRowGenerator implements RowGenerator {
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
         ((DefaultWorkbookGenerator) workbook()).checkTableCanEndOn(sheetGenerator);
+        if (cells.isEmpty()) {
+            // A table without any records still has all the columns of its header.
+            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastColumnOf(((DefaultWorkbookGenerator) workbook()).startRowOfOpenTable());
+            return cell(Math.max(startColumn, lastColumn)).endTable(tableConfiguration);
+        }
         return cell().endTable(tableConfiguration);
     }
 

@@ -1,0 +1,79 @@
+package com.wesleyhome.poi.api;
+
+import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
+import com.wesleyhome.poi.api.internal.TableConfiguration;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.util.List;
+
+import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+/** The headers of tables that are not made by a report. Excel was asked which ones it opens. */
+class TableHeaderTest {
+
+    private static final TableConfiguration BLUE =
+        DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build();
+
+    @Test
+    void canHave255Characters() {
+        assertThat(tableOf("x".repeat(255), "B").getTables()).hasSize(1);
+    }
+
+    @Test
+    void cannotHaveMoreCharacters() {
+        assertThatIllegalArgumentException().isThrownBy(() -> tableOf("A", "x".repeat(256)))
+            .withMessageContaining("Report").withMessageContaining("A1:B2")
+            .withMessageContaining("B1").withMessageContaining("255");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"A\u0001B", "\u0000", "\u001F"})
+    void cannotHaveControlCharacters(String header) {
+        assertThatIllegalArgumentException().isThrownBy(() -> tableOf(header, "B")).withMessageContaining("A1");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a\tb", "a\nb", " ", "[#All]", "\uD83D\uDE00"})
+    void canHaveOtherSpecialCharacters(String header) {
+        assertThat(tableOf(header, "B").getTables()).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"Name, NAME", "stra\u00DFe, STRASSE", "\uFB01, fi", "\u00E9, e\u0301", "A\u00ADB, AB", "\u03C3, \u03C2"})
+    void cannotBeTheSameToExcel(String first, String second) {
+        assertThatIllegalArgumentException().isThrownBy(() -> tableOf(first, second))
+            .withMessageContaining("same header").withMessageContaining("B1");
+    }
+
+    @Test
+    void canDifferInTheDotOfATurkishI() {
+        assertThat(tableOf("\u0130", "i").getTables()).hasSize(1);
+    }
+
+    @Test
+    void keepsAllColumnsWithoutAnyRows() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.startTable().generateCells(List.of("Name", "Score", "Rank"), CellGenerator::havingValue)
+            .nextRow().generateRows(List.<List<String>>of(), (row, values) -> row.generateCells(values, CellGenerator::havingValue))
+            .endTable(BLUE);
+
+        XSSFSheet sheet = ((XSSFWorkbook) saveAndReopen(generator.createWorkbook())).getSheetAt(0);
+
+        assertThat(sheet.getTables()).singleElement()
+            .satisfies(table -> assertThat(table.getArea().formatAsString()).isEqualTo("A1:C2"));
+    }
+
+    private static XSSFSheet tableOf(String first, String second) {
+        SheetGenerator generator = WorkbookGenerator.createSheet("Report");
+        generator.nextCell().havingValue(first).startTable().nextCell().havingValue(second);
+        generator.nextRow().nextCell().havingValue(1).nextCell().havingValue(2).endTable(BLUE);
+        return ((XSSFWorkbook) saveAndReopen(generator.createWorkbook())).getSheetAt(0);
+    }
+}
