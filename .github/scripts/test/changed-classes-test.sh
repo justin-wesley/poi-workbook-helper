@@ -87,12 +87,18 @@ internal data class Second(val value: Int)
 @JvmInline value class Third(val value: Int)
 fun interface Fourth { fun run() }
 private object Fifth
+@Suppress("a (b)") class Sixth
+@kotlin.Suppress("a", "b") internal class Seventh<T>
+class `In backticks`
+class Übergröße(val value: Int)
+data object Last: Any()
+val anonymous = object : Any() {}
 internal fun classOf(value: Any) = value.javaClass
 EOF
 echo test > kotlin/src/test/kotlin/com/example/ScopesTest.kt
 commit 'a Kotlin file'
 expected=
-for class in ScopesKt First Second Third Fourth Fifth; do
+for class in ScopesKt First Second Third Fourth Fifth Sixth Seventh 'In backticks' Übergröße Last; do
   expected+="${expected:+,}com.example.${class},com.example.${class}\$*"
 done
 expect 'every class of a Kotlin file' "${expected}"
