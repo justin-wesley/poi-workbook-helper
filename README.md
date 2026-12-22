@@ -192,6 +192,11 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
   `createWorkbook()` fails otherwise.
 - **A totals row goes below the table.** `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`
   adds it to the table that ends there, and the next row comes after it. A total has the number format of its column.
+- **Formulas can refer to tables by name.** `endTable(new DefaultTableConfiguration(style).withName("Sales"))` names a
+  table. Then `SUM(Sales[Amount])` works in any cell, and `[@Price]*[@Quantity]` inside the table. Tables without a
+  name are `Table1`, `Table2` and so on. Other file formats have no tables, so such a formula throws there.
+- **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
+  every other row, also after sorting in Excel. It works in all file formats.
 - **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow
   after the last of these, and do not fill gaps before it: first fields and record components in the order of the
   source, then methods by name.

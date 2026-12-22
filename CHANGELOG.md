@@ -61,6 +61,9 @@ covers these with examples, for code written for 1.6.
 
 ### Added
 
+- Names for tables, such as `new DefaultTableConfiguration(style).withName("Sales")`, and formulas that refer to tables, such as
+  `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table.
+- Banding of ranges that are not tables, such as `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))`.
 - Totals rows of tables, with labels, functions and formulas for columns by header or position, such as
   `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`.
 - RGB colors for backgrounds, texts and borders, such as `withBackgroundColor(RgbColor.of("#1F4E79"))`. An `.xls` file

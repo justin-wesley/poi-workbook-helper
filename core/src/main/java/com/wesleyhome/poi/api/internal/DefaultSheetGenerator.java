@@ -43,9 +43,13 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private boolean autosizeAll;
     private final Set<Integer> hiddenColumns = new TreeSet<>();
     private final List<Table> tables = new ArrayList<>();
+    private final List<Band> bands = new ArrayList<>();
     private int hyperlinkCount;
     /** Of the workbook that is being written. */
     private WrittenTables writtenTables;
+
+    private record Band(CellRangeAddress range, DefaultBanding banding) {
+    }
 
     DefaultSheetGenerator(DefaultWorkbookGenerator workbookGenerator, String givenName) {
         this.workbookGenerator = workbookGenerator;
@@ -118,7 +122,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
             return;
         }
         checkHasData(table);
-        int lastRow = getWorkbookType() == WorkbookType.EXCEL_BIN ? SpreadsheetVersion.EXCEL97.getLastRowIndex() : SpreadsheetVersion.EXCEL2007.getLastRowIndex();
+        int lastRow = version().getLastRowIndex();
         if (range.getLastRow() == lastRow) {
             throw invalidTable(table, String.format("needs a row below it for its totals, but row %d is the last one", lastRow + 1));
         }
@@ -242,6 +246,38 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
     @Override
+    public SheetGenerator withBanding(String range, Banding banding) {
+        CellRangeAddress cells = parseRange(range);
+        SpreadsheetVersion version = version();
+        if (cells.getLastRow() > version.getLastRowIndex() || cells.getLastColumn() > version.getLastColumnIndex()) {
+            throw new IllegalArgumentException(String.format("The range %s is larger than a sheet of %s, which ends at %s", range, getWorkbookType(),
+                new CellAddress(version.getLastRowIndex(), version.getLastColumnIndex())));
+        }
+        DefaultBanding given = (DefaultBanding) banding;
+        bands.add(new Band(given.withoutHeaders(cells), given));
+        return this;
+    }
+
+    private static CellRangeAddress parseRange(String range) {
+        String[] corners = range.split(":", -1);
+        try {
+            CellAddress first = CellNameHelper.parse(corners[0]);
+            CellAddress last = CellNameHelper.parse(corners[corners.length - 1]);
+            if (corners.length <= 2) {
+                return new CellRangeAddress(Math.min(first.getRow(), last.getRow()), Math.max(first.getRow(), last.getRow()),
+                    Math.min(first.getColumn(), last.getColumn()), Math.max(first.getColumn(), last.getColumn()));
+            }
+        } catch (IllegalArgumentException e) {
+            // The message below shows the whole range.
+        }
+        throw new IllegalArgumentException(String.format("'%s' is not a range such as A2:D20", range));
+    }
+
+    private SpreadsheetVersion version() {
+        return getWorkbookType() == WorkbookType.EXCEL_BIN ? SpreadsheetVersion.EXCEL97 : SpreadsheetVersion.EXCEL2007;
+    }
+
+    @Override
     public SheetGenerator hide(int columnNum) {
         this.hiddenColumns.add(columnNum);
         return this;
@@ -298,6 +334,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
             calculations.forEach(calculation -> calculation.readOrFill(sheet.getRow(row.rowNum())));
         }
         columnsToAutosize.forEach(colNum -> autosize(sheet, colNum));
+        bands.forEach(band -> band.banding().applyTo(sheet, band.range()));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
         if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
             tables.forEach(table -> createTable((XSSFSheet) sheet, table));
