@@ -167,7 +167,7 @@ class InlineCellStyleTest {
     void savesTheWholeLookOfTheCellUnderAName() {
         CellGenerator cell = generator.nextCell().usingStyle("note");
         cell.withFontColor(IndexedColors.RED);
-        cell.as("warning");
+        assertThat(cell.as("warning")).isSameAs(cell);
         generator.nextCell().usingStyle("warning");
         Sheet sheet = build(generator);
 
