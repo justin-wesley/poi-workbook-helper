@@ -24,6 +24,8 @@ import java.util.Set;
  */
 final class ColumnSizer {
     private static final int MAX_COLUMN_WIDTH = 255 * 256;
+    /** Room for 1,234,567.89, because the result of most formulas is only known to Excel. */
+    private static final double FORMULA_CHARACTERS = 12;
     private final Set<Integer> columns;
     private final Map<Group, Widest> widestCells = new HashMap<>();
     private final Map<Integer, TextWidths> fonts = new HashMap<>();
@@ -70,6 +72,10 @@ final class ColumnSizer {
         // POI makes an error of NaN and infinity, and does not measure errors.
         if (type == CellType.BLANK || type == CellType.ERROR) {
             return;
+        }
+        // This is also how a formula without a result looks.
+        if (cell.getCellType() == CellType.FORMULA && type == CellType.NUMERIC && cell.getNumericCellValue() == 0 && cellsToMerge == 0) {
+            measured.merge(column, FORMULA_CHARACTERS, Math::max);
         }
         CellStyle style = cell.getCellStyle();
         Widest widest = widestCells.computeIfAbsent(new Group(column, Short.toUnsignedInt(style.getIndex()), cellsToMerge),

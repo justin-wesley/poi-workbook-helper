@@ -74,7 +74,6 @@ class ColumnSizerTest {
         }),
         ONLY_NOT_A_NUMBER(sheet -> sheet.nextRow().nextCell().havingValue(Double.NaN)),
         LINKS(sheet -> sheet.nextRow().nextCell().havingValue(new Link("https://example.com", "the text of a link"))),
-        FORMULA(sheet -> sheet.nextRow().nextCell().withFormula("SUM(1,2,3,4,5,6,7,8)").withAccountingFormat()),
         TOTAL(sheet -> {
             texts(sheet, "a");
             sheet.row().cell(0).startTable();
@@ -144,6 +143,21 @@ class ColumnSizerTest {
         }
 
         assertThat(saveAndReopen(generator.createWorkbook()).getSheetAt(0).getColumnWidth(0)).isBetween(50 * 256, 60 * 256);
+    }
+
+    /** Its result is only known to Excel, which shows ### if it does not fit. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void leavesRoomForTheResultOfAFormula(WorkbookType type) {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type).autosize(0, 1);
+        generator.nextCell().withFormula("1000*1000").withAccountingFormat();
+        generator.nextCell().havingValue(1);
+        generator.nextRow().nextCell().havingValue("a");
+
+        Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isBetween(15 * 256, 16 * 256);
+        assertThat(sheet.getColumnWidth(1)).isLessThan(5 * 256);
     }
 
     /** As POI does for the columns that it sizes, but not for those without any contents. */

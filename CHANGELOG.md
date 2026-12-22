@@ -97,6 +97,7 @@ covers these with examples, for code written for 1.6.
 
 ### Changed
 
+- Autosized columns with formulas have room for at least 1,234,567.89, because only Excel knows the results. They showed `###`.
 - `autosize` is much faster, because POI only measures the widest cells of a column: a workbook of 10,000 rows and 20 columns
   takes about a third of the time. The widths are the same but for rounding, at most 2/256 of a character. Texts with
   emoji, combining characters, or scripts such as Arabic take as long as before.
