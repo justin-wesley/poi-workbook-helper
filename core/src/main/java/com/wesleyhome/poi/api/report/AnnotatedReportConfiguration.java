@@ -20,10 +20,10 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The configuration that the {@link Report} and {@link ReportColumn}
- * annotations of a class describe. A record needs neither: without {@link Report} its sheet and title are its name, and
- * without any ReportColumn all its components are columns. {@link CalculatedColumn} adds columns after these. Override a method to replace what the annotations say, for
- * example for a title that is only known at runtime.
+ * The configuration that the {@link Report}, {@link ReportColumn} and {@link CalculatedColumn} annotations of a class
+ * describe. A record needs none of them: without {@link Report} its sheet and title are its name, and without any
+ * {@link ReportColumn} all its components are columns. Override a method to replace what the annotations say, for example for
+ * a title that is only known at runtime.
  *
  * @param <T> the report class
  */
