@@ -106,8 +106,8 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
         };
     }
 
-    /** False if applyStyleAndValueToCell is overridden, so that a cell's style can depend on anything. */
-    static boolean stylesByColumnType(ReportConfiguration<?> reportConfiguration) {
+    /** False if applyStyleAndValueToCell is overridden, so that a cell's content and style can depend on anything. */
+    static boolean writesByColumnType(ReportConfiguration<?> reportConfiguration) {
         try {
             return reportConfiguration.getClass()
                 .getMethod("applyStyleAndValueToCell", CellGenerator.class, ColumnConfiguration.class, Object.class)

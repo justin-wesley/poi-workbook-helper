@@ -40,6 +40,10 @@ public interface ReportGenerator {
      * Adds a report. An exception from the caller's code, such as a formatter, leaves the generator usable as well, but
      * one from {@link ReportConfiguration#applyStyleAndValueToCell} can leave a part of the report on the sheet.
      *
+     * <p>Texts that are too long and formulas that cannot be read are refused as well, but not if applyStyleAndValueToCell
+     * is overridden, since it may write something else. {@link #createWorkbook()} fails for those. It is also what checks
+     * formulas with a square bracket, which can refer to tables that come later.
+     *
      * @param data                the records, one for each row
      * @param reportConfiguration describes the columns, the heading and the look
      * @throws IllegalArgumentException if Excel could not open the report

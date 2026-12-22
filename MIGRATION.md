@@ -112,9 +112,14 @@ These throw in `applyReport(...)`, before anything of the report is written.
 - **A `urlFormattingText` that refers to a property that is not a column**, even if there is no data.
 - **A value in the host of a `urlFormattingText` that needs escaping**, such as `example.com:8080` for `https://${host}/`,
   unless it is marked as raw. See [Links](#links).
-- **A text of more than 32,767 characters, or a formula that cannot be read.** `create()` used to throw for these, without
-  naming the property and the record.
+- **A text of more than 32,767 characters.** `create()` used to throw for these, without naming the property and the
+  record.
+- **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Those with a `[` can refer to a table
+  that comes later, so `createWorkbook()` checks them.
 - **More records than there are rows** below the header in Excel, which has 1,048,576.
+
+A report that overrides `applyStyleAndValueToCell` may write something else than the column holds, so its texts and
+formulas are only checked by `createWorkbook()`.
 
 ## Output looks different
 

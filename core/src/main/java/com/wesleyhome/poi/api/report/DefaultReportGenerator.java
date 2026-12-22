@@ -46,7 +46,7 @@ final class DefaultReportGenerator implements ReportGenerator {
         String usedSheetName = sheetNames.get(sheetName);
         int firstRow = usedSheetName == null ? 0 : workbookGenerator.sheet(usedSheetName).rowNum() + 2;
         int headerRow = firstRow + (hasTitle ? 1 : 0) + (hasDescription ? 1 : 0) + (hasTitle || hasDescription ? 1 : 0);
-        List<Object[]> rows = new RecordReader<>(columns.values())
+        List<Object[]> rows = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration))
             .read(Objects.requireNonNull(data, "data"), sheetName, SpreadsheetVersion.EXCEL2007.getLastRowIndex() - headerRow);
         createStyles(reportConfiguration);
 
@@ -170,7 +170,7 @@ final class DefaultReportGenerator implements ReportGenerator {
 
         CellWriter(ReportConfiguration<T> reportConfiguration) {
             this.reportConfiguration = reportConfiguration;
-            this.styleNames = AbstractReportConfiguration.stylesByColumnType(reportConfiguration) ? new EnumMap<>(ColumnType.class) : null;
+            this.styleNames = AbstractReportConfiguration.writesByColumnType(reportConfiguration) ? new EnumMap<>(ColumnType.class) : null;
         }
 
         void write(CellGenerator cell, ColumnConfiguration<T> column, Object value) {

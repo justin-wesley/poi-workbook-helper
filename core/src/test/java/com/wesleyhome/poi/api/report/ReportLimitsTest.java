@@ -1,19 +1,26 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.report.CodedColumn.CodedReport;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import com.wesleyhome.test.jupiter.annotations.number.IntSource;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -154,6 +161,140 @@ class ReportLimitsTest {
         }, List.of());
 
         assertThat(text(sheet, "A1")).isEqualTo(title);
+    }
+
+    @Test
+    void leavesAFormulaToAnOverriddenMethod() {
+        XSSFSheet sheet = sheetOf(overriding(ColumnType.FORMULA, "B{row}*2",
+            (cell, value) -> value.replace("{row}", String.valueOf(cell.rowNum() + 1))), List.of("record"));
+
+        assertThat(cell(sheet, "A2").getCellFormula()).isEqualTo("B2*2");
+    }
+
+    @Test
+    void leavesALongTextToAnOverriddenMethod() {
+        XSSFSheet sheet = sheetOf(overriding(ColumnType.TEXT, "x".repeat(40_000), (cell, value) -> value.substring(0, 100)), List.of("record"));
+
+        assertThat(cell(sheet, "A2").getStringCellValue()).hasSize(100);
+    }
+
+    @Test
+    void leavesTextInAFormulaColumnToAnOverriddenMethod() {
+        ReportConfiguration<String> report = new CodedReport(new CodedColumn("A", "one", ColumnType.FORMULA, record -> "n/a")) {
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<String> column, Object value) {
+                return cell.havingValue(value);
+            }
+        };
+
+        assertThat(cell(sheetOf(report, List.of("record")), "A2").getStringCellValue()).isEqualTo("n/a");
+    }
+
+    @Test
+    void checksLinksForAnOverriddenMethodToo() {
+        ReportConfiguration<String> report = new CodedReport(new CodedColumn("A", "one", ColumnType.URL, record -> new Link("http://a b", "text"))) {
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<String> column, Object value) {
+                return super.applyStyleAndValueToCell(cell, column, value);
+            }
+        };
+
+        assertThatThrownBy(() -> ReportGenerator.createNewWorkbook().applyReport(List.of("record"), report))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Property 'one' of record 1 is a link that");
+    }
+
+    private static ReportConfiguration<String> overriding(ColumnType columnType, String value, BiFunction<CellGenerator, String, String> written) {
+        return new CodedReport(new CodedColumn("A", "one", columnType, record -> value)) {
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<String> column, Object value) {
+                return super.applyStyleAndValueToCell(cell, column, written.apply(cell, (String) value));
+            }
+        };
+    }
+
+    @Test
+    void namesTheRecordWithAFormulaWhoseStringIsTooLong() {
+        assertThatThrownBy(() -> apply(Formula.class, List.of(new Formula("1+1"), new Formula("LEN(\"" + "x".repeat(256) + "\")"))))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("'result'").hasMessageContaining("record 2").hasMessageContaining("255");
+    }
+
+    static List<Arguments> longNumbers() {
+        return List.of(
+            Arguments.of(new BigDecimal("1E+32766"), 32_767),
+            Arguments.of(new BigDecimal("1E+32767"), 32_768),
+            Arguments.of(new BigDecimal("1E+40000"), 40_001),
+            Arguments.of(new BigDecimal("-1E+32765"), 32_767),
+            Arguments.of(new BigDecimal("-1E+32766"), 32_768),
+            Arguments.of(new BigDecimal("1E-32765"), 32_767),
+            Arguments.of(new BigDecimal("1E-32766"), 32_768),
+            Arguments.of(new BigDecimal("-1E-32765"), 32_768),
+            Arguments.of(new BigDecimal("1" + "0".repeat(32_765) + ".5"), 32_768),
+            Arguments.of(new BigDecimal("0E+40000"), 1),
+            Arguments.of(new BigDecimal("0E-32765"), 32_767),
+            Arguments.of(BigInteger.TEN.pow(32_766), 32_767),
+            Arguments.of(BigInteger.TEN.pow(32_767), 32_768));
+    }
+
+    @ParameterizedTest(name = "[{index}] {1} characters")
+    @MethodSource("longNumbers")
+    void countsTheDigitsOfANumberInATextColumn(Number number, int length) {
+        List<Mixed> records = List.of(new Mixed("a", 1), new Mixed("a", number));
+
+        if (length <= MAX_LENGTH) {
+            assertThat(cell(sheetOf(new AnnotatedReportConfiguration<>(Mixed.class), records), "B5").getStringCellValue()).hasSize(length);
+        } else {
+            assertThatThrownBy(() -> apply(Mixed.class, records))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Property 'text' of record 2 has " + length + " characters");
+        }
+    }
+
+    /** Written out, this number has a billion digits. */
+    @Test
+    void refusesAHugeNumberWithoutWritingItOut() {
+        assertThatThrownBy(() -> apply(Mixed.class, List.of(new Mixed("a", new BigDecimal("1E+2147483647")))))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has 2147483648 characters");
+    }
+
+    /** One row is left blank before the next header, and a table needs a row below that. */
+    @Test
+    void writesAReportIntoTheLastTwoRows() {
+        XSSFSheet sheet = generate(endingAtRow(1_048_573).applyReport(List.of("a"), counting())).getSheetAt(0);
+
+        assertThat(text(sheet, "A1048575")).isEqualTo("one");
+        assertThat(text(sheet, "A1048576")).isEqualTo("1");
+    }
+
+    @Test
+    void writesAnEmptyReportIntoTheLastTwoRows() {
+        XSSFSheet sheet = generate(endingAtRow(1_048_573).applyReport(List.of(), counting())).getSheetAt(0);
+
+        assertThat(sheet.getTables()).extracting(ReportSheets::area).contains("A1048575:A1048576");
+    }
+
+    @GeneratedParametersTest
+    void refusesAReportThatStartsTooLow(@IntSource(values = {1_048_574, 1_048_575, 1_048_576}) int lastRow, boolean empty) {
+        ReportGenerator generator = endingAtRow(lastRow);
+
+        if (empty) {
+            assertThatThrownBy(() -> generator.applyReport(List.of(), counting()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Coded").hasMessageContaining("1048576");
+        } else {
+            assertThat(recordsReadBeforeFailing(generator)).isZero();
+        }
+        assertThat(generate(generator).getSheetAt(0).getTables()).hasSize(1);
+    }
+
+    /** A generator whose sheet is used up to the given row, without the time it takes to fill it. */
+    private static ReportGenerator endingAtRow(int rowNumber) {
+        return ReportGenerator.createNewWorkbook().applyReport(List.of("a"), new CodedReport(new CodedColumn("A", "one", ColumnType.INTEGER, record -> 1)) {
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<String> column, Object value) {
+                super.applyStyleAndValueToCell(cell, column, value).sheet().row(rowNumber - 1);
+                return cell;
+            }
+        });
     }
 
     private static int recordsReadBeforeFailing(ReportGenerator generator) {

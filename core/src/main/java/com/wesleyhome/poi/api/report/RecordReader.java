@@ -3,12 +3,13 @@ package com.wesleyhome.poi.api.report;
 import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
 import org.apache.poi.ss.SpreadsheetVersion;
-import org.apache.poi.ss.formula.FormulaParseException;
 import org.apache.poi.ss.formula.FormulaParser;
 import org.apache.poi.ss.formula.FormulaType;
 import org.apache.poi.xssf.usermodel.XSSFEvaluationWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -23,18 +24,26 @@ final class RecordReader<T> {
     private static final int MAX_TEXT_LENGTH = SpreadsheetVersion.EXCEL2007.getMaxTextLength();
 
     private final Collection<ColumnConfiguration<T>> columns;
+    /** False if the report writes its cells itself, so that only it knows what they will hold. */
+    private final boolean writtenByColumnType;
     /** Only there to read formulas. Null until the first one. */
     private XSSFEvaluationWorkbook formulaWorkbook;
 
-    RecordReader(Collection<ColumnConfiguration<T>> columns) {
+    RecordReader(Collection<ColumnConfiguration<T>> columns, boolean writtenByColumnType) {
         this.columns = columns;
+        this.writtenByColumnType = writtenByColumnType;
     }
 
     /** The values of each record, in the order of the columns. */
     List<Object[]> read(Iterable<? extends T> data, String sheetName, int maxRecords) {
+        // An empty report needs a row below its header as well.
+        if (maxRecords < 1) {
+            throw new IllegalArgumentException(String.format("The report starts too low on sheet '%s', which ends at row %d",
+                sheetName, SpreadsheetVersion.EXCEL2007.getMaxRows()));
+        }
         List<Object[]> rows = new ArrayList<>();
         for (T record : data) {
-            if (rows.size() == maxRecords) {
+            if (rows.size() >= maxRecords) {
                 throw new IllegalArgumentException(String.format("The report has more records than fit on sheet '%s', which ends at row %d",
                     sheetName, SpreadsheetVersion.EXCEL2007.getMaxRows()));
             }
@@ -55,7 +64,7 @@ final class RecordReader<T> {
 
     static void checkHeading(String what, String text) {
         if (text != null && text.length() > MAX_TEXT_LENGTH) {
-            throw new IllegalArgumentException("The " + what + " of the report " + tooLong(text));
+            throw new IllegalArgumentException("The " + what + " of the report " + tooLong(text.length()));
         }
     }
 
@@ -67,19 +76,46 @@ final class RecordReader<T> {
                 return "is a link that " + problem;
             }
         }
-        if (AbstractReportConfiguration.getColumnType(column, value) == ColumnType.FORMULA) {
-            return problemOfFormula(value.toString());
-        }
-        // These are never long, and their texts would take longer to make than the rest of the report.
-        if (value instanceof Number || value instanceof Boolean || value instanceof Temporal || value instanceof Date) {
+        if (!writtenByColumnType) {
             return null;
         }
-        String text = value.toString();
-        return text != null && text.length() > MAX_TEXT_LENGTH ? tooLong(text) : null;
+        ColumnType columnType = AbstractReportConfiguration.getColumnType(column, value);
+        if (columnType == ColumnType.FORMULA) {
+            return problemOfFormula(value.toString());
+        }
+        long length = textLength(columnType, value);
+        return length > MAX_TEXT_LENGTH ? tooLong(length) : null;
     }
 
-    private static String tooLong(String text) {
-        return String.format("has %d characters, but a cell can hold only %d", text.length(), MAX_TEXT_LENGTH);
+    /** The length of the text that a cell will hold, or 0 if it is certainly short or there is none. */
+    private static long textLength(ColumnType columnType, Object value) {
+        if (columnType == ColumnType.TEXT && value instanceof BigDecimal) {
+            return plainLength((BigDecimal) value);
+        }
+        if (columnType == ColumnType.TEXT && value instanceof BigInteger) {
+            return plainLength(new BigDecimal((BigInteger) value));
+        }
+        // Other numbers and dates are short, and their texts would take longer to make than the rest of the report.
+        if (value instanceof Number || value instanceof Boolean || value instanceof Temporal || value instanceof Date) {
+            return 0;
+        }
+        String text = value.toString();
+        return text == null ? 0 : text.length();
+    }
+
+    /** The length of {@link BigDecimal#toPlainString()}, which for 1E+1000000000 would not fit into the memory. */
+    private static long plainLength(BigDecimal number) {
+        long precision = number.precision();
+        long scale = number.scale();
+        long sign = number.signum() < 0 ? 1 : 0;
+        if (scale > 0) {
+            return sign + Math.max(precision, scale + 1) + 1;
+        }
+        return number.signum() == 0 ? 1 : sign + precision - scale;
+    }
+
+    private static String tooLong(long length) {
+        return String.format("has %d characters, but a cell can hold only %d", length, MAX_TEXT_LENGTH);
     }
 
     private String problemOfFormula(String formula) {
@@ -95,7 +131,8 @@ final class RecordReader<T> {
         try {
             FormulaParser.parse(formula.startsWith("=") ? formula.substring(1) : formula, formulaWorkbook, FormulaType.CELL, 0);
             return null;
-        } catch (FormulaParseException e) {
+        } catch (RuntimeException e) {
+            // Not only FormulaParseException: a string of more than 255 characters, for one, throws something else.
             return String.format("has a formula that cannot be read: '%s'. %s", formula, e.getMessage());
         }
     }
