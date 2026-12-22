@@ -91,18 +91,18 @@ class FormulaTest {
         return workbook.getFormulaTokens(workbook.getSheet(0).getCell(cell.getRowIndex(), cell.getColumnIndex()));
     }
 
-    /** The first number of each pair is how far IF jumps to its second result, and the others lead to the end. Excel writes the same. */
+    /** How many bytes IF jumps to its second result, and from the end of each result to the end. Excel writes the same. */
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
-        "IF(TRUE,{4,5})                           | 12 3",
-        "IF(A9=7,{4,5},{6;7;8})                   | 12 15 3",
-        "IF({TRUE},1)                             | 7 3",
-        "IF(A9=1,2,3)                             | 7 10 3",
+        "IF(TRUE,{4,5})                           | if 12, end 3",
+        "IF(A9=7,{4,5},{6;7;8})                   | if 12, end 15, end 3",
+        "IF({TRUE},1)                             | if 7, end 3",
+        "IF(A9=1,2,3)                             | if 7, end 10, end 3",
     })
     void jumpsToTheRightResultInAnXlsFile(String formula, String jumps) {
         assertThat(Arrays.stream(partsOf(cellWith(WorkbookType.EXCEL_BIN, formula)))
             .filter(part -> part instanceof AttrPtg && !((AttrPtg) part).isSum())
-            .map(part -> String.valueOf(((AttrPtg) part).getData()))).containsExactly(jumps.split(" "));
+            .map(part -> (((AttrPtg) part).isSkip() ? "end " : "if ") + ((AttrPtg) part).getData())).containsExactly(jumps.split(", "));
     }
 
     @Test
