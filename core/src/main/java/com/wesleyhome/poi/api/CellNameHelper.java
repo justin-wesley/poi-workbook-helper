@@ -11,11 +11,14 @@ import java.util.regex.Pattern;
 import static org.apache.poi.ss.SpreadsheetVersion.EXCEL2007;
 import static org.apache.poi.ss.util.CellReference.convertColStringToIndex;
 
+/** Finds cells by the names that Excel shows, such as "B3". */
 public final class CellNameHelper {
 
     // Without leading zeros the row has at most seven digits, so it always fits into an int.
-    private static final String CELL_REGEX = "([A-Za-z]{1,3})0*([1-9]\\d{0,6})";
-    public static final Pattern CELL_PATTERN = Pattern.compile(CELL_REGEX);
+    private static final Pattern CELL_PATTERN = Pattern.compile("([A-Za-z]{1,3})0*([1-9]\\d{0,6})");
+
+    private CellNameHelper() {
+    }
 
     /**
      * Returns the cell with a name like "B3", or null if the sheet does not contain that cell or its row.

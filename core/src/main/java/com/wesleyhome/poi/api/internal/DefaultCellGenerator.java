@@ -44,7 +44,6 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         BOOLEAN,
         INTEGER,
         URL,
-        //        CURRENCY,
         NUMERIC,
         STRING,
         FORMULA
