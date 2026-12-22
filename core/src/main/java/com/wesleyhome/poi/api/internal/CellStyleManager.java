@@ -23,10 +23,15 @@ public class CellStyleManager {
     private final Map<List<String>, List<String>> styleNames = new HashMap<>();
     // By index, because a CellStyle refers to its workbook and would keep it in memory.
     private final Map<Workbook, Map<ExtendedCellStyle, Integer>> cellStyles = new WeakHashMap<>();
+    private final Map<Workbook, Map<FontLook, Integer>> fonts = new WeakHashMap<>();
     private final Map<CellLook, CellStyle> stylesOfCurrentWorkbook = new HashMap<>();
 
     /** What determines the style of a cell: the named styles from bottom to top, and the cell's own styling or null. */
     private record CellLook(List<String> styleNames, ExtendedCellStyle inlineStyle) {
+    }
+
+    /** What determines a font, which many styles can share. */
+    private record FontLook(IndexedColors color, Integer heightInPoints, String name, boolean bold, boolean italic, boolean underline) {
     }
 
     /** Returns a styler that starts from the named style, or from no styling if there is no such style. */
@@ -162,16 +167,7 @@ public class CellStyleManager {
             setProperty(dataFormat, cellStyle::setDataFormat);
             cellStyle.setWrapText(wrappedText);
             if (fontColor != null || fontHeightInPoints != null || fontName != null || bold || italic || underline) {
-                Font font = workbook.createFont();
-                setProperty(fontColor, IndexedColors::getIndex, font::setColor);
-                setProperty(fontHeightInPoints, Integer::shortValue, font::setFontHeightInPoints);
-                setProperty(fontName, font::setFontName);
-                font.setBold(bold);
-                font.setItalic(italic);
-                if(underline) {
-                    font.setUnderline(Font.U_SINGLE);
-                }
-                cellStyle.setFont(font);
+                cellStyle.setFont(getFont(workbook, new FontLook(fontColor, fontHeightInPoints, fontName, bold, italic, underline)));
             }
             IndexedColors bottomBorderColor = ecs.getBottomBorderColor();
             BorderStyle bottomBorderStyle = ecs.getBottomBorderStyle();
@@ -189,9 +185,26 @@ public class CellStyleManager {
             setProperty(rightBorderStyle, cellStyle::setBorderRight);
             setProperty(leftBorderColor, IndexedColors::getIndex, cellStyle::setLeftBorderColor);
             setProperty(leftBorderStyle, cellStyle::setBorderLeft);
-            return (int) cellStyle.getIndex();
+            // POI returns the index as a short, but a workbook can have more styles than fit into a positive one.
+            return Short.toUnsignedInt(cellStyle.getIndex());
         });
         return workbook.getCellStyleAt(index);
+    }
+
+    private Font getFont(Workbook workbook, FontLook look) {
+        int index = fonts.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(look, l -> {
+            Font font = workbook.createFont();
+            setProperty(look.color(), IndexedColors::getIndex, font::setColor);
+            setProperty(look.heightInPoints(), Integer::shortValue, font::setFontHeightInPoints);
+            setProperty(look.name(), font::setFontName);
+            font.setBold(look.bold());
+            font.setItalic(look.italic());
+            if (look.underline()) {
+                font.setUnderline(Font.U_SINGLE);
+            }
+            return font.getIndex();
+        });
+        return workbook.getFontAt(index);
     }
 
 }
