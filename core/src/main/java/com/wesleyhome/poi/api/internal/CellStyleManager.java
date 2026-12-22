@@ -7,7 +7,9 @@ import org.apache.poi.ss.util.CellUtil;
 import org.apache.poi.ss.util.RegionUtil;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -18,17 +20,61 @@ import static org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND;
 public class CellStyleManager {
 
     private final Map<String, ExtendedCellStyle> namedStyles = new HashMap<>();
-    private final Map<Workbook, Map<ExtendedCellStyle, CellStyle>> cellStyles = new HashMap<>();
+    private final Map<List<String>, List<String>> styleNames = new HashMap<>();
+    // By index, because a CellStyle refers to its workbook and would keep it in memory.
+    private final Map<Workbook, Map<ExtendedCellStyle, Integer>> cellStyles = new WeakHashMap<>();
+    private final Map<CellLook, CellStyle> stylesOfCurrentWorkbook = new HashMap<>();
+
+    /** What determines the style of a cell: the named styles from bottom to top, and the cell's own styling or null. */
+    private record CellLook(List<String> styleNames, ExtendedCellStyle inlineStyle) {
+    }
 
     /** Returns a styler that starts from the named style, or from no styling if there is no such style. */
     CellStyler get(String styleName) {
-        ExtendedCellStyle style = namedStyles.get(styleName);
+        ExtendedCellStyle style = getStyle(styleName);
         return style == null ? new DefaultCellStyler(this) : new DefaultCellStyler(this, styleName, style);
     }
 
-    /** Forgets the POI styles of a workbook, which would otherwise keep the whole workbook in memory. */
-    void release(Workbook workbook) {
-        cellStyles.remove(workbook);
+    /** Returns the named style, which is immutable, or null if there is no such style. */
+    ExtendedCellStyle getStyle(String styleName) {
+        return namedStyles.get(styleName);
+    }
+
+    /** Returns one shared list for equal lists of names, because many cells use the same styles. */
+    List<String> shareNames(List<String> names) {
+        return styleNames.computeIfAbsent(names, n -> n);
+    }
+
+    /** Forgets the styles used while creating a workbook, which would otherwise keep that workbook in memory. */
+    void finishWorkbook() {
+        stylesOfCurrentWorkbook.clear();
+    }
+
+    /** Puts the named styles on top of each other, and the inline style, if any, on top of those. */
+    ExtendedCellStyle combine(List<String> names, ExtendedCellStyle inlineStyle) {
+        ExtendedCellStyle combined = CellStyler.DEFAULT_STYLE;
+        for (String name : names) {
+            ExtendedCellStyle style = getStyle(name);
+            combined = style == null ? combined : combined.merge(style);
+        }
+        return inlineStyle == null ? combined : combined.merge(inlineStyle);
+    }
+
+    /** Styles a cell of the workbook that is being created. */
+    void applyCellStyle(Cell cell, List<String> names, ExtendedCellStyle inlineStyle) {
+        cell.setCellStyle(stylesOfCurrentWorkbook.computeIfAbsent(new CellLook(names, inlineStyle),
+            look -> getCellStyle(cell.getSheet().getWorkbook(), combine(names, inlineStyle))));
+    }
+
+    /**
+     * Gives merged cells the look of one cell: the first one gets everything but the inner borders, and the others the
+     * borders on the outside. This replaces any look that the other cells had, since only their borders would show.
+     */
+    void applyMergedCellStyle(Row row, int firstColumn, int lastColumn, ExtendedCellStyle style) {
+        for (int column = firstColumn; column <= lastColumn; column++) {
+            ExtendedCellStyle look = style.partOfMergedCells(column == firstColumn, column == lastColumn);
+            CellUtil.getCell(row, column).setCellStyle(getCellStyle(row.getSheet().getWorkbook(), look));
+        }
     }
 
     private void applyBackgroundColor(CellStyle cs1, Short index) {
@@ -90,8 +136,7 @@ public class CellStyleManager {
 
     private CellStyle getCellStyle(Workbook workbook, ExtendedCellStyle style) {
         ExtendedCellStyle ecs = style.resolved();
-        Map<ExtendedCellStyle, CellStyle> extendCSMap = cellStyles.computeIfAbsent(workbook, wb -> new HashMap<>());
-        return extendCSMap.computeIfAbsent(ecs, cs1 -> {
+        int index = cellStyles.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(ecs, cs1 -> {
             CellStyle cellStyle = workbook.createCellStyle();
             IndexedColors backgroundColor = ecs.getBackgroundColor();
             Short dataFormat = ecs.getDataFormat();
@@ -144,8 +189,9 @@ public class CellStyleManager {
             setProperty(rightBorderStyle, cellStyle::setBorderRight);
             setProperty(leftBorderColor, IndexedColors::getIndex, cellStyle::setLeftBorderColor);
             setProperty(leftBorderStyle, cellStyle::setBorderLeft);
-            return cellStyle;
+            return (int) cellStyle.getIndex();
         });
+        return workbook.getCellStyleAt(index);
     }
 
 }

@@ -14,6 +14,7 @@ import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class LayoutTest {
 
@@ -49,6 +50,28 @@ class LayoutTest {
 
         assertThat(sheet.getMergedRegions()).containsExactly(CellRangeAddress.valueOf("A1:C1"));
         assertThat(convertToCell(sheet, "D1").getStringCellValue()).isEqualTo("after");
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void refusesMergedCellsThatOverlap(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type, "Data");
+        sheet.cell("A2").mergeWithNextXCells(2);
+        sheet.cell("C2").mergeWithNextXCells(1);
+
+        assertThatIllegalStateException().isThrownBy(sheet::createWorkbook)
+            .withMessageContaining("'Data'").withMessageContaining("C2");
+    }
+
+    @Test
+    void mergesCellsBesideAndBelowEachOther() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cell("A1").mergeWithNextXCells(1);
+        generator.cell("C1").mergeWithNextXCells(1);
+        generator.cell("A2").mergeWithNextXCells(3);
+
+        assertThat(saveAndReopen(generator.createWorkbook()).getSheetAt(0).getMergedRegions()).containsExactlyInAnyOrder(
+            CellRangeAddress.valueOf("A1:B1"), CellRangeAddress.valueOf("C1:D1"), CellRangeAddress.valueOf("A2:D2"));
     }
 
     @Test

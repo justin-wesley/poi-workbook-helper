@@ -200,6 +200,20 @@ public class ExtendedCellStyle {
             .build();
     }
 
+    /** The style of one of several merged cells next to each other, of which only the first one's content is shown. */
+    ExtendedCellStyle partOfMergedCells(boolean first, boolean last) {
+        ExtendedCellStyleBuilder b = first ? withoutBorders().toBuilder() : builder();
+        b.topBorderStyle(topBorderStyle).topBorderColor(topBorderColor)
+            .bottomBorderStyle(bottomBorderStyle).bottomBorderColor(bottomBorderColor);
+        if (first) {
+            b.leftBorderStyle(leftBorderStyle).leftBorderColor(leftBorderColor);
+        }
+        if (last) {
+            b.rightBorderStyle(rightBorderStyle).rightBorderColor(rightBorderColor);
+        }
+        return b.build();
+    }
+
     /** Without the differences that only matter for merging, so that styles that look the same are equal. */
     ExtendedCellStyle resolved() {
         return toBuilder()

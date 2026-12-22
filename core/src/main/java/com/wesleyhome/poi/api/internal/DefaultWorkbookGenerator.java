@@ -145,7 +145,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             sheets.values()
                 .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of())));
         } finally {
-            cellStyleManager.release(workbook);
+            cellStyleManager.finishWorkbook();
         }
         return workbook;
     }

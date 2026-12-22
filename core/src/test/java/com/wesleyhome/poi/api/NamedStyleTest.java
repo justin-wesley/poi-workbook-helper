@@ -9,12 +9,15 @@ import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
 import java.lang.ref.Reference;
@@ -310,6 +313,93 @@ class NamedStyleTest {
             assertThat(convertToCell(sheet, "A2").getCellStyle().getBorderTop()).isEqualTo(BorderStyle.THIN);
             assertThat(convertToCell(sheet, "B3").getCellStyle().getBorderBottom()).isEqualTo(BorderStyle.THIN);
         }
+    }
+
+    @Test
+    void doesNotKeepAWorkbookInMemoryThatItWasAppliedToAfterwards() throws InterruptedException {
+        SheetGenerator generator = sheetWith(styles -> styles.withBoldFont().as("bold"));
+        generator.nextCell();
+        WeakReference<Workbook> workbook = new WeakReference<>(styledAfterwards(generator));
+
+        for (int i = 0; i < 50 && workbook.get() != null; i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+
+        assertThat(workbook.get()).isNull();
+        Reference.reachabilityFence(generator);
+    }
+
+    private static Workbook styledAfterwards(SheetGenerator generator) {
+        Workbook workbook = generator.createWorkbook();
+        generator.cellStyler().applyCellStyle(convertToCell(workbook.getSheetAt(0), "A1"), "bold");
+        return workbook;
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void isCreatedOnceHoweverManyCellsLookLikeIt(WorkbookType type) throws IOException {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type);
+        generator.cellStyler().reset().withBoldFont().as("bold");
+        int before = numberOfStyles(generator);
+        generator.nextCell().usingStyle("bold");
+        generator.nextCell().usingStyles("bold", "unknown");
+        generator.nextCell().isBold();
+        generator.nextCell().isBold().withNoBackgroundColor();
+        generator.nextCell().isBold().withBackgroundColor(IndexedColors.RED).withNoBackgroundColor();
+
+        try (Workbook workbook = generator.createWorkbook()) {
+            Row row = workbook.getSheetAt(0).getRow(0);
+            assertThat(workbook.getNumCellStyles()).isEqualTo(before + 1);
+            assertThat(row).allSatisfy(cell ->
+                assertThat(cell.getCellStyle().getIndex()).isEqualTo(row.getCell(0).getCellStyle().getIndex()));
+
+            // The same style again, on a workbook that was created earlier.
+            generator.cellStyler().applyCellStyle(row.createCell(9), "bold");
+            generator.cellStyler().applyCellStyle(row.createCell(10), "bold");
+            assertThat(workbook.getNumCellStyles()).isEqualTo(before + 1);
+        }
+    }
+
+    private static int numberOfStyles(SheetGenerator generator) throws IOException {
+        try (Workbook workbook = generator.createWorkbook()) {
+            return workbook.getNumCellStyles();
+        }
+    }
+
+    @GeneratedParametersTest
+    void needsOnlyOneFontPropertyToChangeTheFont(boolean size) {
+        SheetGenerator generator = sheetWith(styles -> (size ? styles.withFontSize(20)
+            : styles.withFontColor(IndexedColors.RED)).as("font"));
+
+        Font font = font(style(generator, "font"));
+        assertThat(font.getFontHeightInPoints()).isEqualTo((short) (size ? 20 : 11));
+        assertThat(font.getColor() == IndexedColors.RED.getIndex()).isEqualTo(!size);
+    }
+
+    @Test
+    void losesItsBackgroundOnTheSameStyler() {
+        SheetGenerator generator = sheetWith(styles -> styles
+            .withBackgroundColor(IndexedColors.RED).withNoBackgroundColor().as("cleared")
+            .reset().withNoBackgroundColor().withBackgroundColor(IndexedColors.BLUE).as("colored")
+            .reset().withBackgroundColor(IndexedColors.GREEN).as("green"));
+
+        assertThat(style(generator, "cleared").getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+        assertThat(style(generator, "green", "cleared").getFillPattern()).isEqualTo(FillPatternType.NO_FILL);
+        assertThat(style(generator, "green", "colored").getFillForegroundColor())
+            .isEqualTo(IndexedColors.BLUE.getIndex());
+    }
+
+    @Test
+    void isNamedAfterTheStylesItContinuesFromUntilReset() {
+        CellStyler styler = WorkbookGenerator.createNewWorkbook().cellStyler().reset().withBoldFont().as("a");
+
+        assertThat(styler.name()).isEqualTo("a");
+        styler = styler.withItalicFont().as("b");
+        assertThat(styler.name()).isEqualTo("b_a");
+        assertThat(styler.withUnderline().as("c").name()).isEqualTo("c_b_a");
+        assertThat(styler.reset().as("d").name()).isEqualTo("d");
+        assertThat(styler.usingStyle("a").withUnderline().as("e").name()).isEqualTo("e_a");
     }
 
     @Test

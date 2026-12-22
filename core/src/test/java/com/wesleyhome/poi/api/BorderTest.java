@@ -5,6 +5,7 @@ import com.wesleyhome.test.jupiter.annotations.GenerationStrategy;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Sheet;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumMap;
@@ -68,6 +69,42 @@ class BorderTest {
             .containsOnly(BorderStyle.HAIR);
         assertThat(List.of(style.getTopBorderColor(), style.getBottomBorderColor(), style.getLeftBorderColor(),
             style.getRightBorderColor())).containsOnly(IndexedColors.RED.getIndex());
+    }
+
+    @GeneratedParametersTest
+    void goesAroundMergedCells(WorkbookType type, boolean innerCellTouched, boolean innerCellStyled) {
+        SheetGenerator generator = WorkbookGenerator.createSheet(type);
+        generator.cell("A1").mergeWithNextXCells(2)
+            .withTopBorder(BorderStyle.THIN, IndexedColors.RED)
+            .withBottomBorder(BorderStyle.THICK, IndexedColors.BLUE)
+            .withLeftBorder(BorderStyle.DASHED, IndexedColors.GREEN)
+            .withRightBorder(BorderStyle.DOUBLE, IndexedColors.ORANGE)
+            .withBackgroundColor(IndexedColors.YELLOW);
+        if (innerCellTouched) {
+            generator.cell("B1");
+            generator.cell("C1");
+        }
+        if (innerCellStyled) {
+            generator.cell("C1").withAllBorders(BorderStyle.HAIR, IndexedColors.PINK);
+        }
+
+        Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+        for (String name : List.of("A1", "B1", "C1")) {
+            CellStyle style = convertToCell(sheet, name).getCellStyle();
+            assertThat(style.getBorderTop()).isEqualTo(BorderStyle.THIN);
+            assertThat(style.getTopBorderColor()).isEqualTo(IndexedColors.RED.getIndex());
+            assertThat(style.getBorderBottom()).isEqualTo(BorderStyle.THICK);
+            assertThat(style.getBottomBorderColor()).isEqualTo(IndexedColors.BLUE.getIndex());
+        }
+        CellStyle first = convertToCell(sheet, "A1").getCellStyle();
+        CellStyle last = convertToCell(sheet, "C1").getCellStyle();
+        assertThat(first.getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
+        assertThat(first.getBorderLeft()).isEqualTo(BorderStyle.DASHED);
+        assertThat(first.getLeftBorderColor()).isEqualTo(IndexedColors.GREEN.getIndex());
+        assertThat(first.getBorderRight()).isEqualTo(BorderStyle.NONE);
+        assertThat(last.getBorderLeft()).isEqualTo(BorderStyle.NONE);
+        assertThat(last.getBorderRight()).isEqualTo(BorderStyle.DOUBLE);
+        assertThat(last.getRightBorderColor()).isEqualTo(IndexedColors.ORANGE.getIndex());
     }
 
     private static CellStyle styleOfA1(SheetGenerator generator) {

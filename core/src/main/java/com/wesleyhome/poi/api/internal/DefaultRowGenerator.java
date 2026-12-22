@@ -124,6 +124,16 @@ public class DefaultRowGenerator implements RowGenerator {
             row.setHeightInPoints(this.rowHeight);
         }
         cells.forEach((colNum, cellGen) -> cellGen.applyCell(row));
+        int lastMergedColumn = -1;
+        for (DefaultCellGenerator cell : cells.values()) {
+            if (cell.getCellsToMerge() > 0) {
+                if (cell.columnNum() <= lastMergedColumn) {
+                    throw new IllegalStateException(String.format("The merged cells on sheet '%s' that start at %s overlap others", sheet.getSheetName(), cell.cellAddress()));
+                }
+                cell.applyMerge(row);
+                lastMergedColumn = cell.columnNum() + cell.getCellsToMerge();
+            }
+        }
     }
 
     @Override
