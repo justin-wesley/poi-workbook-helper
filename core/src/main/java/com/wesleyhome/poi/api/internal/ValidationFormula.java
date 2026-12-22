@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.api.internal;
 
-import org.apache.poi.hssf.model.HSSFFormulaParser;
 import org.apache.poi.hssf.usermodel.HSSFEvaluationWorkbook;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.SpreadsheetVersion;
@@ -14,6 +13,7 @@ import org.apache.poi.ss.formula.ptg.IntersectionPtg;
 import org.apache.poi.ss.formula.ptg.Ptg;
 import org.apache.poi.ss.formula.ptg.Pxg;
 import org.apache.poi.ss.formula.ptg.Pxg3D;
+import org.apache.poi.ss.formula.ptg.RangePtg;
 import org.apache.poi.ss.formula.ptg.Ref3DPtg;
 import org.apache.poi.ss.formula.ptg.RefPtgBase;
 import org.apache.poi.ss.formula.ptg.UnionPtg;
@@ -28,21 +28,38 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/** A formula of a validation, for the top left cell of a range. POI writes it to an .xlsx file without reading it. */
+/** A formula of a validation, for the top left cell of a range. */
 record ValidationFormula(String formula, Sheet sheet, CellRangeAddress range) {
     /** What an .xls file has room for. */
     private static final int MAX_BYTES = 1800;
     private static final Pattern QUOTED = Pattern.compile("\"[^\"]*+\"|'[^']*+'");
 
-    /** Returns the formula that makes POI write this one, or throws an exception if Excel would not take it. */
+    /** Returns the text for an .xlsx file, which POI writes without reading it, or throws an exception if Excel would not take it. */
     String toWrite() {
+        parse(FormulaType.CELL);
+        refuse(FormulaLength.problemOf(formula));
+        return formula;
+    }
+
+    /**
+     * Returns the parts for an .xls file, or throws an exception if Excel would not take them. POI could make them of a text, but
+     * not of every one: it has no dollar signs for whole columns, and changes the corners of a range that goes over the edge.
+     */
+    Ptg[] toWriteInOldFormat(boolean list) {
+        Ptg[] parts = parse(list ? FormulaType.DATAVALIDATION_LIST : FormulaType.CELL);
+        refuse(FormulaLength.problemOf(parts, MAX_BYTES));
+        makeRelativeToRange(parts);
+        return parts;
+    }
+
+    private Ptg[] parse(FormulaType type) {
         Workbook workbook = sheet.getWorkbook();
         if (QUOTED.matcher(formula).replaceAll("").contains("[")) {
             throw invalid("refers to a table or another workbook, which Excel does not allow there. For a table, write INDIRECT(\"Table1[Name]\")");
         }
         Ptg[] parts;
         try {
-            parts = FormulaParser.parse(formula, parsingWorkbook(workbook), FormulaType.CELL, workbook.getSheetIndex(sheet));
+            parts = FormulaParser.parse(formula, parsingWorkbook(workbook), type, workbook.getSheetIndex(sheet));
         } catch (RuntimeException e) {
             // Not only FormulaParseException: a text of more than 255 characters, for one, throws something else.
             throw new IllegalArgumentException(message("cannot be read: " + e.getMessage()), e);
@@ -50,12 +67,7 @@ record ValidationFormula(String formula, Sheet sheet, CellRangeAddress range) {
         for (Ptg part : parts) {
             check(part, workbook);
         }
-        if (workbook instanceof HSSFWorkbook) {
-            refuse(FormulaLength.problemOf(parts, MAX_BYTES));
-            return relativeToRange(parts, (HSSFWorkbook) workbook);
-        }
-        refuse(FormulaLength.problemOf(formula));
-        return formula;
+        return parts;
     }
 
     private static FormulaParsingWorkbook parsingWorkbook(Workbook workbook) {
@@ -69,6 +81,10 @@ record ValidationFormula(String formula, Sheet sheet, CellRangeAddress range) {
         if (part instanceof UnionPtg || part instanceof IntersectionPtg || part instanceof ArrayPtg || part instanceof Pxg3D several && several.getLastSheetName() != null) {
             throw invalid("has several areas or sheets in one reference, or a fixed array, which Excel does not allow there");
         }
+        if (part instanceof RangePtg) {
+            throw invalid("has a range that ends in a function or another range, which Excel does not allow there. For one that grows, "
+                + "write OFFSET(Sheet1!$A$1,0,0,COUNTA(Sheet1!$A:$A),1)");
+        }
         if (part instanceof Pxg other && other.getSheetName() != null && workbook.getSheetIndex(other.getSheetName()) < 0
             || part instanceof Ref3DPtg cell && isMissing(cell.getExternSheetIndex(), workbook)
             || part instanceof Area3DPtg area && isMissing(area.getExternSheetIndex(), workbook)) {
@@ -81,19 +97,24 @@ record ValidationFormula(String formula, Sheet sheet, CellRangeAddress range) {
     }
 
     /** An .xls file has the distances from the top left cell here, for which POI takes the numbers of the rows and columns. */
-    private String relativeToRange(Ptg[] parts, HSSFWorkbook workbook) {
+    private void makeRelativeToRange(Ptg[] parts) {
         for (Ptg part : parts) {
             if (part instanceof RefPtgBase cell) {
                 cell.setRow(rowDistance(cell.getRow(), cell.isRowRelative()));
                 cell.setColumn(columnDistance(cell.getColumn(), cell.isColRelative()));
             } else if (part instanceof AreaPtgBase area) {
+                boolean allRows = area.getFirstRow() == 0 && area.getLastRow() == SpreadsheetVersion.EXCEL97.getLastRowIndex();
+                boolean allColumns = area.getFirstColumn() == 0 && area.getLastColumn() == SpreadsheetVersion.EXCEL97.getLastColumnIndex();
+                area.setFirstRowRelative(area.isFirstRowRelative() && !allRows);
+                area.setLastRowRelative(area.isLastRowRelative() && !allRows);
+                area.setFirstColRelative(area.isFirstColRelative() && !allColumns);
+                area.setLastColRelative(area.isLastColRelative() && !allColumns);
                 area.setFirstRow(rowDistance(area.getFirstRow(), area.isFirstRowRelative()));
                 area.setLastRow(rowDistance(area.getLastRow(), area.isLastRowRelative()));
                 area.setFirstColumn(columnDistance(area.getFirstColumn(), area.isFirstColRelative()));
                 area.setLastColumn(columnDistance(area.getLastColumn(), area.isLastColRelative()));
             }
         }
-        return HSSFFormulaParser.toFormulaString(workbook, parts);
     }
 
     private int rowDistance(int row, boolean relative) {

@@ -1,11 +1,14 @@
 package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.Validation;
+import org.apache.poi.hssf.record.DVRecord;
 import org.apache.poi.hssf.usermodel.HSSFSheet;
+import org.apache.poi.ss.formula.ptg.Ptg;
 import org.apache.poi.ss.usermodel.DataValidation;
 import org.apache.poi.ss.usermodel.DataValidation.ErrorStyle;
 import org.apache.poi.ss.usermodel.DataValidationConstraint;
 import org.apache.poi.ss.usermodel.DataValidationConstraint.OperatorType;
+import org.apache.poi.ss.usermodel.DataValidationConstraint.ValidationType;
 import org.apache.poi.ss.usermodel.DataValidationHelper;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -42,6 +45,8 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
     }
 
     record Message(String title, String text) {
+        static final Message NONE = new Message("", "");
+
         static Message of(String title, String text) {
             Objects.requireNonNull(text, "message");
             checkLength("title", title == null ? "" : title, MAX_TITLE_LENGTH);
@@ -66,6 +71,7 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
         }
     }
 
+    /** Only for an .xlsx file as a rule. */
     private record Formula(String formula, boolean list) implements Rule {
         @Override
         public DataValidationConstraint in(Sheet sheet, CellRangeAddress range) {
@@ -261,8 +267,13 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
     }
 
     void applyTo(Sheet sheet, CellRangeAddress range) {
-        DataValidation validation = sheet.getDataValidationHelper().createValidation(rule.in(sheet, range),
-            new CellRangeAddressList(range.getFirstRow(), range.getLastRow(), range.getFirstColumn(), range.getLastColumn()));
+        CellRangeAddressList cells = new CellRangeAddressList(range.getFirstRow(), range.getLastRow(), range.getFirstColumn(), range.getLastColumn());
+        if (sheet instanceof HSSFSheet oldSheet && rule instanceof Formula formula) {
+            oldSheet.getSheet().getOrCreateDataValidityTable().addDataValidation(
+                toOldRecord(formula.list(), new ValidationFormula(formula.formula(), sheet, range).toWriteInOldFormat(formula.list()), cells));
+            return;
+        }
+        DataValidation validation = sheet.getDataValidationHelper().createValidation(rule.in(sheet, range), cells);
         validation.setShowErrorBox(true);
         validation.setErrorStyle(warning ? ErrorStyle.WARNING : ErrorStyle.STOP);
         validation.setEmptyCellAllowed(blanksAllowed);
@@ -274,5 +285,13 @@ public record DefaultValidation(Rule rule, Message error, boolean warning, Messa
             validation.createPromptBox(prompt.title(), prompt.text());
         }
         sheet.addValidationData(validation);
+    }
+
+    private DVRecord toOldRecord(boolean list, Ptg[] formula, CellRangeAddressList cells) {
+        Message shownError = Objects.requireNonNullElse(error, Message.NONE);
+        Message shownPrompt = Objects.requireNonNullElse(prompt, Message.NONE);
+        return new DVRecord(list ? ValidationType.LIST : ValidationType.FORMULA, OperatorType.IGNORED, warning ? ErrorStyle.WARNING : ErrorStyle.STOP,
+            blanksAllowed, false, false, prompt != null, shownPrompt.title(), shownPrompt.text(), true, shownError.title(), shownError.text(),
+            formula, Ptg.EMPTY_PTG_ARRAY, cells);
     }
 }

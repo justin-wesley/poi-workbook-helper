@@ -2,7 +2,10 @@ package com.wesleyhome.poi.api;
 
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import com.wesleyhome.test.jupiter.annotations.StringSource;
+import org.apache.poi.hssf.record.DVRecord;
 import org.apache.poi.hssf.usermodel.DVConstraint;
+import org.apache.poi.hssf.usermodel.HSSFSheet;
+import org.apache.poi.ss.formula.ptg.AreaPtgBase;
 import org.apache.poi.ss.usermodel.DataValidation;
 import org.apache.poi.ss.usermodel.DataValidation.ErrorStyle;
 import org.apache.poi.ss.usermodel.DataValidationConstraint;
@@ -10,6 +13,8 @@ import org.apache.poi.ss.usermodel.DataValidationConstraint.OperatorType;
 import org.apache.poi.ss.usermodel.DataValidationConstraint.ValidationType;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,6 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Supplier;
@@ -227,7 +233,7 @@ class ValidationTest {
         "D2>0                       | A1>0",
         "E5=$A$1                    | B4=$A$1",
         "A1=1                       | IT65536=1",
-        "COUNTIF(D$2:D2,D2)=1       | COUNTIF(A1:A$2,A1)=1",
+        "COUNTIF(D$2:D2,D2)=1       | COUNTIF(A$2:A1,A1)=1",
         "SUM($A2:$B4)>0             | SUM($A1:$B3)>0",
         "SUM(D:E)>0                 | SUM(A:B)>0",
         "SUM($2:$3)>0               | SUM($A$2:$IV$3)>0",
@@ -245,8 +251,84 @@ class ValidationTest {
         }
     }
 
+    /** What an .xls file has for AR5:AS20 is seen from its first cell and from AS8, as in an .xlsx file. */
+    @ParameterizedTest
+    @CsvSource({
+        "$A:$A,          A1:A65536,  A1:A65536",
+        "A:A,            A1:A65536,  B1:B65536",
+        "$A:B,           A1:B65536,  A1:C65536",
+        "A:$C,           A1:C65536,  B1:C65536",
+        "$3:$3,          A3:IV3,     A3:IV3",
+        "3:4,            A3:IV4,     A6:IV7",
+        "$3:4,           A3:IV4,     A3:IV7",
+        "3:$9,           A3:IV9,     A6:IV9",
+        "$A$1:$A$65536,  A1:A65536,  A1:A65536",
+        "A$1:A$65536,    A1:A65536,  B1:B65536",
+        "$A1:$A65536,    A1:A65536,  A1:A65536",
+        "$A$1:$IV$2,     A1:IV2,     A1:IV2",
+        "$A$2:$A$65536,  A2:A65536,  A2:A65536",
+        "$A$1:$A$65535,  A1:A65535,  A1:A65535",
+        "$B$1:$IV$1,     B1:IV1,     B1:IV1",
+        "$A$1:$IU$1,     A1:IU1,     A1:IU1",
+        "A$2:$B9,        A2:B9,      B2:B12"
+    })
+    void refersToWholeColumnsAndRowsInAnOldFile(String range, String first, String other) {
+        for (String sheetName : List.of("", "Later!")) {
+            for (Validation validation : List.of(Validation.listFrom(sheetName + range), Validation.formula("SUM(" + sheetName + range + ")>0"))) {
+                WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook(WorkbookType.EXCEL_BIN);
+                SheetGenerator sheet = workbook.sheet("Data").withValidation("AR5:AS20", validation);
+                workbook.sheet("Later");
+                List<DVRecord> records = new ArrayList<>();
+                ((HSSFSheet) saveAndReopen(sheet.createWorkbook()).getSheet("Data")).getSheet().getOrCreateDataValidityTable().visitContainedRecords(part -> {
+                    if (part instanceof DVRecord) {
+                        records.add((DVRecord) part);
+                    }
+                });
+
+                AreaPtgBase area = Stream.of(records.get(0).getFormula1()).filter(AreaPtgBase.class::isInstance).map(AreaPtgBase.class::cast).findFirst().orElseThrow();
+                assertThat(seenFrom("AR5", area)).isEqualTo(first);
+                assertThat(seenFrom("AS8", area)).isEqualTo(other);
+            }
+        }
+    }
+
+    private static String seenFrom(String cellName, AreaPtgBase area) {
+        CellReference cell = new CellReference(cellName);
+        return new CellReference((area.getFirstRow() + (area.isFirstRowRelative() ? cell.getRow() : 0)) % 65536,
+            (area.getFirstColumn() + (area.isFirstColRelative() ? cell.getCol() : 0)) % 256).formatAsString()
+            + ":" + new CellReference((area.getLastRow() + (area.isLastRowRelative() ? cell.getRow() : 0)) % 65536,
+            (area.getLastColumn() + (area.isLastColRelative() ? cell.getCol() : 0)) % 256).formatAsString();
+    }
+
+    @GeneratedParametersTest
+    void saysTheSameWithAFormula(WorkbookType type, boolean list, boolean withTexts) {
+        Validation validation = list ? Validation.listFrom("$A$1:$A$3") : Validation.formula("D2>0");
+        DataValidation written = written(type, withTexts ? validation.withError("Title", "Message").withPrompt(null, "Prompt").asWarning().refusingBlanks() : validation);
+
+        assertThat(written.getValidationConstraint().getValidationType()).isEqualTo(list ? ValidationType.LIST : ValidationType.FORMULA);
+        assertThat(written.getRegions().getCellRangeAddresses()).containsExactly(CellRangeAddress.valueOf("D2:D10"));
+        assertThat(written.getShowErrorBox()).isTrue();
+        assertThat(written.getErrorStyle()).isEqualTo(withTexts ? ErrorStyle.WARNING : ErrorStyle.STOP);
+        assertThat(written.getEmptyCellAllowed()).isEqualTo(!withTexts);
+        assertThat(written.getShowPromptBox()).isEqualTo(withTexts);
+        if (type == WorkbookType.EXCEL_BIN) {
+            assertThat(written.getSuppressDropDownArrow()).isFalse();
+        }
+        if (withTexts) {
+            assertThat(written.getErrorBoxTitle()).isEqualTo("Title");
+            assertThat(written.getErrorBoxText()).isEqualTo("Message");
+            assertThat(written.getPromptBoxTitle()).isNullOrEmpty();
+            assertThat(written.getPromptBoxText()).isEqualTo("Prompt");
+        } else {
+            assertThat(written.getErrorBoxText()).isNullOrEmpty();
+            assertThat(written.getPromptBoxText()).isNullOrEmpty();
+        }
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
+        "$A$1:INDEX($A$1:$A$9,3)       | has a range that ends in a function or another range, which Excel does not allow there. For one that grows, write OFFSET(Sheet1!$A$1,0,0,COUNTA(Sheet1!$A:$A),1)",
+        "SUM($A$1:OFFSET($A$1,2,0))    | has a range that ends in a function or another range",
         "SUM(                     | cannot be read: ",
         "Unknown                  | cannot be read: ",
         "Sales[Region]            | refers to a table or another workbook, which Excel does not allow there. For a table, write INDIRECT(\"Table1[Name]\")",
@@ -318,6 +400,15 @@ class ValidationTest {
         SheetGenerator sheet = WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN);
 
         assertThatIllegalArgumentException().isThrownBy(() -> sheet.withValidation(range, Validation.list("a"))).withMessageContaining(range);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"EXCEL_BIN, B1:B65536", "EXCEL_OPEN, B1:B1048576", "EXCEL_STREAM, B1:B1048576"})
+    void coversAWholeColumn(WorkbookType type, String range) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type).withValidation(range, Validation.list("a"));
+
+        assertThat(validationsOf(sheet, "Sheet1").get(0).getRegions().getCellRangeAddresses()).containsExactly(CellRangeAddress.valueOf(range));
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.withValidation("C:C", Validation.list("a"))).withMessageContaining("C:C");
     }
 
     @Test

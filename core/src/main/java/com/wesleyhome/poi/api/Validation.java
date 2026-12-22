@@ -20,8 +20,11 @@ import java.util.stream.Stream;
  * A formula can start with an equals sign, and is written as for the top left cell of the range: for {@code B2:B100},
  * {@code B2} is each cell itself, and {@code $A$2} always the same cell. It can refer to other sheets, added before or
  * after this one. Excel does not allow references to tables here, but {@code INDIRECT("Sales[Region]")} does the same.
- * It does not allow several areas such as {@code (A1,C1)} or fixed arrays such as {@code {1,2}} either. A formula with a mistake makes
- * {@code createWorkbook()} fail.
+ * It does not allow several areas such as {@code (A1,C1)}, ranges that end in a function such as {@code A1:INDEX(...)}, or fixed
+ * arrays such as {@code {1,2}} either. A formula with a mistake makes {@code createWorkbook()} fail.
+ * <p>
+ * {@code LET}, {@code @A1} and, in an {@code .xlsx} file, references to several sheets such as {@code Jan:Mar!A1} are refused as well.
+ * {@code IFERROR}, {@code COUNTIFS} and other functions that are newer than {@code .xls} files do not work there, as in cells.
  * <p>
  * This interface is not meant to be implemented elsewhere.
  */
