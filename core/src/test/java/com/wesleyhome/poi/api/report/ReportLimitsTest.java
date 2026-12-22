@@ -9,7 +9,7 @@ import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.report.CodedColumn.CodedReport;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import com.wesleyhome.test.jupiter.annotations.number.IntSource;
 import org.apache.poi.xssf.usermodel.XSSFSheet;

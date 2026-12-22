@@ -1,8 +1,10 @@
 package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.*;
-import com.wesleyhome.poi.api.TableTotals.Total;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
+import com.wesleyhome.poi.api.TotalsRowFunction;
+import org.apache.poi.ss.SpreadsheetVersion;
+import org.apache.poi.ss.formula.FormulaParseException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -21,12 +23,11 @@ import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTTableColumn;
 import org.openxmlformats.schemas.spreadsheetml.x2006.main.STTotalsRowFunction;
 
 import java.util.*;
-import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 public class DefaultSheetGenerator implements SheetGenerator {
     /** Excel refuses to open a file with more links on one sheet. */
     private static final int MAX_HYPERLINKS = 65_530;
-    private static final Pattern SPECIAL_IN_REFERENCE = Pattern.compile("[\\[\\]#']");
     /** The default of {@link com.wesleyhome.poi.api.report.annotations.Report#tableStyle()} as well. */
     private static final TableStyle DEFAULT_TABLE_STYLE = TableStyle.TABLE_STYLE_MEDIUM_6;
     private final DefaultWorkbookGenerator workbookGenerator;
@@ -40,7 +41,13 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private boolean autosizeAll;
     private final Set<Integer> hiddenColumns = new TreeSet<>();
     private final List<Table> tables = new ArrayList<>();
+    private final List<Band> bands = new ArrayList<>();
     private int hyperlinkCount;
+    /** Of the workbook that is being written. */
+    private WrittenTables writtenTables;
+
+    private record Band(CellRangeAddress range, DefaultBanding banding) {
+    }
 
     DefaultSheetGenerator(DefaultWorkbookGenerator workbookGenerator, String givenName) {
         this.workbookGenerator = workbookGenerator;
@@ -104,19 +111,24 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     void addTable(Table table) {
         CellRangeAddress range = table.range();
-        List<String> headers = new ArrayList<>();
-        for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
-            DefaultCellGenerator header = existingCell(range.getFirstRow(), column);
-            headers.add(header == null ? "" : header.text());
-        }
         SortedMap<Integer, Total> totals = new TreeMap<>();
-        table.configuration().getTotals().resolve(headers)
+        List<String> headers = headersOf(table);
+        ((DefaultTableTotals) table.configuration().getTotals()).resolve(headers)
             .forEach((position, total) -> totals.put(range.getFirstColumn() + position, total));
         if (totals.isEmpty()) {
             tables.add(table);
             return;
         }
         checkHasData(table);
+        int lastRow = version().getLastRowIndex();
+        if (range.getLastRow() == lastRow) {
+            throw invalidTable(table, String.format("needs a row below it for its totals, but row %d is the last one", lastRow + 1));
+        }
+        if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
+            totals.forEach((column, total) -> Optional.ofNullable(total.label()).flatMap(TableHeaderRules::problemOfLabel).ifPresent(problem -> {
+                throw invalidTable(table, String.format("cannot have the label below '%s', which %s", headers.get(column - range.getFirstColumn()), problem));
+            }));
+        }
         TotalsRow totalsRow = new TotalsRow(range.getLastRow() + 1, totals);
         for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
             DefaultCellGenerator below = existingCell(totalsRow.rowNum(), column);
@@ -136,6 +148,24 @@ public class DefaultSheetGenerator implements SheetGenerator {
             }
         });
         tables.add(table.withTotals(totalsRow));
+    }
+
+    List<Table> tables() {
+        return tables;
+    }
+
+    /** Returns the table with this cell, also in its totals row, or null. */
+    Table tableAt(int rowNum, int columnNum) {
+        return tables.stream().filter(table -> table.rangeWithTotals().isInRange(rowNum, columnNum)).findFirst().orElse(null);
+    }
+
+    List<String> headersOf(Table table) {
+        List<String> headers = new ArrayList<>();
+        for (int column = table.range().getFirstColumn(); column <= table.range().getLastColumn(); column++) {
+            DefaultCellGenerator header = existingCell(table.range().getFirstRow(), column);
+            headers.add(header == null ? "" : header.text());
+        }
+        return headers;
     }
 
     /** Returns the cell, or null if it was not created yet. */
@@ -214,6 +244,38 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
     @Override
+    public SheetGenerator withBanding(String range, Banding banding) {
+        CellRangeAddress cells = parseRange(range);
+        SpreadsheetVersion version = version();
+        if (cells.getLastRow() > version.getLastRowIndex() || cells.getLastColumn() > version.getLastColumnIndex()) {
+            throw new IllegalArgumentException(String.format("The range %s is larger than a sheet of %s, which ends at %s", range, getWorkbookType(),
+                new CellAddress(version.getLastRowIndex(), version.getLastColumnIndex())));
+        }
+        DefaultBanding given = (DefaultBanding) banding;
+        bands.add(new Band(given.withoutHeaders(cells), given));
+        return this;
+    }
+
+    private static CellRangeAddress parseRange(String range) {
+        String[] corners = range.split(":", -1);
+        try {
+            CellAddress first = CellNameHelper.parse(corners[0]);
+            CellAddress last = CellNameHelper.parse(corners[corners.length - 1]);
+            if (corners.length <= 2) {
+                return new CellRangeAddress(Math.min(first.getRow(), last.getRow()), Math.max(first.getRow(), last.getRow()),
+                    Math.min(first.getColumn(), last.getColumn()), Math.max(first.getColumn(), last.getColumn()));
+            }
+        } catch (IllegalArgumentException e) {
+            // The message below shows the whole range.
+        }
+        throw new IllegalArgumentException(String.format("'%s' is not a range such as A2:D20", range));
+    }
+
+    private SpreadsheetVersion version() {
+        return getWorkbookType() == WorkbookType.EXCEL_BIN ? SpreadsheetVersion.EXCEL97 : SpreadsheetVersion.EXCEL2007;
+    }
+
+    @Override
     public SheetGenerator hide(int columnNum) {
         this.hiddenColumns.add(columnNum);
         return this;
@@ -253,7 +315,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
 
-    void applySheet(Workbook workbook) {
+    void applySheet(Workbook workbook, WrittenTables writtenTables) {
+        this.writtenTables = writtenTables;
         Sheet sheet = workbook.createSheet(this.sheetName);
         hyperlinkCount = 0;
         ColumnSizer columnSizer = new ColumnSizer(columnsToAutosize());
@@ -267,10 +330,26 @@ public class DefaultSheetGenerator implements SheetGenerator {
             row.measure(written, columnSizer);
         }
         columnSizer.apply(sheet);
+        bands.forEach(band -> band.banding().applyTo(sheet, band.range()));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
         if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
             tables.forEach(table -> createTable((XSSFSheet) sheet, table));
         }
+    }
+
+    void applyFormula(Cell cell, DefaultCellGenerator generator) {
+        Optional<TableFormula> tableFormula = TableFormula.of(generator.text(), generator, writtenTables);
+        if (tableFormula.isEmpty()) {
+            cell.setCellFormula(generator.text());
+            return;
+        }
+        try {
+            cell.setCellFormula(tableFormula.get().withoutRefs());
+        } catch (FormulaParseException e) {
+            throw new IllegalArgumentException(String.format("The formula '%s' in cell %s on sheet '%s' cannot be read", generator.text(),
+                generator.cellAddress(), sheetName), e);
+        }
+        setFormula((XSSFCell) cell, tableFormula.get().written());
     }
 
     /** Shows a total like the last value of its column, unless it is not a value of the same kind. */
@@ -354,11 +433,13 @@ public class DefaultSheetGenerator implements SheetGenerator {
         XSSFTable written = sheet.createTable(sheet.getWorkbook().getCreationHelper().createAreaReference(
             new CellReference(range.getFirstRow(), range.getFirstColumn()), new CellReference(range.getLastRow(), range.getLastColumn())));
         written.getCTTable().addNewAutoFilter().setRef(table.range().formatAsString());
-        written.setName(table.name());
-        written.setDisplayName(table.name());
+        String name = writtenTables.get(table).name();
+        written.setName(name);
+        written.setDisplayName(name);
+        writeCalculatedColumns(written, table);
         if (table.totals() != null) {
             checkTotals(table);
-            writeTotals(written, table);
+            writeTotals(written, table, name);
         }
         TableStyle tableStyle = Objects.requireNonNullElse(table.configuration().getTableStyle(), DEFAULT_TABLE_STYLE);
         written.setStyleName(tableStyle.toString());
@@ -373,8 +454,30 @@ public class DefaultSheetGenerator implements SheetGenerator {
         style.setLastColumn(false);
     }
 
+    /** Lets Excel fill a column in new rows, if every row has the same formula for it that refers to a table. */
+    private void writeCalculatedColumns(XSSFTable written, Table table) {
+        CellRangeAddress range = table.range();
+        for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
+            DefaultCellGenerator first = existingCell(range.getFirstRow() + 1, column);
+            if (first == null || !first.contains(first.text(), true)) {
+                continue;
+            }
+            Optional<TableFormula> formula = TableFormula.of(first.text(), first, writtenTables);
+            if (formula.isPresent() && !formula.get().relative() && hasFormulaInEveryRow(table, column, first.text())) {
+                written.getCTTable().getTableColumns().getTableColumnArray(column - range.getFirstColumn())
+                    .addNewCalculatedColumnFormula().setStringValue(formula.get().written());
+            }
+        }
+    }
+
+    private boolean hasFormulaInEveryRow(Table table, int column, String formula) {
+        return IntStream.rangeClosed(table.range().getFirstRow() + 1, table.range().getLastRow())
+            .mapToObj(rowNum -> existingCell(rowNum, column))
+            .allMatch(cell -> cell != null && cell.contains(formula, true));
+    }
+
     /** Tells the table what its totals row shows, and lets the formulas refer to the table as Excel does. */
-    private static void writeTotals(XSSFTable written, Table table) {
+    private static void writeTotals(XSSFTable written, Table table, String name) {
         written.getCTTable().setTotalsRowCount(1);
         int firstColumn = table.range().getFirstColumn();
         Row row = written.getXSSFSheet().getRow(table.totals().rowNum());
@@ -384,12 +487,13 @@ public class DefaultSheetGenerator implements SheetGenerator {
                 description.setTotalsRowLabel(total.label());
             } else if (total.formula() != null) {
                 description.setTotalsRowFunction(STTotalsRowFunction.CUSTOM);
-                description.addNewTotalsRowFormula().setStringValue(total.formula());
-            } else {
+                description.addNewTotalsRowFormula().setStringValue(row.getCell(column).getCellFormula());
+            } else if (row.getCell(column).getCellType() == CellType.FORMULA) {
+                // Blank if there is nothing to calculate.
                 description.setTotalsRowFunction(TotalsRowFunctions.toFileFormat(total.function()));
                 String header = written.getColumns().get(column - firstColumn).getName();
                 setFormula((XSSFCell) row.getCell(column), TotalsRowFunctions.toFormula(total.function(),
-                    table.name() + "[" + SPECIAL_IN_REFERENCE.matcher(header).replaceAll("'$0") + "]"));
+                    TableFormula.referenceTo(name, header)));
             }
         });
     }

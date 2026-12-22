@@ -4,7 +4,7 @@ import com.wesleyhome.poi.api.report.ColumnType;
 import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 
 import java.time.Duration;
 import java.time.LocalDate;

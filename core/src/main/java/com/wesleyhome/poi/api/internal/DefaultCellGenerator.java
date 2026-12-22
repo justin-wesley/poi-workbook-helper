@@ -344,7 +344,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
                     cell.setCellValue(((Number) cellValue).doubleValue());
                     break;
                 case FORMULA:
-                    cell.setCellFormula(this.cellValue.toString());
+                    ((DefaultSheetGenerator) sheet()).applyFormula(cell, this);
                     break;
                 case BOOLEAN:
                     cell.setCellValue((Boolean) cellValue);

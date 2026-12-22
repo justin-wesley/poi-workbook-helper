@@ -1,6 +1,6 @@
 package com.wesleyhome.poi.api.internal;
 
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 

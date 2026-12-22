@@ -7,7 +7,7 @@ import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.WorkbookType;
 import com.wesleyhome.poi.api.internal.ColumnSizer.TextWidths;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFSheet;

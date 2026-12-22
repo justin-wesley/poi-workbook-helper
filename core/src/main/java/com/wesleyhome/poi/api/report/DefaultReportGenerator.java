@@ -4,8 +4,9 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableConfiguration;
-import com.wesleyhome.poi.api.TableTotals.Total;
 import com.wesleyhome.poi.api.WorkbookType;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.internal.SheetNames;
 import org.apache.poi.ss.SpreadsheetVersion;
@@ -38,7 +39,7 @@ final class DefaultReportGenerator implements ReportGenerator {
         TableConfiguration tableConfiguration = reportConfiguration instanceof AnnotatedReportConfiguration<T> annotated
             ? annotated.tableConfigurationWithTotals()
             : Objects.requireNonNull(reportConfiguration.getTableConfiguration(), "tableConfiguration");
-        Collection<Total> totals = tableConfiguration.getTotals().resolve(List.copyOf(headers.values())).values();
+        Collection<Total> totals = ((DefaultTableTotals) tableConfiguration.getTotals()).resolve(List.copyOf(headers.values())).values();
 
         String comparableName = SheetNames.toComparable(sheetName);
         String usedSheetName = sheetNames.get(comparableName);

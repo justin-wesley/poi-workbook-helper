@@ -9,6 +9,9 @@ import java.util.regex.Pattern;
 /** What Excel demands of the headers of a table. It does not open a file with a table that breaks one of these rules. */
 public final class TableHeaderRules {
     private static final int MAX_LENGTH = 255;
+    /** Found by trying, because it is not documented. A cell could hold twice as much. */
+    private static final int MAX_LABEL_LENGTH = 16_381;
+    private static final String REFUSED = "has a character that Excel does not allow";
     /** A surrogate matches only without its other half, because the pattern looks at whole characters. */
     private static final Pattern REFUSED_CHARACTER = Pattern.compile("[\\x00-\\x1F\\uD800-\\uDFFF\\uFFFE\\uFFFF&&[^\\t\\n\\r]]");
     /** How the file format writes characters that XML does not allow, which it reads back in any text. */
@@ -25,14 +28,26 @@ public final class TableHeaderRules {
     private TableHeaderRules() {
     }
 
+    /** Says what is wrong with the label of a totals row, as the end of a sentence about it. */
+    public static Optional<String> problemOfLabel(String label) {
+        if (label.length() > MAX_LABEL_LENGTH) {
+            return Optional.of(tooLong(MAX_LABEL_LENGTH));
+        }
+        return REFUSED_CHARACTER.matcher(label).find() ? Optional.of(REFUSED) : Optional.empty();
+    }
+
+    private static String tooLong(int maxLength) {
+        return "has more than " + maxLength + " characters";
+    }
+
     /** Says what is wrong with the header on its own, as the end of a sentence about it. */
     public static Optional<String> problemOf(String header) {
         if (header.length() > MAX_LENGTH) {
-            return Optional.of("has more than " + MAX_LENGTH + " characters");
+            return Optional.of(tooLong(MAX_LENGTH));
         }
         String text = decode(header);
         if (REFUSED_CHARACTER.matcher(header).find() || REFUSED_CHARACTER.matcher(text).find()) {
-            return Optional.of("has a character that Excel does not allow");
+            return Optional.of(REFUSED);
         }
         // POI decodes the header to name the table's column, and Excel decodes that name again, so it differs from the cell.
         if (ESCAPED_CHARACTER.matcher(text).find()) {
@@ -41,7 +56,7 @@ public final class TableHeaderRules {
         return Optional.empty();
     }
 
-    private static String decode(String header) {
+    static String decode(String header) {
         return ESCAPED_CHARACTER.matcher(header)
             .replaceAll(escaped -> Matcher.quoteReplacement(String.valueOf((char) Integer.parseInt(escaped.group(1), 16))));
     }

@@ -69,6 +69,11 @@ Most calls compile unchanged. These do not:
   cell.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
   ```
 
+- **The totals functions of a table are written.** In 1.6, a list of functions in `DefaultTableConfiguration` had no
+  effect. In 2.0 it adds a totals row below the table, so the next row is one further down, and it throws if there is
+  something below the table already or if there are more functions than columns. Leave the list out for no totals row.
+- **`getTotals()` replaces `getTotalRowFunctions()`** in a `TableConfiguration` of your own. Overriding the old one has
+  no effect, as in 1.6. Return `TableTotals.of(functions)` for a function per column.
 - **`null` as a color** is ambiguous, because colors can also be an `RgbColor`. Leave the call out if it did nothing, or
   write for example `withTopBorder(BorderStyle.THIN, (IndexedColors) null)` for a line in the default color.
 
@@ -173,8 +178,7 @@ These throw in `applyReport(...)`, before anything of the report is written.
 - **A text of more than 32,767 characters.** `create()` used to throw for these, without naming the property and the
   record.
 - **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Those with a `[` are only checked by
-  `createWorkbook()`, because the table that they refer to may be added later. It has to be on an earlier sheet: POI cannot
-  read a reference to the report's own table, or to another one on the same or a later sheet.
+  `createWorkbook()`, because the table that they refer to may be added later.
 - **A title or description style that does not exist** in the report. See [Named styles](#named-styles-belong-to-one-workbook).
 - **More records than there are rows** below the header in Excel, which has 1,048,576.
 - **A `totalFunction` that needs numbers on a column of texts, links, booleans or ZIP codes**, and `SUM` on dates.

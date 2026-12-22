@@ -13,6 +13,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFCellStyle;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFColor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -89,7 +90,8 @@ class RgbColorTest {
 
     /** The nearest of the 56 colors that the old format has. */
     @ParameterizedTest
-    @CsvSource({"#1F4E79, 003366", "#FF0000, FF0000", "#FE0101, FF0000", "#FEFEFE, FFFFFF", "#010101, 000000", "#FFC000, FFCC00"})
+    @CsvSource({"#1F4E79, 003366", "#FF0000, FF0000", "#FE0101, FF0000", "#FEFEFE, FFFFFF", "#010101, 000000", "#FFC000, FFCC00",
+        "#00B050, 339966", "#C00000, 800000", "#A00050, 800080", "#5B9BD5, 33CCCC"})
     void becomesTheNearestColorInAnXlsFile(String color, String written) {
         SheetGenerator generator = WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN);
         RgbColor rgb = RgbColor.of(color);
@@ -103,6 +105,20 @@ class RgbColorTest {
             short[] triplet = workbook.getCustomPalette().getColor(index).getTriplet();
             assertThat(String.format("%02X%02X%02X", triplet[0], triplet[1], triplet[2])).isEqualTo(written);
         }
+    }
+
+    /** POI compares every new fill with all others, so another one for each step would take a multiple of the time. */
+    @Test
+    void addsOneFillForEachBackground() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        for (int i = 0; i < 100; i++) {
+            generator.nextCell().withBackgroundColor(RgbColor.of(i));
+        }
+
+        XSSFWorkbook workbook = (XSSFWorkbook) generator.createWorkbook();
+
+        // Two of these are in every file, and one is solid without a color.
+        assertThat(workbook.getStylesSource().getFills()).hasSize(103);
     }
 
     @ParameterizedTest

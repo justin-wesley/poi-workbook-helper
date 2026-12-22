@@ -1,7 +1,11 @@
 package com.wesleyhome.poi.examples;
 
+import com.wesleyhome.poi.api.Banding;
 import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.RgbColor;
+import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
+import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.List;
@@ -41,6 +45,19 @@ final class LayoutExamples {
             .nextRow().nextCell().havingValue("Santa Cruz de Tenerife")
             .nextCell().havingValue("Spain")
             .nextCell().havingValue("This column is narrow, so its text wraps").cellWidth(15).withWrappedText()
+            .createWorkbook();
+    }
+
+    /** Colors rows in turn that are not a table. The colors stay in turn when Excel sorts or inserts rows. */
+    static Workbook banding() {
+        List<List<Object>> temperatures = List.of(List.of("Oslo", -4, 21), List.of("Rome", 8, 31), List.of("Cairo", 14, 35), List.of("Lima", 23, 17));
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Banding");
+        sheet.nextRow().generateCells(List.of("City", "January", "July"), (cell, header) -> cell.havingValue(header).withBoldFont())
+            .nextRow().generateRows(temperatures, (row, city) -> row.generateCells(city, CellGenerator::havingValue));
+        return sheet
+            .withBanding("A1:C5", Banding.rows(RgbColor.of("#DDEBF7")).skippingHeaderRows(1))
+            // Two colors, from column to column.
+            .withBanding("E1:H5", Banding.columns(IndexedColors.LIGHT_YELLOW, IndexedColors.LIGHT_GREEN))
             .createWorkbook();
     }
 

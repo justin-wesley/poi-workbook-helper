@@ -5,7 +5,7 @@ import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.apache.poi.ss.util.CellReference;
 
 import java.util.List;

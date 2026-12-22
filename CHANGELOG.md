@@ -38,6 +38,8 @@ covers these with examples, for code written for 1.6.
 - **`TableConfiguration` and `DefaultTableConfiguration` moved** to `com.wesleyhome.poi.api`, and `Hyperlink` is the
   record `Link` there. `DefaultTableConfiguration` is a record without a builder (#7).
 - **`CellStyler` lost `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`**, and `ExtendedCellStyle` is gone (#7).
+- **Functions in a `DefaultTableConfiguration` add a totals row** below the table. They had no effect, and neither has
+  an overridden `getTotalRowFunctions()`, which `getTotals()` replaces.
 - **Font sizes that Excel does not open throw**, which are those below 1 and above 409 (#7).
 - **`withSheetName` renames the sheet**, so that `sheet(name)` finds it by the new name only (#7).
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
@@ -59,6 +61,9 @@ covers these with examples, for code written for 1.6.
 
 ### Added
 
+- Names for tables, such as `new DefaultTableConfiguration(style).withName("Sales")`, and formulas that refer to tables, such as
+  `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table.
+- Banding of ranges that are not tables, such as `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))`.
 - Totals rows of tables, with labels, functions and formulas for columns by header or position, such as
   `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`.
 - Totals rows of reports: `totalFunction` of `@ReportColumn` had no effect before, and `totalsLabel` of `@Report` sets the

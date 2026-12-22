@@ -1,8 +1,9 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.Link;
-import com.wesleyhome.poi.api.TableTotals.Total;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
+import com.wesleyhome.poi.api.internal.TableHeaderRules;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.formula.FormulaParser;
 import org.apache.poi.ss.formula.FormulaType;
@@ -67,8 +68,8 @@ final class RecordReader<T> {
     void checkTotals(Collection<Total> totals) {
         for (Total total : totals) {
             String problem = null;
-            if (total.label() != null && total.label().length() > MAX_TEXT_LENGTH) {
-                problem = tooLong(total.label().length());
+            if (total.label() != null) {
+                problem = TableHeaderRules.problemOfLabel(total.label()).map(text -> "has a label that " + text).orElse(null);
             } else if (total.formula() != null) {
                 problem = problemOfFormula(total.formula());
             }

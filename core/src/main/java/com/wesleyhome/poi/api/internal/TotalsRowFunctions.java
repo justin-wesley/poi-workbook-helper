@@ -1,6 +1,6 @@
 package com.wesleyhome.poi.api.internal;
 
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.openxmlformats.schemas.spreadsheetml.x2006.main.STTotalsRowFunction;
 
 /** Translates the functions of a totals row to those of the file format and of formulas. */

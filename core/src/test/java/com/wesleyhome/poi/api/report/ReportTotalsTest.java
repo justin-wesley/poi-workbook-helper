@@ -9,13 +9,12 @@ import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.report.CodedColumn.CodedReport;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -29,7 +28,7 @@ import java.util.List;
 import java.util.function.Function;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
-import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.*;
+import static com.wesleyhome.poi.api.TotalsRowFunction.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -144,7 +143,6 @@ class ReportTotalsTest {
         assertThat(cell(sheet, "B3").getCellFormula()).isEqualTo("SUBTOTAL(109,Table1[SUM])");
     }
 
-    @Disabled("Until TotalsRow leaves out the functions of too few values")
     @Test
     void leavesOutTheTotalsThatNeedValues() {
         assertThat(rowTotals(sheetOf(AllFunctions.class), 3)).filteredOn(text -> !text.isEmpty()).containsExactly("Total", "0", "0");
@@ -369,11 +367,16 @@ class ReportTotalsTest {
     }
 
     @Test
-    void refusesALabelThatNoCellCanHold() {
-        String longest = "x".repeat(32_767);
+    void refusesALabelThatExcelCouldNotOpenBeforeWritingAnything() {
+        String longest = "x".repeat(16_381);
         assertThat(text(sheetOf(coded(TableTotals.labeled(longest).with(1, SUM)), List.of("a")), "A3")).isEqualTo(longest);
-        assertThatThrownBy(() -> sheetOf(coded(TableTotals.labeled("x".repeat(32_768)).with(1, SUM)), List.of("a")))
-            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("totals row").hasMessageContaining("32768 characters");
+        ReportGenerator generator = ReportGenerator.createReport(List.of("a"), coded(TableTotals.NONE));
+
+        for (String label : List.of(longest + "x", "a\u0001")) {
+            assertThatThrownBy(() -> generator.applyReport(List.of("a"), coded(TableTotals.labeled(label).with(1, SUM))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageStartingWith("The totals row of the report has a label that has ");
+        }
+        assertThat(generate(generator).getSheetAt(0).getLastRowNum()).isEqualTo(1);
     }
 
     @Test

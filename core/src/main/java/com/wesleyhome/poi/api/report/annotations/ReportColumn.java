@@ -1,5 +1,6 @@
 package com.wesleyhome.poi.api.report.annotations;
 
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import com.wesleyhome.poi.api.report.ColumnType;
 import com.wesleyhome.poi.api.report.IdentityFormatter;
 

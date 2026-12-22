@@ -1,7 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.TableTotals.Total;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import org.apache.poi.ss.formula.FormulaParseException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -26,11 +24,11 @@ import java.util.Map;
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.TableStyle.TABLE_STYLE_MEDIUM_2;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
-import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.AVERAGE;
-import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.COUNT;
-import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.MAX;
-import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.NONE;
-import static com.wesleyhome.poi.api.report.annotations.TotalsRowFunction.SUM;
+import static com.wesleyhome.poi.api.TotalsRowFunction.AVERAGE;
+import static com.wesleyhome.poi.api.TotalsRowFunction.COUNT;
+import static com.wesleyhome.poi.api.TotalsRowFunction.MAX;
+import static com.wesleyhome.poi.api.TotalsRowFunction.NONE;
+import static com.wesleyhome.poi.api.TotalsRowFunction.SUM;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -153,6 +151,33 @@ class TableTotalsTest {
         assertThat(total.getCachedFormulaResultType()).isEqualTo(CellType.NUMERIC);
     }
 
+    /** The number becomes an error cell, and then all functions but the count show that error. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void leaveValuesToExcelThatAreErrors(WorkbookType type) {
+        for (TotalsRowFunction function : List.of(SUM, TotalsRowFunction.MIN, MAX, AVERAGE, COUNT, TotalsRowFunction.STD_DEV)) {
+            for (double noNumber : new double[]{Double.NaN, Double.POSITIVE_INFINITY}) {
+                SheetGenerator sheet = sales(type);
+                sheet.cell("C3").havingValue(noNumber);
+                sheet.cell("C4").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with("Amount", function));
+
+                Cell cell = convertToCell(reopened(sheet), "C5");
+
+                assertThat(cell.getNumericCellValue()).as("%s with %s", function, noNumber).isEqualTo(function == COUNT ? 3 : 0);
+            }
+        }
+    }
+
+    /** Excel does not count the cells that are themselves a SUBTOTAL. */
+    @Test
+    void leaveTheCountOfFormulasToExcel() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
+        sheet.cell("C3").withFormula("SUBTOTAL(9,C2)");
+        sheet.cell("C4").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with("Amount", COUNT));
+
+        assertThat(((XSSFCell) convertToCell(reopened(sheet), "C5")).getCTCell().isSetV()).isFalse();
+    }
+
     @Test
     void ignoreTextsLikeExcel() {
         SheetGenerator sheet = WorkbookGenerator.createSheet();
@@ -177,6 +202,14 @@ class TableTotalsTest {
         Row counts = reopened(counted).getRow(4);
         assertThat(counts.getCell(1).getCellStyle().getDataFormatString()).as("days between dates").isEqualTo("General");
         assertThat(counts.getCell(2).getCellStyle().getDataFormatString()).as("a count of dollars").isEqualTo("General");
+    }
+
+    @Test
+    void showADeviationOfAmountsAsAnAmount() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
+        sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with("Amount", TotalsRowFunction.STD_DEV));
+
+        assertThat(convertToCell(reopened(sheet), "C5").getCellStyle().getDataFormatString()).startsWith("\"$\"#,##0");
     }
 
     @Test
@@ -254,7 +287,10 @@ class TableTotalsTest {
 
     /** Within a reference to a column, these need an apostrophe in front of them. */
     @ParameterizedTest
-    @CsvSource(quoteCharacter = '|', value = {"Price [$], Price '[$']", "# of items, '# of items", "Year's, Year''s", "A b, A b"})
+    @CsvSource(quoteCharacter = '|', value = {"Price [$], Price '[$']", "# of items, '# of items", "Year's, Year''s", "A b, A b",
+        "#, '#", "#All, '#All", "@x, '@x", "a@b, a'@b", "', ''", "'', ''''", "[, '[", "], ']", "a'b[c]#d, a''b'[c']'#d", "| lead|, [ lead]", "|trail |, [trail ]",
+        "|a,b|, |a,b|", "a:b, a:b", "{x}, {x}", "=x, =x", "A1, A1", "TRUE, TRUE", "\u65e5\u672c, \u65e5\u672c", "\u00a0nb, \u00a0nb", "|line\nbreak|, line_x000a_break",
+        "_x0041_, A", "|&<>|, |&<>|", "|\"q\"|, |\"q\"|"})
     void referToColumnsWithSpecialCharacters(String header, String written) {
         SheetGenerator sheet = WorkbookGenerator.createSheet();
         sheet.startTable().havingValue(header).nextRow().nextCell().havingValue(1)
@@ -262,6 +298,79 @@ class TableTotalsTest {
 
         assertThat(((XSSFSheet) sheet.createWorkbook().getSheetAt(0)).getRow(2).getCell(0).getCTCell().getF().getStringValue())
             .isEqualTo("SUBTOTAL(109,Table1[" + written + "])");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a\u0001b", "\u000B", "\uFFFE", "\uD800"})
+    void refuseLabelsThatExcelDoesNotOpen(String label) {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.labeled(label)))
+            .withMessage("The table A1:C4 on sheet 'Sales' cannot have the label below 'Region', which has a character that Excel does not allow");
+    }
+
+    @Test
+    void nameTheColumnOfARefusedLabelWhereverTheTableStarts() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet();
+        sheet.cell("C3").startTable().havingValue("a").nextCell().havingValue("b");
+        sheet.cell("D4").havingValue(2);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.withLabel("b", "\u0001")))
+            .withMessageContaining("the label below 'b'");
+    }
+
+    @Test
+    void refuseLabelsThatAreTooLongForExcel() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.withLabel(1, "x".repeat(16_382))))
+            .withMessageContaining("'Date', which has more than 16381 characters");
+        sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.withLabel(1, "\t\n&".repeat(5460) + "x"));
+        assertThat(convertToCell(reopened(sheet), "B5").getStringCellValue()).hasSize(16_381);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void needARowBelowTheTable(WorkbookType type) {
+        int lastRow = type == WorkbookType.EXCEL_BIN ? 65_536 : 1_048_576;
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type, "Sales");
+        sheet.cell("A" + (lastRow - 1)).startTable().havingValue("Amount");
+        sheet.nextRow().nextCell().havingValue(1);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with("Amount", SUM)))
+            .withMessage("The table A%d:A%d on sheet 'Sales' needs a row below it for its totals, but row %d is the last one",
+                lastRow - 1, lastRow, lastRow);
+    }
+
+    @Test
+    void refuseALabelAndACalculationForTheSameColumn() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
+
+        for (TableTotals totals : List.of(TableTotals.labeled("Total").with("Region", COUNT), TableTotals.labeled("Total").withFormula(0, "1+1"),
+            TableTotals.NONE.with("Region", COUNT).withLabel(0, "Total"))) {
+            assertThatIllegalArgumentException().isThrownBy(() -> sheet.endTable(TABLE_STYLE_MEDIUM_2, totals))
+                .withMessage("The totals row cannot show both the label 'Total' and a calculation below 'Region'. "
+                    + "Use withLabel to put the label below another column");
+        }
+    }
+
+    @Test
+    void replaceAnEarlierEntryOfTheSameKind() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
+        sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.labeled("Total").withLabel("Region", "All").with("Amount", SUM).withFormula(2, "1+1")
+            .with("Date", COUNT).with("Date", NONE));
+
+        Row totals = reopened(sheet).getRow(4);
+
+        assertThat(totals.getCell(0).getStringCellValue()).isEqualTo("All");
+        assertThat(totals.getCell(1)).isNull();
+        assertThat(totals.getCell(2).getCellFormula()).isEqualTo("1+1");
+    }
+
+    @Test
+    void areEqualIfTheyShowTheSame() {
+        assertThat(TableTotals.labeled("Total").with("Amount", SUM)).isEqualTo(AMOUNTS).hasSameHashCodeAs(AMOUNTS)
+            .isNotEqualTo(TableTotals.labeled("Total"));
     }
 
     @Test
@@ -310,15 +419,15 @@ class TableTotalsTest {
         sheet.cell("D4").havingValue(2);
         sheet.cell("E4").havingValue(3).withNumericFormat();
         // The last value decides about the format, and not the blank cell below it.
-        sheet.cell("E5").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.labeled("All").withFormula(1, "D4*2").with("c", TotalsRowFunction.STD_DEV));
+        sheet.cell("E5").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.labeled("All").withFormula(1, "D4*2").with("c", AVERAGE));
 
         XSSFSheet written = (XSSFSheet) reopened(sheet);
 
         CTTableColumn[] columns = written.getTables().get(0).getCTTable().getTableColumns().getTableColumnArray();
         assertThat(columns[0].getTotalsRowLabel()).isEqualTo("All");
         assertThat(columns[1].getTotalsRowFormula().getStringValue()).isEqualTo("D4*2");
-        assertThat(columns[2].getTotalsRowFunction()).hasToString("stdDev");
-        assertThat(convertToCell(written, "E6").getCellFormula()).isEqualTo("SUBTOTAL(107,Table1[c])");
+        assertThat(columns[2].getTotalsRowFunction()).hasToString("average");
+        assertThat(convertToCell(written, "E6").getCellFormula()).isEqualTo("SUBTOTAL(101,Table1[c])");
         assertThat(convertToCell(written, "E6").getCellStyle().getDataFormatString()).isEqualTo("#,##0.00");
     }
 
@@ -375,29 +484,73 @@ class TableTotalsTest {
         SheetGenerator sheet = WorkbookGenerator.createSheet(type);
         sheet.startTable().havingValue("Amount");
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sheet.endTable(TABLE_STYLE_MEDIUM_2, AMOUNTS))
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with("Amount", SUM)))
             .withMessageContaining("at least one row below its header");
     }
 
-    /** An average of nothing is an error in Excel, so there is no value to write. */
-    @Test
-    void ofBlankCellsAreZeroOrLeftToExcel() {
-        SheetGenerator sheet = WorkbookGenerator.createSheet();
-        sheet.startTable().generateCells(List.of("a", "b", "c", "d"), CellGenerator::havingValue).nextRow().cell(3)
-            .endTable(TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(TotalsRowFunction.MIN, MAX, COUNT, AVERAGE)));
+    /** Excel would show an error, or 0 for the least and the greatest value. The one row of an empty report is blank as well. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void areBlankIfThereIsNothingToCalculate(WorkbookType type) {
+        for (Object value : new Object[]{null, "n/a", true}) {
+            SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+            sheet.startTable().generateCells(List.of("a", "b", "c", "d", "e", "f"), CellGenerator::havingValue).nextRow();
+            for (int column = 0; column < 6; column++) {
+                sheet.cell(1, column).havingValue(value);
+            }
+            sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(TotalsRowFunction.MIN, MAX, AVERAGE, TotalsRowFunction.STD_DEV, SUM, COUNT)));
+
+            Sheet written = reopened(sheet);
+
+            assertThat(written.getRow(2)).extracting(Cell::getCellType)
+                .containsExactly(CellType.BLANK, CellType.BLANK, CellType.BLANK, CellType.BLANK, CellType.FORMULA, CellType.FORMULA);
+            assertThat(written.getRow(2).getCell(4).getNumericCellValue()).isZero();
+            assertThat(written.getRow(2).getCell(5).getNumericCellValue()).isEqualTo(value == null ? 0 : 1);
+            if (type == WorkbookType.EXCEL_OPEN) {
+                CTTable table = ((XSSFSheet) written).getTables().get(0).getCTTable();
+                assertThat(table.getTotalsRowCount()).isEqualTo(1);
+                assertThat(table.getTableColumns().getTableColumnArray()).extracting(CTTableColumn::isSetTotalsRowFunction)
+                    .containsExactly(false, false, false, false, true, true);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void haveNoDeviationOfOneValue(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+        sheet.startTable().generateCells(List.of("a", "b", "c", "d"), CellGenerator::havingValue).nextRow().generateCells(List.of(5, 5, 5, 5), CellGenerator::havingValue)
+            .endTable(TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(TotalsRowFunction.STD_DEV, AVERAGE, TotalsRowFunction.MIN, MAX)));
 
         Row totals = reopened(sheet).getRow(2);
 
-        assertThat(totals).allSatisfy(cell -> assertThat(cell.getNumericCellValue()).isZero());
-        assertThat(totals).extracting(cell -> ((XSSFCell) cell).getCTCell().isSetV()).containsExactly(true, true, true, false);
+        assertThat(totals.getCell(0).getCellType()).isEqualTo(CellType.BLANK);
+        for (int column = 1; column < 4; column++) {
+            assertThat(totals.getCell(column).getNumericCellValue()).isEqualTo(5);
+        }
     }
 
-    @Test
-    void placeTheirCellsByHeaderOrPosition() {
-        List<String> headers = List.of("Region", "Stra\u00DFe", "Amount");
+    /** Only Excel knows whether these are numbers. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void areWrittenIfTheColumnHasFormulas(WorkbookType type) {
+        for (TotalsRowFunction function : List.of(TotalsRowFunction.MIN, MAX, AVERAGE, TotalsRowFunction.STD_DEV)) {
+            SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+            sheet.startTable().havingValue("a").nextRow().nextCell().withFormula("1+1").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with(0, function));
 
-        assertThat(TableTotals.labeled("Total").with("STRASSE", COUNT).withFormula(2, "1+1").withLabel("Amount", "last").resolve(headers))
-            .containsExactly(Map.entry(0, Total.ofLabel("Total")), Map.entry(1, Total.of(COUNT)), Map.entry(2, Total.ofLabel("last")));
-        assertThat(TableTotals.labeled("Total").with("Region", NONE).resolve(headers)).isEmpty();
+            assertThat(convertToCell(reopened(sheet), "A3").getCellType()).as(function.name()).isEqualTo(CellType.FORMULA);
+        }
     }
+
+    /** Formats without tables do not care about what is in this row. */
+    @ParameterizedTest
+    @EnumSource(value = WorkbookType.class, names = "EXCEL_OPEN", mode = EnumSource.Mode.EXCLUDE)
+    void leaveAnotherFormulaInTheirPlaceAlone(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+        sheet.startTable().havingValue("a").nextRow().nextCell().endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with(0, AVERAGE));
+        sheet.cell("A3").withFormula("1+1");
+
+        assertThat(convertToCell(reopened(sheet), "A3").getCellFormula()).isEqualTo("1+1");
+    }
+
 }

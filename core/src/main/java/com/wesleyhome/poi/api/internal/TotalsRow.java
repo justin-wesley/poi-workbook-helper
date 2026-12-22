@@ -1,7 +1,7 @@
 package com.wesleyhome.poi.api.internal;
 
-import com.wesleyhome.poi.api.TableTotals.Total;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
@@ -47,16 +47,22 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
         }
 
         void readOrFill(Row row) {
-            if (row.getRowNum() > table.range().getFirstRow() && row.getRowNum() <= table.range().getLastRow()) {
+            if (table.hasData(row.getRowNum())) {
                 columns.forEach((column, values) -> values.add(row.getCell(column)));
             } else if (row.getRowNum() == table.totals().rowNum()) {
-                columns.forEach((column, values) -> fill(row.getCell(column), values));
+                columns.forEach((column, values) -> fill(row.getCell(column), values,
+                    contentOf(table.totals().totals().get(column), table.range(), column)));
             }
         }
 
-        private static void fill(Cell cell, Column values) {
+        private static void fill(Cell cell, Column values, String formula) {
             // The cell may have been given something else, which is reported once the table is written.
-            if (cell.getCellType() == CellType.FORMULA) {
+            if (cell.getCellType() != CellType.FORMULA || !cell.getCellFormula().equals(formula)) {
+                return;
+            }
+            if (values.hasNothingToSay()) {
+                cell.setBlank();
+            } else {
                 values.result().ifPresent(cell::setCellValue);
             }
         }
@@ -65,7 +71,8 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
     /** The values of a column, as far as they are needed. */
     private static final class Column {
         private final TotalsRowFunction function;
-        private boolean known = true;
+        private boolean formulas;
+        private boolean errors;
         private int notBlank;
         private int numbers;
         private double sum;
@@ -83,8 +90,10 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
                 return;
             }
             notBlank++;
-            if (cell.getCellType() == CellType.FORMULA || cell.getCellType() == CellType.ERROR) {
-                known = false;
+            if (cell.getCellType() == CellType.FORMULA) {
+                formulas = true;
+            } else if (cell.getCellType() == CellType.ERROR) {
+                errors = true;
             } else if (cell.getCellType() == CellType.NUMERIC) {
                 double value = cell.getNumericCellValue();
                 numbers++;
@@ -98,18 +107,33 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
             }
         }
 
-        /** Empty if only Excel knows the result, or if it is an error. */
+        /** Whether the function has too few numbers, for which Excel would show an error, or 0 as if it were one of the values. */
+        boolean hasNothingToSay() {
+            return !formulas && !errors && numbers < numbersNeeded();
+        }
+
+        private int numbersNeeded() {
+            return switch (function) {
+                case MIN, MAX, AVERAGE -> 1;
+                case STD_DEV -> 2;
+                default -> 0;
+            };
+        }
+
+        /** Empty if only Excel knows the result, or if it is an error. Excel ignores formulas that are a SUBTOTAL themselves. */
         OptionalDouble result() {
+            if (formulas) {
+                return OptionalDouble.empty();
+            }
             if (function == TotalsRowFunction.COUNT) {
                 return OptionalDouble.of(notBlank);
             }
-            int needed = function == TotalsRowFunction.AVERAGE ? 1 : function == TotalsRowFunction.STD_DEV ? 2 : 0;
-            if (!known || numbers < needed) {
+            if (errors) {
                 return OptionalDouble.empty();
             }
             double result = switch (function) {
-                case MIN -> numbers == 0 ? 0 : min;
-                case MAX -> numbers == 0 ? 0 : max;
+                case MIN -> min;
+                case MAX -> max;
                 case AVERAGE -> sum / numbers;
                 case STD_DEV -> Math.sqrt(squares / (numbers - 1));
                 default -> sum;

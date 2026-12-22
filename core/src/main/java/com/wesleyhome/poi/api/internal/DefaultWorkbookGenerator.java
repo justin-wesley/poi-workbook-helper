@@ -16,8 +16,10 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -35,6 +37,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     /** The cell where the open table was started, or null if no table is open. */
     private CellGenerator tableStart;
     private int tableCount;
+    /** By {@link SheetNames#toComparable}. */
+    private final Set<String> chosenTableNames = new HashSet<>();
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
         this.workbookType = workbookType;
@@ -174,8 +178,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         Workbook workbook = createNewWorkbook();
 
         try {
-            writtenSheets
-                .forEach(sheetGen -> sheetGen.applySheet(workbook));
+            WrittenTables tables = new WrittenTables(workbookType, writtenSheets);
+            writtenSheets.forEach(sheet -> sheet.applySheet(workbook, tables));
         } catch (Throwable e) {
             // Deletes the temporary files of a streamed workbook.
             try {
@@ -278,7 +282,18 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
         checkTableCanEndOn(cell.sheet());
-        ((DefaultSheetGenerator) cell.sheet()).addTable(Table.between(tableStart, cell, tableCount + 1, tableConfiguration));
+        Table table = Table.between(tableStart, cell, tableCount + 1, tableConfiguration);
+        String comparableName = table.name() == null ? null : SheetNames.toComparable(table.name());
+        if (comparableName != null) {
+            TableNameRules.check(table.name());
+            if (chosenTableNames.contains(comparableName)) {
+                throw new IllegalArgumentException(String.format("The workbook already has a table '%s', and Excel ignores case", table.name()));
+            }
+        }
+        ((DefaultSheetGenerator) cell.sheet()).addTable(table);
+        if (comparableName != null) {
+            chosenTableNames.add(comparableName);
+        }
         tableCount++;
         tableStart = null;
         return cell;

@@ -41,10 +41,12 @@ public final class Examples {
         save(LayoutExamples.startPosition(), directory.resolve("start-position.xlsx"));
         save(LayoutExamples.sizes(), directory.resolve("sizes.xlsx"));
         save(LayoutExamples.autosizedColumns(), directory.resolve("autosized-columns.xlsx"));
+        save(LayoutExamples.banding(), directory.resolve("banding.xlsx"));
         save(LayoutExamples.sheetsAndRowsFromData(), directory.resolve("sheets-and-rows-from-data.xlsx"));
         save(TableExamples.table(), directory.resolve("table.xlsx"));
         save(TableExamples.twoTables(), directory.resolve("two-tables.xlsx"));
         save(TableExamples.tableWithTotals(), directory.resolve("table-with-totals.xlsx"));
+        save(TableExamples.tableFormulas(), directory.resolve("table-formulas.xlsx"));
         save(TableExamples.tableWithoutStyle(), directory.resolve("table-without-style.xlsx"));
         save(FormatExamples.xls(), directory.resolve("old-format.xls"));
         save(FormatExamples.streaming(), directory.resolve("streaming.xlsx"));
