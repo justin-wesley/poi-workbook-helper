@@ -24,7 +24,7 @@ public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator>
      * number, use {@code withNumberFormat("General")}. A {@code ZonedDateTime}, an {@code OffsetDateTime} and a {@code Calendar} are
      * written with the time of their own zone, because Excel knows no zones.
      *
-     * <p>Excel has no dates before 1900, so earlier ones are written as text like "1850-01-01". Of the links on a sheet,
+     * <p>Excel has no dates before 1900 or after 9999, so these are written as text like "1850-01-01". Of the links on a sheet,
      * Excel allows 65,530, and any more are written as plain text.
      */
     CellGenerator havingValue(Object cellValue);

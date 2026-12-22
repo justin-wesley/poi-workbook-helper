@@ -357,6 +357,56 @@ class DateFormatTest {
         assertThat(sheet.getRow(4).getCell(0).getNumericCellValue()).isNotEqualTo(expected);
     }
 
+    static List<Arguments> datesAfterExcelsLast() {
+        LocalDate day = LocalDate.of(10_000, 1, 1);
+        LocalDateTime moment = day.atTime(13, 45);
+        return List.of(
+            arguments(day, "+10000-01-01"),
+            arguments(moment, "+10000-01-01T13:45"),
+            arguments(java.sql.Date.valueOf(day), "+10000-01-01"),
+            arguments(Timestamp.valueOf(moment), "+10000-01-01T13:45"),
+            arguments(new Date(Timestamp.valueOf(moment).getTime()), "+10000-01-01T13:45"),
+            arguments(calendar(moment, "Asia/Tokyo"), "+10000-01-01T13:45"),
+            arguments(moment.atZone(ZoneOffset.UTC), "+10000-01-01T13:45Z"),
+            arguments(LocalDate.MAX, "+999999999-12-31"),
+            arguments(LocalDateTime.MAX, "+999999999-12-31T23:59:59.999999999"),
+            arguments(OffsetDateTime.MAX, "+999999999-12-31T23:59:59.999999999-18:00"),
+            // Excel rounds to seconds, which is one too many here.
+            arguments(LocalDate.of(9999, 12, 31).atTime(LocalTime.MAX), "9999-12-31T23:59:59.999999999"),
+            arguments(LocalDateTime.of(9999, 12, 31, 23, 59, 59, 500_000_000), "9999-12-31T23:59:59.500"));
+    }
+
+    /** Excel shows only #### for these, however wide the column is. */
+    @ParameterizedTest
+    @MethodSource("datesAfterExcelsLast")
+    void writesDatesAfterTheLastOneOfExcelAsText(Object date, String expected) {
+        for (WorkbookType type : WorkbookType.values()) {
+            assertThat(firstRow(WorkbookGenerator.createSheet(type).nextCell().havingValue(date)).getCell(0).getStringCellValue()).isEqualTo(expected);
+        }
+    }
+
+    @Test
+    void writesTheLastDatesOfExcelAsDates() {
+        Row row = firstRow(WorkbookGenerator.createSheet()
+            .nextCell().havingValue(LocalDate.of(9999, 12, 31))
+            .nextCell().havingValue(LocalDateTime.of(9999, 12, 31, 23, 59, 59, 499_000_000)));
+
+        assertThat(row).extracting(Cell::getNumericCellValue).allSatisfy(number -> assertThat(number).isBetween(2_958_465.0, 2_958_465.999995));
+    }
+
+    @Test
+    void leavesDatesAfterTheLastOneOfExcelOutOfTotals() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .startTable().havingValue("Until")
+            .nextRow().nextCell().havingValue(DAY)
+            .nextRow().nextCell().havingValue(LocalDate.MAX)
+            .endTable(TableStyle.NONE, TableTotals.NONE.with("Until", TotalsRowFunction.MAX))
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getRow(3).getCell(0).getNumericCellValue()).isEqualTo(DAY_NUMBER);
+        assertThat(format(sheet.getRow(3).getCell(0))).isEqualTo("m/d/yy");
+    }
+
     @Test
     void writesTimesBeforeTheFirstDateOfExcelAsText() {
         LocalDateTime old = LocalDateTime.of(1899, 12, 31, 13, 45);

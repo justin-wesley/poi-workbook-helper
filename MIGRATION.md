@@ -383,7 +383,8 @@ same name for different looks, and a report cannot use a name of another one.
 - **`LocalTime`, `ZonedDateTime`, `OffsetDateTime` and `Calendar`** are written as times and dates. 1.6 wrote their
   `toString()`. Excel knows no time zones, so the cell has the time of the value's own zone, and the zone is lost. Call
   `havingValue(value.toString())` to keep it.
-- **Dates before 1900** are text such as `1850-01-01`. 1.6 wrote -1, which Excel cannot show as a date.
+- **Dates before 1900 and after 9999** are text such as `1850-01-01`. 1.6 wrote -1 for the early ones, and for the late ones, such as
+  `LocalDate.MAX`, a number that Excel shows as `####`. Functions such as `MAX` skip them.
 - **`nextCell()` after `cell("D1")`** goes to E1. In 1.6, `cell(...)` did not change where the row went on.
 - **ZIP codes** with five digits show as `12345`. 1.6 showed `00001-2345`.
 - **`withSheetName`** renames the sheet: `sheet("Data")` then finds it by its new name, and its old name starts another

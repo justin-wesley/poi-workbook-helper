@@ -10,7 +10,6 @@ import org.apache.poi.ss.util.CellUtil;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.*;
-import java.time.temporal.ChronoField;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -26,7 +25,9 @@ import static com.wesleyhome.poi.api.creator.WorkbookCreator.formatCellRange;
 import static com.wesleyhome.poi.api.internal.DefaultCellGenerator.GeneratorCellType.*;
 
 public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGenerator> {
-    private static final int FIRST_YEAR_OF_EXCEL = 1900;
+    private static final LocalDateTime FIRST_MOMENT_OF_EXCEL = LocalDate.of(1900, 1, 1).atStartOfDay();
+    /** Excel rounds to seconds. From here on that is a day which it does not have, and it shows only ####. */
+    private static final LocalDateTime END_OF_EXCEL = LocalDateTime.of(9999, 12, 31, 23, 59, 59, 500_000_000);
     private final DefaultRowGenerator rowGenerator;
     private final int columnNum;
     /** Styling of this cell alone, on top of the named styles. Null if there is none. */
@@ -438,15 +439,14 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
             return;
         }
         Temporal date = localDate();
-        if (date.get(ChronoField.YEAR) < FIRST_YEAR_OF_EXCEL) {
+        // Excel knows no time zones, so this is the time that a clock there showed.
+        LocalDateTime moment = date instanceof LocalDate ? ((LocalDate) date).atStartOfDay() : LocalDateTime.of(LocalDate.from(date), LocalTime.from(date));
+        if (moment.isBefore(FIRST_MOMENT_OF_EXCEL) || !moment.isBefore(END_OF_EXCEL)) {
             cell.setCellValue(date.toString());
         } else if (cellValue instanceof Date) {
             cell.setCellValue((Date) cellValue);
-        } else if (date instanceof LocalDate) {
-            cell.setCellValue((LocalDate) date);
         } else {
-            // Excel knows no time zones, so this is the time that a clock there showed.
-            cell.setCellValue(LocalDateTime.of(LocalDate.from(date), LocalTime.from(date)));
+            cell.setCellValue(moment);
         }
     }
 

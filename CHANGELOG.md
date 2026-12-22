@@ -129,7 +129,8 @@ covers these with examples, for code written for 1.6.
 - `CURRENCY`, `ACCOUNTING`, `FRACTION` and `SCI_NOTATION` columns of reports are formatted, and `Long`
   and other whole numbers are shown without decimals (#2).
 - The ZIP code format shows five digits as `12345` rather than `00001-2345` (#2).
-- Dates before 1900, which Excel does not have, are written as text such as `1850-01-01` (#2).
+- Dates before 1900, which Excel does not have, are written as text such as `1850-01-01` (#2). So are those after 9999, such as
+  `LocalDate.MAX`, which showed as `####` (#15).
 - Links beyond the 65,530 that Excel allows on a sheet are written as text (#2).
 - Spaces in link addresses become `%20` rather than `+` (#2).
 - A formula may start with an equals sign (#2).
