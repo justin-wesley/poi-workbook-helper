@@ -8,6 +8,7 @@ import com.wesleyhome.poi.api.WorkbookType;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
+import com.wesleyhome.poi.api.internal.NumberFormatRules;
 import com.wesleyhome.poi.api.internal.SheetNames;
 import org.apache.poi.ss.SpreadsheetVersion;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -108,8 +109,16 @@ final class DefaultReportGenerator implements ReportGenerator {
             if (column instanceof AnnotationColumn<T> annotated) {
                 annotated.check();
             }
+            checkNumberFormat(column);
         }
         return columns;
+    }
+
+    private static void checkNumberFormat(ColumnConfiguration<?> column) {
+        Optional.ofNullable(column.getNumberFormat()).flatMap(NumberFormatRules::problemOf).ifPresent(problem -> {
+            throw new IllegalArgumentException(String.format("The number format '%s' of the column '%s' %s",
+                column.getNumberFormat(), column.getPropertyName(), problem));
+        });
     }
 
     private static <T> void checkCalculatedColumns(NavigableMap<Integer, ColumnConfiguration<T>> columns, FormulaRules.TableOfReport table) {

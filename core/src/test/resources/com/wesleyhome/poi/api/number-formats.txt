@@ -1,0 +1,582 @@
+accepted ""
+accepted "0"
+accepted "Yes";"Yes";"No"
+accepted "\"0
+accepted "a""b"0
+accepted "a\"0
+accepted "kg"
+accepted "n"0
+accepted "x"@
+accepted "x"[Red]0
+accepted "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+accepted #
+accepted # ##0,00
+accepted # 0
+accepted # ?/8
+accepted # ?/?
+accepted # ??/??
+accepted ##0.0E+0
+accepted #'##0.00
+accepted #,#
+accepted #,##0 "€";[Red]-#,##0 "€"
+accepted #,##0 k€
+accepted #,##0.00 "kg"
+accepted #,##0.00 [$€-407]
+accepted #,##0.00 kr
+accepted #,##0.00 zł
+accepted #,##0.00;[>5]0
+accepted #,##0.00E+0
+accepted #,##0.00\ _€
+accepted #,##0.00_);(#,##0.00)
+accepted #.##
+accepted #.##0,00
+accepted #0#
+accepted #000
+accepted #E+0
+accepted #’##0.00
+accepted $#,##0.00
+accepted $#,##0.00;[Red]($#,##0.00)
+accepted %0
+accepted (000) 000-0000
+accepted * *0
+accepted * 0
+accepted ** 0
+accepted *-0*-
+accepted *n0
+accepted *x*y0
+accepted +0%;-0%;0%
+accepted +0;-0
+accepted ,
+accepted ,0
+accepted -
+accepted .
+accepted .00
+accepted 0 " h"
+accepted 0 "General"
+accepted 0 "a" 0
+accepted 0 "x"/0
+accepted 0 # 0
+accepted 0 $
+accepted 0 %
+accepted 0 1
+accepted 0 ?/0
+accepted 0 A
+accepted 0 A/P
+accepted 0 AM/PM
+accepted 0 E+0
+accepted 0 Fr.
+accepted 0 T
+accepted 0 W
+accepted 0 X
+accepted 0 a
+accepted 0 a/p
+accepted 0 aa
+accepted 0 am/pm
+accepted 0 c
+accepted 0 f
+accepted 0 i
+accepted 0 j
+accepted 0 k
+accepted 0 k€
+accepted 0 l
+accepted 0 o
+accepted 0 p
+accepted 0 q
+accepted 0 r
+accepted 0 t
+accepted 0 u
+accepted 0 v
+accepted 0 w
+accepted 0 x
+accepted 0 x 0
+accepted 0 z
+accepted 0 {x}
+accepted 0 £
+accepted 0 ¥
+accepted 0 °
+accepted 0 °C
+accepted 0 °F
+accepted 0 ²
+accepted 0 ä
+accepted 0 Ω
+accepted 0 €
+accepted 0 ₹
+accepted 0 日
+accepted 0!
+accepted 0"";0
+accepted 0"days"
+accepted 0"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+accepted 0"😀"
+accepted 0#0
+accepted 0%%
+accepted 0%/0
+accepted 0&0
+accepted 0'0
+accepted 0*_
+accepted 0,%
+accepted 0,,"M"
+accepted 0,,,,
+accepted 0,0 "x" 0.0
+accepted 0,0.0,0
+accepted 0,00
+accepted 0.
+accepted 0.-
+accepted 0.0 %
+accepted 0.0,
+accepted 0.0.0
+accepted 0.00;-0.00;;@
+accepted 0.00E+00 "x"
+accepted 0.00E-00
+accepted 0.00\ "€"
+accepted 0.0x
+accepted 0/0
+accepted 0/16
+accepted 0/8
+accepted 00":"00
+accepted 00/00
+accepted 000-00-0000
+accepted 00\:00
+accepted 0:
+accepted 0;0;0;
+accepted 0;0;0;"t: "@
+accepted 0;0;0;"x"
+accepted 0;0;0;-
+accepted 0;0;0;@
+accepted 0;0;0;General
+accepted 0;0;;
+accepted 0;0;@
+accepted 0;;;
+accepted 0;;[Red]0
+accepted 0;@
+accepted 0;[Red]
+accepted 0=0
+accepted 0?
+accepted 0?0
+accepted 0E+#
+accepted 0E+0
+accepted 0E+0"kg"
+accepted 0E+00
+accepted 0E+000
+accepted 0E+0;0
+accepted 0E+?
+accepted 0[>5]
+accepted 0[Red]
+accepted 0\"x
+accepted 0\k\g
+accepted 0]
+accepted 0^0
+accepted 0_n
+accepted 0`0
+accepted 0|0
+accepted 0~0
+accepted 0‰
+accepted 0😀
+accepted 1234
+accepted 5
+accepted :
+accepted ;
+accepted ;;;
+accepted ;@
+accepted <0>
+accepted ?
+accepted ?E+0
+accepted @
+accepted @ @
+accepted @ x
+accepted AM/PM
+accepted AM/PM h
+accepted AMPM
+accepted B2yyyy
+accepted GENERAL
+accepted GENERAL "x"
+accepted General
+accepted General "kg"
+accepted General AM/PM
+accepted General h
+accepted General x
+accepted General%
+accepted General;-General
+accepted General;0
+accepted General;@
+accepted General;General;General;General
+accepted Generalx
+accepted HH:mm:ss.SSS
+accepted MMM
+accepted Q yyyy
+accepted YYYY-MM-DD
+accepted [$"x"]0
+accepted [$-1000000]0
+accepted [$-2000401]0
+accepted [$-404]e/m/d
+accepted [$-407]
+accepted [$-407]0
+accepted [$-407]dddd, d. mmmm yyyy
+accepted [$-409]h:mm AM/PM
+accepted [$-F800]dddd, mmmm dd, yyyy
+accepted [$-FFFF]d
+accepted [$-ZZZ]d
+accepted [$-]0
+accepted [$-en-US]d mmm
+accepted [$-x-sysdate]dddd
+accepted [$EUR] 0
+accepted [$]0
+accepted [$a;b]0
+accepted [$kg]0
+accepted [$x]
+accepted [$€-407] #,##0.00
+accepted [$€-x-euro2] 0
+accepted [$€]0
+accepted [< 5]0
+accepted [<100]0;0;0
+accepted [<=9999999]###-####;(###) ###-####
+accepted [<>1]0
+accepted [<>5]"x";0
+accepted [=0]"";General
+accepted [=1]"one";[=2]"two";0
+accepted [=]0
+accepted [> 5]0
+accepted [>-5]0
+accepted [>1.5]0
+accepted [>100]0
+accepted [>100]0;0
+accepted [>100]0;[>10]0;0
+accepted [>1E5]0
+accepted [>1]
+accepted [>5]
+accepted [>5]0;[<3]0
+accepted [>5]0;[<3]0;0;@
+accepted [>5]0;[<3]0;[Red]0;@
+accepted [>=100][Red]0
+accepted [>=]0
+accepted [>x]0
+accepted [Black ]0
+accepted [Blue]0
+accepted [COLOR10]0
+accepted [Color 05]0
+accepted [Color 5]0
+accepted [Color56]0
+accepted [Color5]0
+accepted [Colour5]0
+accepted [Cyan]0
+accepted [DBNum1]0
+accepted [DBNum1][$-804]General
+accepted [DBNum2]0
+accepted [DBNum3]0
+accepted [DBNum4]0
+accepted [Green]"✓";;[Red]"✗"
+accepted [Green]0
+accepted [HH]:mm
+accepted [H]:MM
+accepted [M]
+accepted [Magenta]0
+accepted [Red ]0
+accepted [Red]
+accepted [Red]"x"0
+accepted [Red]0
+accepted [Red]0;[Blue]0;[Green]0;[Cyan]@
+accepted [Red];[Blue]
+accepted [Red]@
+accepted [Red][>=100]0
+accepted [S]
+accepted [White]0
+accepted [Yellow]0
+accepted [black]0
+accepted [color3]0
+accepted [h]"x"
+accepted [h].00
+accepted [h]:mm:ss
+accepted [hh]
+accepted [hh]:mm
+accepted [mm]:ss
+accepted [mm]mm
+accepted [red]0
+accepted [s].00
+accepted [ss]
+accepted [ss].000
+accepted \k\g
+accepted ]0
+accepted _ 0
+accepted _(0_)
+accepted _-* #,##0.00\ "€"_-;\-* #,##0.00\ "€"_-;_-* "-"??\ "€"_-;_-@_-
+accepted _-[$£-809]* #,##0.00_-;-[$£-809]* #,##0.00_-;_-[$£-809]* "-"??_-;_-@_-
+accepted _n0
+accepted aaaa
+accepted am/PM
+accepted b1yyyy
+accepted bbbb
+accepted d mmm yyyy
+accepted d. mmmm yyyy
+accepted d.m.yy "um" h:mm "Uhr"
+accepted d/m
+accepted d/m/yyyy;@
+accepted dd.mm.yyyy
+accepted dd/mm/yyyy hh:mm AM/PM
+accepted ddd d
+accepted ddddd
+accepted e
+accepted ee
+accepted genERAL
+accepted general
+accepted gge
+accepted h "h" mm "min"
+accepted h General
+accepted h.00
+accepted h:mm AM
+accepted h:mm P
+accepted h:mm Uhr
+accepted h:mm a
+accepted h:mm a/p
+accepted h:mm am/pm
+accepted h:mm:ss tt
+accepted h\h mm
+accepted hh:mm:ss.00
+accepted hhh
+accepted mm:ss.0
+accepted mm:ss.0"x"
+accepted mm:ss.00 "x"
+accepted mm:ss.000
+accepted mmmmm
+accepted mmmmmm
+accepted r
+accepted s.
+accepted s.0
+accepted ss.00.00
+accepted sss
+accepted uuuu-MM-dd
+accepted xGeneral
+accepted y
+accepted yyy
+accepted yyyy"年"m"月"d"日"
+accepted yyyy-MM-dd HH:mm:ss
+accepted yyyy-mm-dd
+accepted yyyy-mm-dd hh:mm:ss
+accepted yyyy-mm-dd"T"hh:mm
+accepted yyyy-mm-dd'T'hh:mm
+accepted yyyy-mm-ddThh:mm
+accepted yyyy.0
+accepted yyyyy
+accepted yyyy年m月d日
+accepted £#,##0.00;-£#,##0.00
+accepted “0”
+accepted € #,##0.00
+accepted €0
+accepted ▲0;▼0
+accepted ✓;;✗
+accepted ０
+refused  "a":0
+refused  "x"n
+missed   #/#/#
+refused  #:00
+refused  *
+refused  *"0"
+refused  .0 s
+refused  .00 h
+missed   /
+missed   /0
+refused  0 "kg
+refused  0 "x" N
+refused  0 "x";0 d
+refused  0 ' min
+refused  0 'kg'
+refused  0 5 kg
+refused  0 : 0
+refused  0 AM
+refused  0 B
+refused  0 D
+refused  0 E
+refused  0 EUR
+refused  0 EUR;0
+refused  0 G
+refused  0 GB
+refused  0 General
+refused  0 H
+refused  0 M
+refused  0 MB
+refused  0 N
+refused  0 No
+refused  0 PM
+refused  0 Pcs
+refused  0 S
+refused  0 Stk
+refused  0 Stück
+refused  0 Tage
+refused  0 Y
+refused  0 a.m.
+missed   0 aaa
+refused  0 ampm
+refused  0 b
+refused  0 bb
+refused  0 cm
+refused  0 d
+refused  0 d 0
+refused  0 d;0
+refused  0 day(s)
+refused  0 days
+refused  0 e
+refused  0 g
+refused  0 h
+refused  0 hours
+refused  0 items
+refused  0 kB
+refused  0 kWh
+refused  0 kg
+refused  0 km
+refused  0 km/h
+refused  0 lb
+refused  0 m
+refused  0 mi
+refused  0 min
+refused  0 ms
+refused  0 m²
+refused  0 n
+refused  0 pcs
+refused  0 pers.
+refused  0 s
+refused  0 sec
+refused  0 y
+refused  0 years
+refused  0 yyyy
+refused  0 “kg”
+refused  0"a"\
+refused  0"kg
+refused  0'kg'
+refused  0*
+refused  0.0 s
+missed   0.0/0
+refused  0.00 USD
+refused  0.0E +0
+missed   0/
+missed   0/"x"
+missed   0//0
+missed   0/00/0000
+missed   0/x
+missed   00/00/0000
+refused  0:0
+refused  0:00
+refused  0:mm
+refused  0;"a
+refused  0;0;0;#
+refused  0;0;0;0
+refused  0;0;0;0"x"
+refused  0;0;0;;
+refused  0;0;0;@;
+refused  0;0;0;@;0
+refused  0;0;0;h
+refused  0;0;0;yyyy
+refused  0;0;@;@
+refused  0;@;0
+refused  0;@;@
+missed   0;[>5]0;[>6]0
+refused  0@
+missed   0E+
+refused  0E+0 E
+refused  0E+0 d
+refused  0E+0 kg
+missed   0E+0E+0
+refused  0E0
+refused  0General
+refused  0\
+refused  0_
+refused  0e+0
+refused  0„kg“
+refused  : 0
+refused  :0
+refused  ;;;;
+refused  ;;;@;
+refused  ;;@;
+missed   ?/
+missed   @ 1
+refused  @ General
+refused  @ yyyy
+refused  @"x";@
+refused  @0
+refused  @;
+refused  @;0
+refused  @;@
+refused  @;@;@;@
+refused  CHF 0
+refused  E
+refused  E+00
+refused  E-0
+refused  EE
+refused  EEE, d MMM yyyy
+refused  EUR #,##0.00
+refused  General @
+missed   General General
+refused  General.0
+refused  General0
+refused  Generaln
+refused  N0
+refused  No 0
+refused  Nr. 0
+refused  Order 0
+refused  Standard
+refused  US$ 0
+missed   [ Red]0
+refused  [#]0
+missed   [$USD]0 [$EUR]
+refused  [$a]b]0
+refused  [0]0
+refused  [1]0
+refused  [>100]0;[>10]0;[>1]0;0
+refused  [>5]0;[<3]0;0;0
+refused  [Color0]0
+refused  [Color57]0
+refused  [Color]0
+missed   [DBNum9]0
+refused  [DBNum]0
+refused  [ENG][$-409]d mmm
+refused  [EUR]0
+refused  [Foo]0
+refused  [Grey]0
+refused  [HIJ]0
+missed   [Hh]0
+refused  [JPN]0
+refused  [KOR]0
+refused  [NatNum1]0
+refused  [Orange]0
+missed   [Red][Blue]0
+refused  [Rot]0
+refused  [THA]0
+refused  [TWN]0
+refused  [USD] 0
+refused  []0
+refused  [d]
+refused  [h
+refused  [h] 0
+refused  [h]0
+refused  [h]:0
+refused  [h]:00
+missed   [h]:[mm]
+refused  [h]:mm 0
+refused  [hm]
+refused  [hs]:mm
+refused  [s].0000
+refused  [x]
+refused  [y]
+refused  [€]0
+refused  \
+refused  _
+refused  _"0"
+refused  d n
+refused  d/0
+refused  dd 00
+refused  e+0
+refused  h0
+refused  h: "x" 0
+refused  h:0
+refused  h:mm #
+refused  h:mm ?
+refused  mm:ss,0
+refused  mm:ss,000
+refused  mm:ss.#
+refused  mm:ss.0 0
+refused  mm:ss.0000
+refused  n
+refused  n;0
+refused  s 0
+refused  ss0
+refused  yyyy 0
+refused  yyyy @
+refused  yyyy n
+refused  yyyy;0;0;h

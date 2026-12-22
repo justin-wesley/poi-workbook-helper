@@ -162,7 +162,8 @@ public class OrdersQuickStart {
 
 ![A sheet with the title "January orders" and a purple striped table with the columns NUMBER, PRODUCT, Ordered on and PRICE. The three product names are links.](docs/images/orders.png)
 
-`ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
+`ColumnType` lists the formats a column can have. Without one, the format follows from the Java type. For any other, set
+`numberFormat` to one in the notation of Excel, such as `@ReportColumn(numberFormat = "0.00 \"kg\"")`.
 
 A `description` in `@Report` adds a smaller line below the title. `totalFunction = TotalsRowFunction.SUM` in
 `@ReportColumn` adds a totals row to the table; every other component of the record that is to stay a column then needs
@@ -185,6 +186,8 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
   the result as a style of its own. Call `reset()` in between to start the next style from nothing.
 - **A style name must exist** when the workbook is created, or `createWorkbook()` throws and names the cell. The style may
   be defined after the cell that uses it. `BuiltInStyles` has the names of those that every workbook has.
+- **Text in a number format needs quotes.** `withNumberFormat("0.00 \"kg\"")` shows 1.5 as `1.50 kg`. Without the quotes, `g`
+  would be a part of a date, and Excel would not open the file. The common mistakes of this kind are refused at once.
 - **Currency shows whole dollars.** `withCurrencyFormat()` and `ColumnType.CURRENCY` show 12.75 as `$13`. To show cents,
   use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
 - **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.

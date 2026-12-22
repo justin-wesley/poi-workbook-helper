@@ -28,6 +28,11 @@ public interface ColumnConfiguration<T> extends Comparable<ColumnConfiguration<T
     /** What to write to the cells, and in which format. */
     ColumnType getColumnType();
 
+    /** A number format that replaces the one of the type, such as {@code 0.0 "kg"}, or null to keep that. */
+    default String getNumberFormat() {
+        return null;
+    }
+
     /** The name by which links refer to this column, and which messages show. It is unique within the report. */
     String getPropertyName();
 

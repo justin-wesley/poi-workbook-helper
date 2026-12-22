@@ -35,6 +35,7 @@ public final class Examples {
         save(StyleExamples.combinedStyles(), directory.resolve("combined-styles.xlsx"));
         save(StyleExamples.inlineStyles(), directory.resolve("inline-styles.xlsx"));
         save(StyleExamples.rgbColors(), directory.resolve("rgb-colors.xlsx"));
+        save(StyleExamples.numberFormats(), directory.resolve("number-formats.xlsx"));
         save(StyleExamples.styleFromACell(), directory.resolve("style-from-a-cell.xlsx"));
         save(StyleExamples.bordersAndMergedCells(), directory.resolve("borders-and-merged-cells.xlsx"));
         save(StyleExamples.stylesFromData(), directory.resolve("styles-from-data.xlsx"));
@@ -60,6 +61,7 @@ public final class Examples {
         save(ReportColumnExamples.computedColumns(), directory.resolve("report-computed-columns.xlsx"));
         save(ReportColumnExamples.records(), directory.resolve("report-records.xlsx"));
         save(ReportColumnExamples.totals(), directory.resolve("report-totals.xlsx"));
+        save(ReportColumnExamples.numberFormats(), directory.resolve("report-number-formats.xlsx"));
         save(ReportColumnExamples.calculatedColumns(), directory.resolve("report-calculated-columns.xlsx"));
         save(ReportColumnExamples.plainRecords(), directory.resolve("report-plain-records.xlsx"));
         save(ReportLayoutExamples.customStyle(), directory.resolve("report-custom-style.xlsx"));

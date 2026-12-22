@@ -68,6 +68,9 @@ public @interface CalculatedColumn {
      */
     ColumnType columnType() default ColumnType.FORMULA;
 
+    /** A number format that replaces the one of the {@link #columnType()}, see {@link ReportColumn#numberFormat()}. */
+    String numberFormat() default ReportColumn.NULL;
+
     /** What the totals row shows below this column, see {@link ReportColumn#totalFunction()}. */
     TotalsRowFunction totalFunction() default TotalsRowFunction.NONE;
 

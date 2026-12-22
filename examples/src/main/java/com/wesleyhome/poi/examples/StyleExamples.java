@@ -9,6 +9,7 @@ import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Workbook;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /** How cells can look. */
@@ -74,6 +75,18 @@ final class StyleExamples {
                 .withBottomBorder(BorderStyle.THICK, navy);
         }
         return sheet.createWorkbook();
+    }
+
+    /** Excel's own notation: text in quotes, different parts for negative numbers and zero, colors and dates. */
+    static Workbook numberFormats() {
+        return WorkbookGenerator.createNewWorkbook()
+            .generateStyles(styles -> styles.withNumberFormat("#,##0.00 \"kg\"").as("weight"))
+            .sheet("Number formats")
+            .nextCell().havingValue(1234.5).usingStyle("weight").autosize()
+            .nextRow().nextCell().havingValue(-0.125).withNumberFormat("+0.0%;[Red]-0.0%;0%")
+            .nextRow().nextCell().havingValue(19.99).withNumberFormat("[$€-407] #,##0.00")
+            .nextRow().nextCell().havingValue(LocalDate.of(2026, 1, 5)).withNumberFormat("yyyy-mm-dd")
+            .createWorkbook();
     }
 
     /** Styling set on a cell changes that cell only, on top of its named style. */

@@ -28,8 +28,15 @@ interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
         return change(style -> style.withBorders(change.apply(style.borders())));
     }
 
-    private T withNumberFormat(String format) {
+    /** Does not check the format. */
+    private T withKnownFormat(String format) {
         return change(style -> style.withNumberFormat(format));
+    }
+
+    @Override
+    default T withNumberFormat(String format) {
+        NumberFormatRules.check(format);
+        return withKnownFormat(format);
     }
 
     @Override
@@ -49,47 +56,47 @@ interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
 
     @Override
     default T withDateFormat() {
-        return withNumberFormat("m/d/yy");
+        return withKnownFormat("m/d/yy");
     }
 
     @Override
     default T withDateTimeFormat() {
-        return withNumberFormat("m/d/yy h:mm AM/PM");
+        return withKnownFormat("m/d/yy h:mm AM/PM");
     }
 
     @Override
     default T withIntegerFormat() {
-        return withNumberFormat("0");
+        return withKnownFormat("0");
     }
 
     @Override
     default T withNumericFormat() {
-        return withNumberFormat("#,##0.00");
+        return withKnownFormat("#,##0.00");
     }
 
     @Override
     default T withCurrencyFormat() {
-        return withNumberFormat("\"$\"#,##0_);(\"$\"#,##0)");
+        return withKnownFormat("\"$\"#,##0_);(\"$\"#,##0)");
     }
 
     @Override
     default T withAccountingFormat() {
-        return withNumberFormat("_(\"$\"* #,##0.00_);_(\"$\"* (#,##0.00);_(\"$\"* \"-\"??_);_(@_)");
+        return withKnownFormat("_(\"$\"* #,##0.00_);_(\"$\"* (#,##0.00);_(\"$\"* \"-\"??_);_(@_)");
     }
 
     @Override
     default T withFractionFormat() {
-        return withNumberFormat("# ?/?");
+        return withKnownFormat("# ?/?");
     }
 
     @Override
     default T withScientificFormat() {
-        return withNumberFormat("0.00E+00");
+        return withKnownFormat("0.00E+00");
     }
 
     @Override
     default T withZipCodeFormat() {
-        return withNumberFormat("[<=99999]00000;00000-0000");
+        return withKnownFormat("[<=99999]00000;00000-0000");
     }
 
     @Override

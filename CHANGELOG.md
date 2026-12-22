@@ -65,6 +65,8 @@ covers these with examples, for code written for 1.6.
 ### Added
 
 - Frozen rows and columns: `withFrozenRows(1)` and `withFrozenColumns(1)` on sheets, and `@Report(freezeHeader = true)`.
+- Number formats of your own: `withNumberFormat("#,##0.00 \"kg\"")` on cells and `CellStyler`, and `numberFormat` on
+  `@ReportColumn` and `@CalculatedColumn`.
 - Names for tables, such as `new DefaultTableConfiguration(style).withName("Sales")`, and formulas that refer to tables, such as
   `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table. `@Report(tableName = "Orders")` does it for a
   report (#8).

@@ -61,6 +61,11 @@ final class AnnotatedColumn<T> implements AnnotationColumn<T> {
         return annotation.columnType();
     }
 
+    @Override
+    public String getNumberFormat() {
+        return ReportColumn.NULL.equals(annotation.numberFormat()) ? null : annotation.numberFormat();
+    }
+
     boolean isWithoutAnnotation() {
         return property.isWithoutAnnotation();
     }
