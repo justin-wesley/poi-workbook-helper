@@ -97,24 +97,29 @@ class ValidationTest {
 
     static Stream<Arguments> comparisons() {
         return Stream.of(
-            arguments(Validation.wholeNumber().between(1, 10L), ValidationType.INTEGER, OperatorType.BETWEEN, 1.0, 10.0),
-            arguments(Validation.wholeNumber().equalTo(new BigDecimal("2.0")), ValidationType.INTEGER, OperatorType.EQUAL, 2.0, null),
-            arguments(Validation.wholeNumber().atLeast(1E9), ValidationType.INTEGER, OperatorType.GREATER_OR_EQUAL, 1E9, null),
-            arguments(Validation.decimal().notBetween(-1.5, 2), ValidationType.DECIMAL, OperatorType.NOT_BETWEEN, -1.5, 2.0),
-            arguments(Validation.decimal().between(3, 3), ValidationType.DECIMAL, OperatorType.BETWEEN, 3.0, 3.0),
-            arguments(Validation.decimal().greaterThan(0.00001), ValidationType.DECIMAL, OperatorType.GREATER_THAN, 0.00001, null),
-            arguments(Validation.decimal().lessThan(1E300), ValidationType.DECIMAL, OperatorType.LESS_THAN, 1E300, null),
-            arguments(Validation.date().atMost(DATE), ValidationType.DATE, OperatorType.LESS_OR_EQUAL, 46027.0, null),
-            arguments(Validation.date().between(LocalDate.of(1900, 1, 1), LocalDate.of(9999, 12, 31)), ValidationType.DATE, OperatorType.BETWEEN, 1.0, 2958465.0),
-            arguments(Validation.textLength().notEqualTo(5), ValidationType.TEXT_LENGTH, OperatorType.NOT_EQUAL, 5.0, null),
-            arguments(Validation.textLength().atLeast(0), ValidationType.TEXT_LENGTH, OperatorType.GREATER_OR_EQUAL, 0.0, null));
+            comparison(() -> Validation.wholeNumber().between(1, 10L), ValidationType.INTEGER, OperatorType.BETWEEN, 1.0, 10.0),
+            comparison(() -> Validation.wholeNumber().equalTo(new BigDecimal("2.0")), ValidationType.INTEGER, OperatorType.EQUAL, 2.0, null),
+            comparison(() -> Validation.wholeNumber().atLeast(1E9), ValidationType.INTEGER, OperatorType.GREATER_OR_EQUAL, 1E9, null),
+            comparison(() -> Validation.decimal().notBetween(-1.5, 2), ValidationType.DECIMAL, OperatorType.NOT_BETWEEN, -1.5, 2.0),
+            comparison(() -> Validation.decimal().between(3, 3), ValidationType.DECIMAL, OperatorType.BETWEEN, 3.0, 3.0),
+            comparison(() -> Validation.decimal().greaterThan(0.00001), ValidationType.DECIMAL, OperatorType.GREATER_THAN, 0.00001, null),
+            comparison(() -> Validation.decimal().lessThan(1E300), ValidationType.DECIMAL, OperatorType.LESS_THAN, 1E300, null),
+            comparison(() -> Validation.date().atMost(DATE), ValidationType.DATE, OperatorType.LESS_OR_EQUAL, 46027.0, null),
+            comparison(() -> Validation.date().between(LocalDate.of(1900, 1, 1), LocalDate.of(9999, 12, 31)), ValidationType.DATE, OperatorType.BETWEEN, 1.0, 2958465.0),
+            comparison(() -> Validation.textLength().notEqualTo(5), ValidationType.TEXT_LENGTH, OperatorType.NOT_EQUAL, 5.0, null),
+            comparison(() -> Validation.textLength().atLeast(0), ValidationType.TEXT_LENGTH, OperatorType.GREATER_OR_EQUAL, 0.0, null));
+    }
+
+    /** Not created before the test, so that a failure belongs to it. */
+    private static Arguments comparison(Supplier<Validation> validation, int type, int operator, Double first, Double second) {
+        return arguments(validation, type, operator, first, second);
     }
 
     @ParameterizedTest
     @MethodSource("comparisons")
-    void compares(Validation validation, int type, int operator, Double first, Double second) {
+    void compares(Supplier<Validation> validation, int type, int operator, Double first, Double second) {
         for (WorkbookType workbookType : WorkbookType.values()) {
-            DataValidationConstraint constraint = written(workbookType, validation).getValidationConstraint();
+            DataValidationConstraint constraint = written(workbookType, validation.get()).getValidationConstraint();
 
             assertThat(constraint.getValidationType()).isEqualTo(type);
             assertThat(constraint.getOperator()).isEqualTo(operator);
@@ -167,6 +172,11 @@ class ValidationTest {
     @MethodSource("refused")
     void refusesWhatExcelCannotDoAtOnce(String message, Supplier<Validation> validation) {
         assertThatIllegalArgumentException().isThrownBy(validation::get).withMessageContaining(message);
+    }
+
+    @Test
+    void takesTheLargestNumber() {
+        assertThat(constraint(Validation.decimal().atMost(9.99999999999999E307)).getFormula1()).isEqualTo("9.99999999999999E+307");
     }
 
     @Test
