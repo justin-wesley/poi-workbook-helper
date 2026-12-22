@@ -11,6 +11,7 @@ import java.util.List;
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /** Sheets, rows and cells that are kept in a variable while the generator moves on to other ones. */
 class HeldGeneratorTest {
@@ -26,7 +27,7 @@ class HeldGeneratorTest {
         for (SheetGenerator sheet : List.of(one, two)) {
             sheet.startTable().havingValue("Header of " + sheet);
             sheet.nextRow().nextCell().havingValue(1);
-            sheet.endTable(TABLE);
+            assertThat(sheet.endTable(TABLE)).isSameAs(sheet.cell("A2"));
         }
 
         XSSFWorkbook result = build(workbook);
@@ -62,11 +63,21 @@ class HeldGeneratorTest {
         body.nextCell().havingValue(1);
         sheet.row(7).nextCell().havingValue("elsewhere");
 
-        header.startTable();
-        body.endTable(TABLE);
+        assertThat(header.startTable()).isSameAs(sheet.cell("A1"));
+        assertThat(body.endTable(TABLE)).isSameAs(sheet.cell("A2"));
 
         assertThat(build(sheet.workbook()).getSheetAt(0).getTables().get(0).getArea().formatAsString())
             .isEqualTo("A1:A2");
+    }
+
+    @Test
+    void rowsDoNotGetACellWhenATableCannotEndThere() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("One");
+        RowGenerator other = sheet.sheet("Two").nextRow();
+        sheet.startTable();
+
+        assertThatIllegalStateException().isThrownBy(() -> other.endTable(TABLE)).withMessageContaining("Two");
+        assertThat(other.nextCell().columnNum()).isZero();
     }
 
     @Test
@@ -76,7 +87,7 @@ class HeldGeneratorTest {
         workbook.sheet("Two").nextCell().havingValue("Header");
         workbook.startTable();
         workbook.nextRow().nextCell().havingValue(1);
-        workbook.endTable(TABLE);
+        assertThat(workbook.endTable(TABLE)).isSameAs(workbook.sheet("Two").cell("A2"));
 
         assertThat(build(workbook).getSheet("Two").getTables()).hasSize(1);
     }

@@ -166,6 +166,8 @@ class TableTest {
 
         for (int i = 0; i < 2; i++) {
             XSSFWorkbook workbook = build(generator.sheet());
+            assertThat(workbook.getTable("Table1").getDisplayName()).isEqualTo("Table1");
+            assertThat(workbook.getTable("Table2").getDisplayName()).isEqualTo("Table2");
             assertThat(workbook.getTable("Table1").getColumns().get(0).getName()).isEqualTo("First");
             assertThat(workbook.getTable("Table2").getColumns().get(0).getName()).isEqualTo("Second");
             assertThat(workbook.getTable("Table3").getColumns().get(0).getName()).isEqualTo("Third");

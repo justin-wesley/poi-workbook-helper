@@ -422,9 +422,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     public void applyCell(Row row) {
         Cell cell = CellUtil.getCell(row, columnNum);
-        if (!hasValue()) {
-            cell.setBlank();
-        } else {
+        if (hasValue()) {
             switch (cellType) {
                 case TIMESTAMP:
                 case DATE:

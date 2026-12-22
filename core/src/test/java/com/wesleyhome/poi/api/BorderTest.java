@@ -6,8 +6,11 @@ import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +108,38 @@ class BorderTest {
         assertThat(last.getBorderLeft()).isEqualTo(BorderStyle.NONE);
         assertThat(last.getBorderRight()).isEqualTo(BorderStyle.DOUBLE);
         assertThat(last.getRightBorderColor()).isEqualTo(IndexedColors.ORANGE.getIndex());
+    }
+
+    @Test
+    void goesAroundARangeOfAFinishedWorkbook() throws IOException {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cellStyler().reset().withBackgroundColor(IndexedColors.YELLOW)
+            .withTopBorder(BorderStyle.THIN, IndexedColors.RED)
+            .withBottomBorder(BorderStyle.THICK, IndexedColors.BLUE)
+            .withLeftBorder(BorderStyle.DASHED, IndexedColors.GREEN)
+            .withRightBorder(BorderStyle.DOUBLE, IndexedColors.ORANGE).as("box")
+            .reset().withTopBorder(BorderStyle.THIN, null).as("line");
+        try (Workbook workbook = generator.createWorkbook()) {
+            Sheet sheet = workbook.getSheetAt(0);
+            generator.cellStyler().applyCellStyle(CellRangeAddress.valueOf("B2:D4"), sheet, "box");
+            generator.cellStyler().applyCellStyle(CellRangeAddress.valueOf("F2:G3"), sheet, "line");
+
+            CellStyle first = convertToCell(sheet, "B2").getCellStyle();
+            assertThat(first.getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
+            assertThat(first.getBorderTop()).isEqualTo(BorderStyle.THIN);
+            assertThat(first.getTopBorderColor()).isEqualTo(IndexedColors.RED.getIndex());
+            assertThat(first.getBorderLeft()).isEqualTo(BorderStyle.DASHED);
+            assertThat(first.getLeftBorderColor()).isEqualTo(IndexedColors.GREEN.getIndex());
+            assertThat(first.getBorderBottom()).isEqualTo(BorderStyle.NONE);
+            assertThat(first.getBorderRight()).isEqualTo(BorderStyle.NONE);
+            CellStyle last = convertToCell(sheet, "D4").getCellStyle();
+            assertThat(last.getBorderBottom()).isEqualTo(BorderStyle.THICK);
+            assertThat(last.getBottomBorderColor()).isEqualTo(IndexedColors.BLUE.getIndex());
+            assertThat(last.getBorderRight()).isEqualTo(BorderStyle.DOUBLE);
+            assertThat(last.getRightBorderColor()).isEqualTo(IndexedColors.ORANGE.getIndex());
+            assertThat(last.getBorderTop()).isEqualTo(BorderStyle.NONE);
+            assertThat(convertToCell(sheet, "G2").getCellStyle().getBorderTop()).isEqualTo(BorderStyle.THIN);
+        }
     }
 
     private static CellStyle styleOfA1(SheetGenerator generator) {
