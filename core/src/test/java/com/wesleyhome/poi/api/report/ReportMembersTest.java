@@ -1,5 +1,6 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.outside.PrivateMembers;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
@@ -60,8 +61,8 @@ class ReportMembersTest {
     void readsGettersOfAClassWithAWriteOnlyProperty() {
         XSSFSheet sheet = sheetOf(WithWriteOnlyProperty.class, new WithWriteOnlyProperty());
 
-        assertThat(headers(sheet)).containsExactlyInAnyOrder("FULL NAME", "ACTIVE");
-        assertThat(rowTexts(sheet, 4)).containsExactlyInAnyOrder("Ada Lovelace", "TRUE");
+        assertThat(headers(sheet)).containsExactly("ACTIVE", "FULL NAME");
+        assertThat(rowTexts(sheet, 4)).containsExactly("TRUE", "Ada Lovelace");
     }
 
     @Report(sheetName = "Getters")
@@ -142,14 +143,13 @@ class ReportMembersTest {
     void putsInheritedFieldsFirstAndGettersLast() {
         XSSFSheet sheet = sheetOf(Child.class, new Child());
 
-        assertThat(headers(sheet)).startsWith("ZONE", "Child area", "EXTRA").hasSize(5);
-        assertThat(headers(sheet).subList(3, 5)).containsExactlyInAnyOrder("Child label", "KIND");
+        assertThat(headers(sheet)).containsExactly("ZONE", "Child area", "EXTRA", "KIND", "Child label");
     }
 
     @Test
     void readsOverriddenMembersFromTheSubclass() {
         assertThat(rowTexts(sheetOf(Child.class, new Child()), 4))
-            .containsExactlyInAnyOrder("base zone", "child area", "child extra", "child label", "child kind");
+            .containsExactly("base zone", "child area", "child extra", "child kind", "child label");
     }
 
     @Report(sheetName = "Methods")
@@ -170,8 +170,8 @@ class ReportMembersTest {
     void readsMethodsOfARecordAfterItsComponents() {
         XSSFSheet sheet = sheetOf(Line.class, new Line(2, 1.5, "ok"));
 
-        assertThat(headers(sheet)).startsWith("QUANTITY", "PRICE").containsOnly("QUANTITY", "PRICE", "TOTAL", "Remark");
-        assertThat(rowTexts(sheet, 4)).containsExactlyInAnyOrder("2", "1.50", "3.00", "(ok)");
+        assertThat(headers(sheet)).containsExactly("QUANTITY", "PRICE", "Remark", "TOTAL");
+        assertThat(rowTexts(sheet, 4)).containsExactly("2", "1.50", "(ok)", "3.00");
     }
 
     @Report(sheetName = "Methods")
@@ -211,9 +211,9 @@ class ReportMembersTest {
     void namesAPropertyAfterTheMethodUnlessItIsAGetter() {
         assertThat(new AnnotatedReportConfiguration<>(AlmostGetters.class).columns())
             .extracting(ColumnConfiguration::getPropertyName)
-            .containsExactlyInAnyOrder("issue", "get", "is", "getaway", "isolated", "URL");
+            .containsExactly("URL", "get", "getaway", "is", "isolated", "issue");
         assertThat(rowTexts(sheetOf(AlmostGetters.class, new AlmostGetters()), 4))
-            .containsExactlyInAnyOrder("TRUE", "got", "FALSE", "car", "alone", "address");
+            .containsExactly("address", "got", "car", "FALSE", "alone", "TRUE");
     }
 
     @Report
@@ -275,5 +275,95 @@ class ReportMembersTest {
     @Test
     void readsAGetterThatImplementsAGenericOneOnce() {
         assertThat(rowTexts(sheetOf(Labelled.class, new Labelled()), 4)).containsExactly("label");
+    }
+
+    static class BaseTotals {
+        @ReportColumn
+        int zulu() {
+            return 1;
+        }
+
+        @ReportColumn
+        int getMike() {
+            return 2;
+        }
+
+        @ReportColumn
+        int alpha() {
+            return 3;
+        }
+    }
+
+    @Report(sheetName = "Order")
+    static class Totals extends BaseTotals {
+        @ReportColumn
+        int yankee() {
+            return 4;
+        }
+
+        @ReportColumn
+        int getBravo() {
+            return 5;
+        }
+
+        @Override
+        @ReportColumn(columnHeader = "Own zulu")
+        int zulu() {
+            return 6;
+        }
+
+        @ReportColumn
+        int charlie() {
+            return 7;
+        }
+    }
+
+    /** The JVM lists methods in an order that can change from run to run, so it must not decide. */
+    @Test
+    void ordersMethodsByPropertyNameWithInheritedOnesFirst() {
+        XSSFSheet sheet = sheetOf(Totals.class, new Totals());
+
+        assertThat(headers(sheet)).containsExactly("ALPHA", "MIKE", "Own zulu", "BRAVO", "CHARLIE", "YANKEE");
+        assertThat(rowTexts(sheet, 4)).containsExactly("3", "2", "6", "5", "7", "4");
+    }
+
+    abstract static class Generic<V> {
+        @ReportColumn(columnHeader = "Generic")
+        public abstract V getValue();
+    }
+
+    @Report(sheetName = "Generic")
+    static class Specific extends Generic<Integer> {
+        @Override
+        @ReportColumn(columnHeader = "Specific")
+        public Integer getValue() {
+            return 3;
+        }
+    }
+
+    @Test
+    void takesTheAnnotationOfTheMostSpecificMethod() {
+        assertThat(headers(sheetOf(Specific.class, new Specific()))).containsExactly("Specific");
+    }
+
+    @Test
+    void readsPrivateMembersOfAnotherPackage() {
+        assertThat(rowTexts(sheetOf(PrivateMembers.class, new PrivateMembers()), 4)).containsExactly("field", "'method'");
+    }
+
+    @Report(sheetName = "Is")
+    static class NotBoolean {
+        @ReportColumn
+        String isOpen() {
+            return "maybe";
+        }
+    }
+
+    @Test
+    void takesOnlyABooleanIsMethodForAGetter() {
+        XSSFSheet sheet = sheetOf(NotBoolean.class, new NotBoolean());
+
+        assertThat(headers(sheet)).containsExactly("IS OPEN");
+        assertThat(text(sheet, "A4")).isEqualTo("maybe");
     }
 }

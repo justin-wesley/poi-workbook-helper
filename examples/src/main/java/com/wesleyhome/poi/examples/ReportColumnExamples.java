@@ -77,10 +77,32 @@ final class ReportColumnExamples {
     @Report(sheetName = "Issues")
     record Issue(
         @ReportColumn(display = false) String project,
+        // Raw, because the slash in a project is part of the path.
         @ReportColumn(columnType = ColumnType.URL,
-            urlFormattingText = "https://github.com/${project}/issues/" + ReportColumn.THIS) int number,
+            urlFormattingText = "https://github.com/${raw:project}/issues/" + ReportColumn.THIS) int number,
         // Without a formatting text the value is both the address and the text.
         @ReportColumn(columnType = ColumnType.URL) String home
+    ) {
+    }
+
+    /**
+     * A template turns a value into an address. Values are escaped, except at the very start, where they supply the
+     * beginning of the address, and with "raw:", for values that contain a path or are escaped already.
+     */
+    static Workbook linkEscaping() {
+        return report(Search.class, List.of(
+            new Search("C&A 100%", "https://www.bing.com/search?q=", "guides/getting started", "guides/getting%20started")));
+    }
+
+    @Report(sheetName = "Searches")
+    record Search(
+        // https://www.bing.com/search?q=C%26A%20100%25
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "${engine}${this}") String term,
+        @ReportColumn(display = false) String engine,
+        // https://example.com/guides%2Fgetting%20started
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${this}") String escaped,
+        // https://example.com/guides/getting%20started
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${raw:this}") String raw
     ) {
     }
 

@@ -1,10 +1,16 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.internal.Hyperlink;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +40,7 @@ class ReportLinksTest {
         XSSFSheet sheet = sheetOf(Link.class, new Link("x", "p$1", "s"));
 
         assertThat(text(sheet, "B4")).isEqualTo("p$1");
-        assertThat(cell(sheet, "B4").getHyperlink().getAddress()).isEqualTo("https://example.com/s/p$1?again=p$1");
+        assertThat(cell(sheet, "B4").getHyperlink().getAddress()).isEqualTo("https://example.com/s/p%241?again=p%241");
     }
 
     @Test
@@ -102,5 +108,163 @@ class ReportLinksTest {
         assertThatThrownBy(() -> sheetOf(Misspelled.class, new Misspelled("p")))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("nowhere");
+    }
+
+    @Report(sheetName = "Escaped")
+    record Escaped(
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/?q=${this}") String last,
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${last}/end") String middle,
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "${site}${this}") String afterAnother,
+        @ReportColumn(display = false) String site
+    ) {
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "C&A, C%26A",
+        "C#, C%23",
+        "100%, 100%25",
+        "a b, a%20b",
+        "a/b, a%2Fb",
+        "a+b*c, a%2Bb%2Ac",
+        "x?y=z, x%3Fy%3Dz",
+        "ü, %C3%BC",
+        "😀, %F0%9F%98%80",
+        "a%20b, a%2520b",
+        "Az09-._~, Az09-._~"
+    })
+    void escapesAValueInsideAnAddress(String value, String escaped) {
+        XSSFSheet sheet = sheetOf(Escaped.class, new Escaped(value, value, value, "https://example.com/?a=1&q="));
+
+        assertThat(address(sheet, "A4")).isEqualTo("https://example.com/?q=" + escaped);
+        assertThat(address(sheet, "B4")).isEqualTo("https://example.com/" + escaped + "/end");
+        assertThat(address(sheet, "C4")).isEqualTo("https://example.com/?a=1&q=" + escaped);
+        assertThat(rowTexts(sheet, 4)).containsExactly(value, value, value);
+    }
+
+    @Report(sheetName = "Unescaped")
+    record Unescaped(
+        @ReportColumn(columnType = ColumnType.URL) String withoutTemplate,
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = ReportColumn.THIS) String whole,
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "${whole}&c=${whole}") String first,
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${raw:raw}/${raw:this}/${raw}") String inserted,
+        @ReportColumn(display = false) String raw
+    ) {
+    }
+
+    @Test
+    void insertsAnAddressOrARawValueAsItIs() {
+        String address = "https://example.com/a%20b?a=1&b=2#c";
+
+        XSSFSheet sheet = sheetOf(Unescaped.class, new Unescaped(address, address, "first", "d/e", "f/%67"));
+
+        assertThat(address(sheet, "A4")).isEqualTo(address);
+        assertThat(address(sheet, "B4")).isEqualTo(address);
+        assertThat(address(sheet, "C4")).isEqualTo("https://example.com/a%20b?a=1&b=2#c&c=https%3A%2F%2Fexample.com%2Fa%2520b%3Fa%3D1%26b%3D2%23c");
+        assertThat(address(sheet, "D4")).isEqualTo("https://example.com/f/%67/d/e/f%2F%2567");
+    }
+
+    @Test
+    void namesAnAddressThatIsNotValid() {
+        assertThatThrownBy(() -> sheetOf(Unescaped.class, new Unescaped("x", "https://example.com/100%", "x", "x", "x")))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("'whole'").hasMessageContaining("'https://example.com/100%'");
+    }
+
+    @Report(sheetName = "Hyperlinks")
+    record WithHyperlink(@ReportColumn Hyperlink link) {
+    }
+
+    @Test
+    void namesAHyperlinkWithoutAValidAddress() {
+        assertThatThrownBy(() -> sheetOf(WithHyperlink.class, new WithHyperlink(new Hyperlink(null, "text"))))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'link'");
+        assertThatThrownBy(() -> sheetOf(WithHyperlink.class, new WithHyperlink(new Hyperlink("a|b", "text"))))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'link'").hasMessageContaining("'a|b'");
+    }
+
+    @Report(sheetName = "Numbers")
+    record Numbered(
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${this}/${id}") Double page,
+        @ReportColumn(columnType = ColumnType.TEXT) Object id
+    ) {
+    }
+
+    @Test
+    void writesNumbersInLinksAsInTextColumns() {
+        XSSFSheet sheet = sheetOf(Numbered.class, new Numbered(12000000.0, new BigDecimal("1E+3")));
+
+        assertThat(rowTexts(sheet, 4)).containsExactly("12000000", "1000");
+        assertThat(address(sheet, "A4")).isEqualTo("https://example.com/12000000/1000");
+    }
+
+    @Report(sheetName = "Hidden")
+    record HiddenParts(
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "${host}${raw:path}") String name,
+        @ReportColumn(display = false) String host,
+        @ReportColumn(display = false) String path
+    ) {
+    }
+
+    @Test
+    void combinesSeveralHiddenColumns() {
+        XSSFSheet sheet = sheetOf(HiddenParts.class, new HiddenParts("home", "https://example.com", "/start"));
+
+        assertThat(address(sheet, "A4")).isEqualTo("https://example.com/start");
+    }
+
+    @Report(sheetName = "Blank")
+    record BlankFormat(@ReportColumn(columnType = ColumnType.URL, urlFormattingText = "  ") String site) {
+    }
+
+    @Test
+    void takesABlankFormattingTextForNone() {
+        assertThat(address(sheetOf(BlankFormat.class, new BlankFormat("https://example.com")), "A4")).isEqualTo("https://example.com");
+    }
+
+    @Test
+    void refersToAColumnThatIsConfiguredInCode() {
+        ReportConfiguration<Misspelled> configuration = new AnnotatedReportConfiguration<>(Misspelled.class) {
+            @Override
+            public ColumnConfiguration<Misspelled> getColumnConfiguration(String propertyName) {
+                return new ColumnConfiguration<>() {
+                    @Override
+                    public boolean isDisplayed() {
+                        return false;
+                    }
+
+                    @Override
+                    public String getColumnHeader() {
+                        return null;
+                    }
+
+                    @Override
+                    public Object getColumnValue(Misspelled value) {
+                        return "https://example.com/" + value.page();
+                    }
+
+                    @Override
+                    public String getColumn() {
+                        return ReportColumn.NULL;
+                    }
+
+                    @Override
+                    public ColumnType getColumnType() {
+                        return ColumnType.TEXT;
+                    }
+
+                    @Override
+                    public String getPropertyName() {
+                        return propertyName;
+                    }
+                };
+            }
+        };
+
+        assertThat(address(sheetOf(configuration, List.of(new Misspelled("p"))), "A4")).isEqualTo("https://example.com/p");
+    }
+
+    private static String address(XSSFSheet sheet, String reference) {
+        return cell(sheet, reference).getHyperlink().getAddress();
     }
 }
