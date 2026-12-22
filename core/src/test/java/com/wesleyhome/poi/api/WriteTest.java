@@ -150,7 +150,8 @@ class WriteTest {
         CellGenerator cell = WorkbookGenerator.createSheet(type).nextCell().havingValue("saved");
 
         assertThatIOException().isThrownBy(() -> cell.writeTo(new FailingStream(new ByteArrayOutputStream(), bytes, full)))
-            .withMessage("disk full").satisfies(e -> assertThat(e == full || e.getCause() instanceof OpenXML4JRuntimeException).isTrue());
+            .withMessage("disk full").satisfies(e -> assertThat(e == full
+                || e.getCause() instanceof OpenXML4JRuntimeException && List.of(e.getSuppressed()).contains(full)).isTrue());
     }
 
     @GeneratedParametersTest
