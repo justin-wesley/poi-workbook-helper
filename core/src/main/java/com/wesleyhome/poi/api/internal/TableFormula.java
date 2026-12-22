@@ -39,9 +39,6 @@ record TableFormula(String written, String withoutRefs, boolean relative) {
      * @throws IllegalArgumentException if a reference is wrong, or if the workbook has no tables
      */
     static Optional<TableFormula> of(String formula, DefaultCellGenerator cell, WrittenTables tables) {
-        if (tables.isEmpty() && formula.indexOf('[') < 0) {
-            return Optional.empty();
-        }
         return new Reader(formula, cell, tables).read();
     }
 

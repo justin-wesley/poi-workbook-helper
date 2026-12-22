@@ -59,10 +59,6 @@ final class WrittenTables {
         return workbookType;
     }
 
-    boolean isEmpty() {
-        return byTable.isEmpty();
-    }
-
     NamedTable get(Table table) {
         return byTable.get(table);
     }

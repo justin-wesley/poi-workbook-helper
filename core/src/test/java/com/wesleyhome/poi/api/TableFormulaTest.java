@@ -168,6 +168,29 @@ class TableFormulaTest {
     }
 
     @Test
+    void meanTheTableThatTheyAreIn() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN, "[@Quantity]", null);
+        sheet.cell("B8").startTable().havingValue("Weight").nextCell().havingValue("Twice");
+        sheet.cell("B9").havingValue(4);
+        sheet.cell("C9").withFormula("2*[@Weight]").endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+
+        Workbook workbook = saveAndReopen(sheet.createWorkbook());
+
+        assertThat(cell(workbook, "Data", "C9").getCellFormula()).isEqualTo("2*Table1[[#This Row],[Weight]]");
+        assertThat(valueOf(cell(workbook, "Data", "C9"))).isEqualTo(8);
+    }
+
+    @Test
+    void referToAColumnWithALinkAsItsHeader() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
+        sheet.startTable().havingValue(new Link("https://example.com", "Amount")).nextRow().nextCell().havingValue(7)
+            .endTable(SALES.withTotals(TableTotals.NONE.with("Amount", TotalsRowFunction.SUM)));
+        sheet.cell("C1").withFormula("SUM(Sales[Amount])");
+
+        assertThat(valueOf(cell(saveAndReopen(sheet.createWorkbook()), "Data", "C1"))).isEqualTo(7);
+    }
+
+    @Test
     void canUseTheNameOfATableThatWasNotNamed() {
         SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
         sheet.startTable().havingValue("Amount").nextRow().nextCell().havingValue(7).endTable(TableStyle.TABLE_STYLE_MEDIUM_2);

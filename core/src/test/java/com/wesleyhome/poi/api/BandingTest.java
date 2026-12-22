@@ -168,8 +168,9 @@ class BandingTest {
     void needsRowsBelowTheHeaderRows() {
         SheetGenerator sheet = WorkbookGenerator.createSheet();
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sheet.withBanding("A1:B2", Banding.rows(BLUE).skippingHeaderRows(2)))
-            .withMessage("The range A1:B2 has no row below its 2 header rows");
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.withBanding("A5:B6", Banding.rows(BLUE).skippingHeaderRows(2)))
+            .withMessage("The range A5:B6 has no row below its 2 header rows");
+        assertThat(Banding.rows(BLUE).skippingHeaderRows(0)).isEqualTo(Banding.rows(BLUE));
         assertThatIllegalArgumentException().isThrownBy(() -> Banding.rows(BLUE).skippingHeaderRows(-1))
             .withMessage("The number of header rows cannot be negative: -1");
     }

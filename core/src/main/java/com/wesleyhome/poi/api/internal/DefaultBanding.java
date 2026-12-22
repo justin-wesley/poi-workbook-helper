@@ -70,8 +70,9 @@ public record DefaultBanding(boolean rows, List<StyleColor> colors, int headerRo
         int firstColumn = range.getFirstColumn();
         if (oldFormat) {
             // Excel loses count with the references below when it inserts rows into an .xls file.
-            int even = 1 - (rows ? firstRow + 1 : firstColumn + 1) % 2;
-            return String.format("MOD(%s()+%d,2)", rows ? "ROW" : "COLUMN", even);
+            // They count from 1 and these numbers from 0, so one at an even number has an odd one there.
+            boolean odd = (rows ? firstRow : firstColumn) % 2 == 0;
+            return String.format(odd ? "MOD(%s(),2)" : "MOD(%s()+1,2)", rows ? "ROW" : "COLUMN");
         }
         // Nothing else is absolute, or the formula would break when Excel deletes the first row or column of the range.
         String first = new CellReference(firstRow, firstColumn, rows, !rows).formatAsString();

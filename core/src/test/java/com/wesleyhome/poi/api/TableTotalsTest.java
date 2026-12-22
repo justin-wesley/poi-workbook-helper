@@ -273,6 +273,16 @@ class TableTotalsTest {
     }
 
     @Test
+    void nameTheColumnOfARefusedLabelWhereverTheTableStarts() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet();
+        sheet.cell("C3").startTable().havingValue("a").nextCell().havingValue("b");
+        sheet.cell("D4").havingValue(2);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.withLabel("b", "\u0001")))
+            .withMessageContaining("the label below 'b'");
+    }
+
+    @Test
     void refuseLabelsThatAreTooLongForExcel() {
         SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN);
 

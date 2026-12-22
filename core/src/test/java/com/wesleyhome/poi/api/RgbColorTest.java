@@ -91,7 +91,7 @@ class RgbColorTest {
     /** The nearest of the 56 colors that the old format has. */
     @ParameterizedTest
     @CsvSource({"#1F4E79, 003366", "#FF0000, FF0000", "#FE0101, FF0000", "#FEFEFE, FFFFFF", "#010101, 000000", "#FFC000, FFCC00",
-        "#00B050, 339966"})
+        "#00B050, 339966", "#C00000, 800000", "#A00050, 800080", "#5B9BD5, 33CCCC"})
     void becomesTheNearestColorInAnXlsFile(String color, String written) {
         SheetGenerator generator = WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN);
         RgbColor rgb = RgbColor.of(color);

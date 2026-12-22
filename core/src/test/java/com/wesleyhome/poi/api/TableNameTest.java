@@ -45,7 +45,7 @@ class TableNameTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Sales", "_sales", "\\sales", "Sales.2026", "Umsätze", "売上", "A", "RCost", "Report2026", "XFE1", "A1048577", "Q1_2026", "R0", "SUM"})
+    @ValueSource(strings = {"Sales", "_sales", "\\sales", "Sales.2026", "Sales09", "Umsätze", "売上", "A", "RCost", "Report2026", "XFE1", "A1048577", "Q1_2026", "R0", "SUM"})
     void isTheOneThatWasChosen(String name) {
         assertThat(namesOf(saveAndReopen(tables(name).createWorkbook()))).containsExactly(name);
     }

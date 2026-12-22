@@ -283,9 +283,12 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
         checkTableCanEndOn(cell.sheet());
         Table table = Table.between(tableStart, cell, tableCount + 1, tableConfiguration);
-        String comparableName = table.name() == null ? null : SheetNames.toComparable(TableNameRules.check(table.name()));
-        if (chosenTableNames.contains(comparableName)) {
-            throw new IllegalArgumentException(String.format("The workbook already has a table '%s', and Excel ignores case", table.name()));
+        String comparableName = table.name() == null ? null : SheetNames.toComparable(table.name());
+        if (comparableName != null) {
+            TableNameRules.check(table.name());
+            if (chosenTableNames.contains(comparableName)) {
+                throw new IllegalArgumentException(String.format("The workbook already has a table '%s', and Excel ignores case", table.name()));
+            }
         }
         ((DefaultSheetGenerator) cell.sheet()).addTable(table);
         if (comparableName != null) {

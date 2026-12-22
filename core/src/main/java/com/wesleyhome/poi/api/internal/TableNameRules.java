@@ -14,8 +14,8 @@ final class TableNameRules {
     private TableNameRules() {
     }
 
-    /** Returns the name if it can be the name of a table. */
-    static String check(String name) {
+    /** Refuses what cannot be the name of a table. */
+    static void check(String name) {
         if (name.isEmpty() || !isStart(name.charAt(0)) || !name.chars().allMatch(c -> isPart((char) c))) {
             throw invalid(name, "must start with a letter, an underscore or a backslash, and can only contain these, digits and periods");
         }
@@ -28,7 +28,6 @@ final class TableNameRules {
         if (RESERVED.matcher(name).matches()) {
             throw invalid(name, "has a meaning of its own in Excel");
         }
-        return name;
     }
 
     private static boolean isStart(char c) {
