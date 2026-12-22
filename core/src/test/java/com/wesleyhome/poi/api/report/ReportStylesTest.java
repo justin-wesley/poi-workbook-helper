@@ -94,4 +94,59 @@ class ReportStylesTest {
             }
         };
     }
+
+    @Test
+    void startsEachReportFromTheDefaultStyles() {
+        ReportConfiguration<Row> titleOnly = new AnnotatedReportConfiguration<>(Row.class) {
+            @Override
+            protected ReportStyler initializeReportStyler() {
+                return new DefaultReportStyler() {
+                    @Override
+                    public void createStyles(CellStyler styler) {
+                        styler.withFontSize(12).as(REPORT_TITLE);
+                    }
+                };
+            }
+        };
+
+        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+            .applyReport(List.of(new Row(1.5)), large("First"))
+            .applyReport(List.of(new Row(1.5)), titleOnly));
+
+        assertThat(font(workbook.getSheet("Row"), "A1").getFontHeightInPoints()).isEqualTo((short) 12);
+        assertThat(font(workbook.getSheet("Row"), "A2").getFontHeightInPoints()).isEqualTo((short) 10);
+        assertThat(font(workbook.getSheet("Row"), "A2").getItalic()).isTrue();
+    }
+
+    @Report(sheetName = "Mixed")
+    record Mixed(@ReportColumn Object value) {
+    }
+
+    @Test
+    void formatsEachValueOfAColumnByItsOwnType() {
+        XSSFSheet sheet = sheetOf(Mixed.class, new Mixed(1), new Mixed(1.5), new Mixed("text"), new Mixed(2), new Mixed(2.5));
+
+        assertThat(IntStream.rangeClosed(4, 8).mapToObj(row -> format(sheet, "A" + row)))
+            .containsExactly("0", "#,##0.00", "General", "0", "#,##0.00");
+    }
+
+    @Test
+    void keepsAStyleThatDependsOnTheValue() {
+        ReportConfiguration<Mixed> highlighting = new AnnotatedReportConfiguration<>(Mixed.class) {
+            @Override
+            public CellGenerator applyStyleAndValueToCell(CellGenerator cell, ColumnConfiguration<Mixed> column, Object value) {
+                CellGenerator written = super.applyStyleAndValueToCell(cell, column, value);
+                if ((int) value < 0) {
+                    written.withBackgroundColor(IndexedColors.RED);
+                }
+                return written;
+            }
+        };
+
+        XSSFSheet sheet = sheetOf(highlighting, List.of(new Mixed(1), new Mixed(-1), new Mixed(2)));
+
+        assertThat(IntStream.rangeClosed(4, 6).mapToObj(row -> (int) cell(sheet, "A" + row).getCellStyle().getFillForegroundColor()))
+            .containsExactly((int) IndexedColors.AUTOMATIC.getIndex(), (int) IndexedColors.RED.getIndex(), (int) IndexedColors.AUTOMATIC.getIndex());
+        assertThat(format(sheet, "A5")).isEqualTo("0");
+    }
 }
