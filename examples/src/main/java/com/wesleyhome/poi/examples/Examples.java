@@ -24,6 +24,9 @@ public final class Examples {
 
     public static void main(String[] args) throws IOException {
         Path directory = Files.createDirectories(Path.of(args.length > 0 ? args[0] : "."));
+        // The two samples in README.md.
+        SalesQuickStart.write(directory.resolve("sales.xlsx"));
+        OrdersQuickStart.write(directory.resolve("orders.xlsx"));
         save(fluentWorkbook(), directory.resolve("fluent.xlsx"));
         save(annotatedReport(), directory.resolve("report.xlsx"));
         save(ValueExamples.values(), directory.resolve("values.xlsx"));
