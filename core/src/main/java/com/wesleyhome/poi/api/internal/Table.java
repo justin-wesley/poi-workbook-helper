@@ -37,6 +37,10 @@ public class Table {
         return startRow;
     }
 
+    int getStartCol() {
+        return startCol;
+    }
+
     public boolean isValid() {
         return Stream.of(startRow, startCol, endRow, endCol).allMatch(i->i>=0);
     }

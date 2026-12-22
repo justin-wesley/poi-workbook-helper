@@ -81,8 +81,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
         return workingRow = rows.computeIfAbsent(rowNum, rn -> new DefaultRowGenerator(this, rn));
     }
 
-    int lastColumnOf(int rowNum) {
-        return rows.get(rowNum).lastColumn();
+    int lastHeaderColumn(Table table) {
+        return rows.get(table.getStartRow()).lastValueFrom(table.getStartCol());
     }
 
     @Override
@@ -164,7 +164,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
         ((DefaultWorkbookGenerator) workbookGenerator).checkTableCanEndOn(this);
-        return cell().endTable(tableConfiguration);
+        return row().endTable(tableConfiguration);
     }
 
 

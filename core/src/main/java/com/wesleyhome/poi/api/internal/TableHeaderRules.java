@@ -13,7 +13,8 @@ public final class TableHeaderRules {
     private static final Pattern REFUSED_CHARACTER = Pattern.compile("[\\x00-\\x1F\\uD800-\\uDFFF\\uFFFE\\uFFFF&&[^\\t\\n\\r]]");
     /** How the file format writes characters that XML does not allow, which it reads back in any text. */
     private static final Pattern ESCAPED_CHARACTER = Pattern.compile("_x([0-9A-Fa-f]{4})_");
-    private static final String SOFT_HYPHEN = "\u00AD";
+    /** Excel ignores these when it compares headers: the soft hyphen, joiners and marks of the writing direction. */
+    private static final Pattern INVISIBLE_CHARACTER = Pattern.compile("[\\u00AD\\u034F\\u061C\\u200C\\u200D\\u202E\\u2060\\uFEFF]");
 
     private TableHeaderRules() {
     }
@@ -44,7 +45,7 @@ public final class TableHeaderRules {
      * apart are equal as well, such as the micro sign and the Greek letter mu.
      */
     public static String toComparable(String header) {
-        String text = decode(header).replace(SOFT_HYPHEN, "");
+        String text = INVISIBLE_CHARACTER.matcher(decode(header)).replaceAll("");
         // To lower case first, because the capital ẞ has no other upper case.
         return Normalizer.normalize(text, Normalizer.Form.NFC).toLowerCase(Locale.ROOT).toUpperCase(Locale.ROOT);
     }

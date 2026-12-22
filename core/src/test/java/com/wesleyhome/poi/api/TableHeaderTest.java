@@ -70,6 +70,46 @@ class TableHeaderTest {
             .satisfies(table -> assertThat(table.getArea().formatAsString()).isEqualTo("A1:C2"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"row", "sheet", "workbook"})
+    void keepsAllColumnsWithoutAnyRowsWhereverItIsEnded(String where) {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cell("D1").startTable();
+        generator.row().generateCells(List.of("Name", "Score", "Rank"), CellGenerator::havingValue);
+        RowGenerator empty = generator.nextRow();
+        switch (where) {
+            case "row" -> empty.endTable(BLUE);
+            case "sheet" -> generator.endTable(BLUE);
+            default -> generator.workbook().endTable(BLUE);
+        }
+
+        assertThat(areaOfTheTable(generator)).isEqualTo("D1:F2");
+    }
+
+    @Test
+    void endsWithoutRowsBeforeAGapInTheHeaderRow() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cell("F1").havingValue("A note");
+        generator.cell("A1").havingValue("Name").startTable();
+        generator.cell("B1").havingValue("Score");
+        generator.nextRow().endTable(BLUE);
+
+        assertThat(areaOfTheTable(generator)).isEqualTo("A1:B2");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\u200C", "\u200D", "\u2060", "\uFEFF", "\u034F", "\u061C", "\u202E"})
+    void cannotDifferOnlyInAnInvisibleCharacter(String invisible) {
+        assertThatIllegalArgumentException().isThrownBy(() -> tableOf("AB", "A" + invisible + "B"))
+            .withMessageContaining("same header");
+    }
+
+    private static String areaOfTheTable(SheetGenerator generator) {
+        XSSFSheet sheet = ((XSSFWorkbook) saveAndReopen(generator.createWorkbook())).getSheetAt(0);
+        assertThat(sheet.getTables()).hasSize(1);
+        return sheet.getTables().get(0).getArea().formatAsString();
+    }
+
     /** The file format reads _x0041_ as the letter A, once. */
     @ParameterizedTest
     @ValueSource(strings = {"_x0001_", "_xD83D_", "a_xDE00_", "\uD83D_xDE00_", "_xFFFF_", "_x005F_x0041_", "_x005f_x005F_", "a\uD83Db", "a\uDE00b"})

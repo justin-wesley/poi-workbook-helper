@@ -118,8 +118,13 @@ public class DefaultRowGenerator implements RowGenerator {
         return this.sheetGenerator.cellStyler();
     }
 
-    int lastColumn() {
-        return cells.isEmpty() ? startColumn : cells.lastKey();
+    /** The last of the cells with a value that follow each other without a gap, starting at the column. */
+    int lastValueFrom(int columnNum) {
+        int last = columnNum;
+        while (cells.containsKey(last + 1) && cells.get(last + 1).hasValue()) {
+            last++;
+        }
+        return last;
     }
 
     void applyRow(Sheet sheet) {
@@ -156,8 +161,8 @@ public class DefaultRowGenerator implements RowGenerator {
         ((DefaultWorkbookGenerator) workbook()).checkTableCanEndOn(sheetGenerator);
         if (cells.isEmpty()) {
             // A table without any records still has all the columns of its header.
-            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastColumnOf(((DefaultWorkbookGenerator) workbook()).startRowOfOpenTable());
-            return cell(Math.max(startColumn, lastColumn)).endTable(tableConfiguration);
+            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastHeaderColumn(((DefaultWorkbookGenerator) workbook()).openTable());
+            return cell(lastColumn).endTable(tableConfiguration);
         }
         return cell().endTable(tableConfiguration);
     }

@@ -270,8 +270,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         return cell;
     }
 
-    int startRowOfOpenTable() {
-        return currentTable.getStartRow();
+    Table openTable() {
+        return currentTable;
     }
 
     void checkTableCanEndOn(SheetGenerator sheet) {
