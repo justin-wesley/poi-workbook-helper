@@ -9,7 +9,6 @@ import java.util.stream.StreamSupport;
 
 public class DefaultCellStyler implements CellStyler {
 
-    private static final CellStyleManager cellStyleManager = new CellStyleManager();
     public static final String DEFAULT_STYLE_NAME = "DEFAULT_STYLE_NAME";
     public static final String CURRENCY_FORMAT = "\"$\"#,##0_);(\"$\"#,##0)";
     public static final String DATE_FORMAT = "m/d/yy";
@@ -17,15 +16,18 @@ public class DefaultCellStyler implements CellStyler {
     public static final String NUMERIC_FORMAT = "#,##0.00";
     public static final String ACCOUNTING_FORMAT = "_(\"$\"* #,##0.00_);_(\"$\"* (#,##0.00);_(\"$\"* \"-\"??_);_(@_)";
     public static final String ZIP_FORMAT = "00000-0000";
-    private ExtendedCellStyle currentCellStyle;
-    private String styleName;
+    final CellStyleManager cellStyleManager;
+    ExtendedCellStyle currentCellStyle;
+    String styleName;
 
-    public DefaultCellStyler() {
+    DefaultCellStyler(CellStyleManager cellStyleManager) {
+        this.cellStyleManager = cellStyleManager;
         currentCellStyle = DEFAULT_STYLE.copy();
         this.styleName = DEFAULT_STYLE_NAME;
     }
 
-    private DefaultCellStyler(String newName, ExtendedCellStyle cellStyle) {
+    DefaultCellStyler(CellStyleManager cellStyleManager, String newName, ExtendedCellStyle cellStyle) {
+        this.cellStyleManager = cellStyleManager;
         this.styleName = newName;
         this.currentCellStyle = cellStyle;
     }
@@ -35,14 +37,9 @@ public class DefaultCellStyler implements CellStyler {
         return this.styleName;
     }
 
-    public DefaultCellStyler(String styleName) {
-        this.styleName = styleName;
-        this.currentCellStyle = cellStyleManager.copy(styleName).copy();
-    }
-
     @Override
     public CellStyler reset() {
-        return new DefaultCellStyler();
+        return new DefaultCellStyler(cellStyleManager);
     }
 
     @Override
@@ -179,8 +176,8 @@ public class DefaultCellStyler implements CellStyler {
 
     private CellStyler applyCellStyle(Function<ExtendedCellStyle, ExtendedCellStyle> consumer) {
         if (currentCellStyle.isImmutable()) {
-            DefaultCellStyler defaultCellStyler = new DefaultCellStyler(this.styleName);
-            return defaultCellStyler.applyCellStyle(consumer);
+            return new DefaultCellStyler(cellStyleManager, this.styleName, currentCellStyle.copy())
+                .applyCellStyle(consumer);
         }
         this.currentCellStyle = consumer.apply(this.currentCellStyle);
         return this;
@@ -194,7 +191,7 @@ public class DefaultCellStyler implements CellStyler {
     @Override
     public CellStyler as(String cellStyleName) {
         this.styleName = getNewName(cellStyleName);
-        cellStyleManager.saveStyle(this.styleName, this);
+        cellStyleManager.saveStyle(this.styleName, this.currentCellStyle);
         return this;
     }
 
@@ -219,7 +216,7 @@ public class DefaultCellStyler implements CellStyler {
         return StreamSupport.stream(styles.spliterator(), false)
             .map(this::usingStyle)
             .reduce(CellStyler::mergeWith)
-            .orElseGet(DefaultCellStyler::new);
+            .orElseGet(this::reset);
     }
 
     @Override
@@ -231,8 +228,8 @@ public class DefaultCellStyler implements CellStyler {
     public CellStyler mergeWith(CellStyler that) {
         String newName = getNewName(that.name());
         ExtendedCellStyle cellStyle = this.getCellStyle().merge(that.getCellStyle());
-        DefaultCellStyler styler = new DefaultCellStyler(newName, cellStyle);
-        cellStyleManager.saveStyle(newName, styler);
+        DefaultCellStyler styler = new DefaultCellStyler(cellStyleManager, newName, cellStyle);
+        cellStyleManager.saveStyle(newName, cellStyle);
         return styler;
     }
 }

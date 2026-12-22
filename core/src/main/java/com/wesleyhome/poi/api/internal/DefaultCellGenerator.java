@@ -23,12 +23,14 @@ import static org.apache.poi.ss.usermodel.CellType.BLANK;
 public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCellGenerator> {
     private final RowGenerator rowGenerator;
     private final int columnNum;
-    private CellStyler cellStyler;
+    private final CellStyleManager cellStyleManager;
+    /** Styling of this cell alone, on top of the named style. */
+    private final InlineCellStyler cellStyler;
     private int cellsToMerge = 0;
-    //    private ExtendedCellStyle extendedCellStyle;
     private Object cellValue;
     private GeneratorCellType cellType;
     private Float cellWidth;
+    /** Null until a named style is chosen. */
     private String cellStyleName;
 
     enum GeneratorCellType {
@@ -46,9 +48,54 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     public DefaultCellGenerator(RowGenerator rowGenerator, int columnNum) {
         this.rowGenerator = rowGenerator;
         this.columnNum = columnNum;
-        int rowNum = rowGenerator.rowNum();
-        this.cellStyleName = new CellAddress(rowNum, columnNum).formatAsString();
-        cellStyler = new DefaultCellStyler();
+        this.cellStyleManager = ((DefaultCellStyler) rowGenerator.cellStyler()).cellStyleManager;
+        this.cellStyler = new InlineCellStyler();
+    }
+
+    /** A styler whose changes, however the calls are chained, end up on this cell and in no shared style. */
+    private class InlineCellStyler extends DefaultCellStyler {
+
+        InlineCellStyler() {
+            super(DefaultCellGenerator.this.cellStyleManager);
+        }
+
+        /** The complete look of the cell. */
+        @Override
+        public ExtendedCellStyle getCellStyle() {
+            return cellStyleName == null ?
+                currentCellStyle :
+                cellStyleManager.get(cellStyleName).getCellStyle().merge(currentCellStyle);
+        }
+
+        @Override
+        public CellStyler as(String cellStyleName) {
+            this.styleName = getNewName(cellStyleName);
+            cellStyleManager.saveStyle(this.styleName, getCellStyle().copy());
+            return this;
+        }
+
+        @Override
+        public CellStyler immutable() {
+            return this;
+        }
+
+        @Override
+        public CellStyler usingStyle(String cellStyle) {
+            DefaultCellGenerator.this.usingStyle(cellStyle);
+            return this;
+        }
+
+        @Override
+        public CellStyler usingStyles(Iterable<String> styles) {
+            DefaultCellGenerator.this.usingStyles(styles);
+            return this;
+        }
+
+        @Override
+        public CellStyler mergeWith(CellStyler that) {
+            this.currentCellStyle = this.currentCellStyle.merge(that.getCellStyle());
+            return this;
+        }
     }
 
     @Override
@@ -185,9 +232,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator usingStyles(Iterable<String> styles) {
-        this.cellStyler = cellStyler().usingStyles(styles);
-        this.cellStyleName = this.cellStyler.name();
-        return this;
+        return usingStyle(cellStyler().usingStyles(styles).name());
     }
 
     @Override
@@ -198,38 +243,43 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     @Override
     public CellGenerator usingStyle(String cellStyle) {
         this.cellStyleName = cellStyle;
-        this.cellStyler = cellStyler().usingStyle(cellStyle);
+        this.cellStyler.styleName = cellStyleManager.get(cellStyle).name();
+        return this;
+    }
+
+    private CellGenerator addStyle(String cellStyle) {
+        this.cellStyler.mergeWith(cellStyleManager.get(cellStyle));
         return this;
     }
 
     @Override
     public CellGenerator withDateFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.DATE);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.DATE);
     }
 
     @Override
     public CellGenerator withDateTimeFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.DATE_TIME);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.DATE_TIME);
     }
 
     @Override
     public CellGenerator withIntegerFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.INTEGER);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.INTEGER);
     }
 
     @Override
     public CellGenerator withAccountingFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.ACCOUNTING);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.ACCOUNTING);
     }
 
     @Override
     public CellGenerator withCurrencyFormat() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.CURRENCY);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.CURRENCY);
     }
 
     @Override
     public CellGenerator withNumericStyle() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.NUMERIC);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.NUMERIC);
     }
 
 
@@ -283,7 +333,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator withNoBackgroundColor() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.NO_BACKGROUND_COLOR);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.NO_BACKGROUND_COLOR);
     }
 
     @Override
@@ -294,8 +344,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator as(String cellStyleName) {
-        this.cellStyleName = cellStyleName;
-        this.cellStyler = this.cellStyler.as(cellStyleName);
+        cellStyleManager.saveStyle(cellStyleName, this.cellStyler.getCellStyle().copy());
         return this;
     }
 
@@ -341,12 +390,12 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator withWrappedText() {
-        return usingStyle(DefaultWorkbookGenerator.BuiltinStyles.WRAPPED_TEXT);
+        return addStyle(DefaultWorkbookGenerator.BuiltinStyles.WRAPPED_TEXT);
     }
 
     @Override
     public CellGenerator withoutWrappedText() {
-        this.cellStyler = this.cellStyler.withoutWrappedText();
+        this.cellStyler.withoutWrappedText();
         return this;
     }
 
@@ -400,9 +449,9 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
             CellRangeAddress cellRangeAddress = new CellRangeAddress(this.rowNum(), this.rowNum(), this.columnNum, this.columnNum + this.cellsToMerge);
             Sheet sheet = cell.getSheet();
             sheet.addMergedRegion(cellRangeAddress);
-            this.cellStyler.applyCellStyle(cellRangeAddress, sheet, this.cellStyleName);
+            cellStyleManager.applyCellStyle(cellRangeAddress, sheet, this.cellStyler.getCellStyle());
         } else {
-            this.cellStyler.applyCellStyle(cell, this.cellStyleName);
+            cellStyleManager.applyCellStyle(cell, this.cellStyler.getCellStyle());
         }
     }
 

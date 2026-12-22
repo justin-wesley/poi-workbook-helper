@@ -43,6 +43,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     private final WorkbookType workbookType;
     private Map<String, DefaultSheetGenerator> sheets;
     private DefaultSheetGenerator workingSheet;
+    private final CellStyleManager cellStyleManager = new CellStyleManager();
     private CellStyler cellStyler;
     private Table currentTable;
     private Map<DefaultSheetGenerator, Map<Table, TableConfiguration>> tables;
@@ -51,7 +52,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         this.workbookType = workbookType;
         sheets = new LinkedHashMap<>();
         tables = new HashMap<>();
-        this.cellStyler = new DefaultCellStyler().withAccountingFormat()
+        this.cellStyler = new DefaultCellStyler(cellStyleManager).withAccountingFormat()
             .as(BuiltinStyles.ACCOUNTING)
             .reset()
             .withCurrencyFormat()
@@ -123,9 +124,13 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     public Workbook createWorkbook() {
         Workbook workbook = createNewWorkbook();
 
-        AtomicInteger tableCount = new AtomicInteger(1);
-        sheets.values()
-            .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.computeIfAbsent(sheetGen, sg->new HashMap<>()), tableCount));
+        try {
+            AtomicInteger tableCount = new AtomicInteger(1);
+            sheets.values()
+                .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.computeIfAbsent(sheetGen, sg->new HashMap<>()), tableCount));
+        } finally {
+            cellStyleManager.release(workbook);
+        }
         return workbook;
     }
 
