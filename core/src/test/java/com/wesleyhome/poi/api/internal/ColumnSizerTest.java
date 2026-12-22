@@ -7,6 +7,8 @@ import com.wesleyhome.poi.api.WorkbookType;
 import com.wesleyhome.poi.api.internal.ColumnSizer.TextWidths;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.helpers.ColumnHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -112,6 +114,19 @@ class ColumnSizerTest {
         }
 
         assertThat(saveAndReopen(generator.createWorkbook()).getSheetAt(0).getColumnWidth(0)).isBetween(50 * 256, 60 * 256);
+    }
+
+    /** As POI does for the columns that it sizes, but not for those without any contents. */
+    @Test
+    void marksSizedColumnsInTheFile() {
+        SheetGenerator generator = WorkbookGenerator.createSheet().autosize(0, 2);
+        generator.nextCell().havingValue("sized");
+        generator.nextCell().havingValue("not sized").cellWidth(20);
+        ColumnHelper columns = ((XSSFSheet) saveAndReopen(generator.createWorkbook()).getSheetAt(0)).getColumnHelper();
+
+        assertThat(columns.getColumn(0, false).getBestFit()).isTrue();
+        assertThat(columns.getColumn(1, false).getBestFit()).isFalse();
+        assertThat(columns.getColumn(2, false).getBestFit()).isFalse();
     }
 
     @Test

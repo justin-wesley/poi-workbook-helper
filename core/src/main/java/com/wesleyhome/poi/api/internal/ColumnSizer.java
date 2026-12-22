@@ -8,6 +8,7 @@ import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.SheetUtil;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 
 import java.awt.font.FontRenderContext;
 import java.util.HashMap;
@@ -18,7 +19,7 @@ import java.util.Set;
 /**
  * Makes the columns of one sheet as wide as their contents. POI lays out the text of every cell for that, which takes
  * most of the time of a workbook. This adds up the widths of the characters instead, and lets POI measure only the cell
- * with the widest text of each style.
+ * with the widest text of each style. That assumes horizontal text: the width of rotated text depends on its height too.
  */
 final class ColumnSizer {
     private static final int MAX_COLUMN_WIDTH = 255 * 256;
@@ -98,10 +99,14 @@ final class ColumnSizer {
             SheetUtil.getCellWidth(widest.cell, digitWidth, formatter, true, mergedRegions), Math::max));
         for (int column : columns) {
             double characters = measured.getOrDefault(column, -1.0);
-            double width = characters < 0 ? sheet.getColumnWidth(column) : Math.min(Math.round(characters * 256), MAX_COLUMN_WIDTH);
+            boolean isMeasured = characters >= 0;
+            double width = isMeasured ? Math.min(Math.round(characters * 256), MAX_COLUMN_WIDTH) : sheet.getColumnWidth(column);
             // POI measures about 10% narrower than Excel. The two characters are for dates, which Excel may show with a
             // four-digit year where POI measures two.
             sheet.setColumnWidth(column, Math.min((int) (width * 11 / 10) + 2 * 256, MAX_COLUMN_WIDTH));
+            if (isMeasured && sheet instanceof XSSFSheet) {
+                ((XSSFSheet) sheet).getColumnHelper().setColBestFit(column, true);
+            }
         }
     }
 
