@@ -116,6 +116,41 @@ class LayoutTest {
         assertThat(sheet.isColumnHidden(1)).isTrue();
     }
 
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void autosizesSeveralColumns(WorkbookType type) {
+        String text = "0".repeat(30);
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet(type).autosize(0, 2)
+            .generateRow(row -> row.generateCells(List.of(text, text, text), CellGenerator::havingValue))
+            .createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isGreaterThan(30 * 256);
+        assertThat(sheet.getColumnWidth(1)).isEqualTo(sheet.getDefaultColumnWidth() * 256);
+        assertThat(sheet.getColumnWidth(2)).isGreaterThan(30 * 256);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void autosizesEveryColumnWithAValueAndNoWidth(WorkbookType type) {
+        String text = "0".repeat(30);
+        // Called first, because it is about the cells that the sheet ends up with.
+        SheetGenerator generator = WorkbookGenerator.createSheet(type).autosize().autosize(3);
+        generator.cell("A1").havingValue(text);
+        generator.cell("B1").withBoldFont();
+        generator.cell("C1").havingValue(text).cellWidth(5);
+        generator.cell("D1").havingValue(text).cellWidth(5);
+        generator.cell("E2").havingValue(text + text).mergeWithNextXCells(1);
+        Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isGreaterThan(30 * 256);
+        assertThat(sheet.getColumnWidth(1)).isEqualTo(sheet.getDefaultColumnWidth() * 256);
+        assertThat(sheet.getColumnWidth(2)).isEqualTo(5 * 256);
+        assertThat(sheet.getColumnWidth(3)).isGreaterThan(30 * 256);
+        assertThat(sheet.getColumnWidth(4)).isBetween(30 * 256, 40 * 256);
+        assertThat(sheet.getColumnWidth(5)).isEqualTo(sheet.getColumnWidth(4));
+        assertThat(sheet.getColumnWidth(6)).isEqualTo(sheet.getDefaultColumnWidth() * 256);
+    }
+
     @Test
     void keepsSheetsInOrderWithSafeNames() {
         WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();

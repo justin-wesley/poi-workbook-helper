@@ -189,6 +189,15 @@ class TableTest {
     }
 
     @Test
+    void canBeEndedWithOnlyAStyle() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.nextCell().havingValue("Header").startTable()
+            .nextRow().nextCell().havingValue(1).endTable(TableStyle.TABLE_STYLE_DARK_3);
+
+        assertThat(build(generator).getSheetAt(0).getTables()).extracting(XSSFTable::getStyleName).containsExactly("TableStyleDark3");
+    }
+
+    @Test
     void hasNoStyleNameWithoutAStyle() {
         SheetGenerator generator = WorkbookGenerator.createSheet();
         generator.nextCell().havingValue("Header").startTable()

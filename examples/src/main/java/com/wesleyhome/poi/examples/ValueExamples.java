@@ -31,7 +31,7 @@ final class ValueExamples {
             .nextCell().havingValue(LocalDateTime.of(2026, 1, 15, 13, 45)).withDateTimeFormat()
             .nextRow().nextCell().havingValue("Link")
             .nextCell().havingValue(new Link("https://poi.apache.org", "Apache POI")).usingStyle(BuiltInStyles.URL)
-            .sheet().autosize(0).autosize(1)
+            .sheet().autosize()
             .createWorkbook();
     }
 

@@ -6,6 +6,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.NavigableMap;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -125,6 +126,20 @@ public class DefaultRowGenerator implements RowGenerator {
             last++;
         }
         return last;
+    }
+
+    /** Adds the columns in which this row has something to see, and those for which it sets the width. */
+    void collectColumns(Set<Integer> withValue, Set<Integer> withWidth) {
+        for (DefaultCellGenerator cell : cells.values()) {
+            if (cell.hasValue()) {
+                for (int column = cell.columnNum(); column <= cell.columnNum() + cell.getCellsToMerge(); column++) {
+                    withValue.add(column);
+                }
+            }
+            if (cell.hasWidth()) {
+                withWidth.add(cell.columnNum());
+            }
+        }
     }
 
     void applyRow(Sheet sheet) {

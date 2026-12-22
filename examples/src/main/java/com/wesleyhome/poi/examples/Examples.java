@@ -40,6 +40,7 @@ public final class Examples {
         save(StyleExamples.stylesFromData(), directory.resolve("styles-from-data.xlsx"));
         save(LayoutExamples.startPosition(), directory.resolve("start-position.xlsx"));
         save(LayoutExamples.sizes(), directory.resolve("sizes.xlsx"));
+        save(LayoutExamples.autosizedColumns(), directory.resolve("autosized-columns.xlsx"));
         save(LayoutExamples.sheetsAndRowsFromData(), directory.resolve("sheets-and-rows-from-data.xlsx"));
         save(TableExamples.table(), directory.resolve("table.xlsx"));
         save(TableExamples.twoTables(), directory.resolve("two-tables.xlsx"));

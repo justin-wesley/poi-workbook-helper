@@ -162,6 +162,10 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         return this;
     }
 
+    boolean hasWidth() {
+        return cellWidth != null;
+    }
+
     int getCellsToMerge() {
         return cellsToMerge;
     }

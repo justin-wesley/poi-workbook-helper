@@ -61,13 +61,9 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import org.apache.poi.ss.usermodel.IndexedColors;
-import org.apache.poi.ss.usermodel.Workbook;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -106,18 +102,15 @@ public class SalesQuickStart {
                 .nextCell().havingValue(sale.date()).withDateFormat()
                 .nextCell().havingValue(sale.amount()).withCurrencyFormat();
         }
-        sheet.endTable(new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2));
-        sheet.autosize(0).autosize(1).autosize(2);
-
-        // The result is an ordinary POI workbook.
-        try (Workbook workbook = sheet.createWorkbook(); OutputStream out = Files.newOutputStream(file)) {
-            workbook.write(out);
-        }
+        sheet.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+        sheet.autosize().writeTo(file);
     }
 }
 ```
 
 ![A sheet with the title "January sales" in large blue letters, and below it a blue striped table with the columns Region, Date and Amount and three rows.](docs/images/sales.png)
+
+`createWorkbook()` instead of `writeTo` returns the POI `Workbook`, to change it further before you save it.
 
 For totals, `sumOfPreviousXRows(3)` sums the three cells above, and `withFormula("AVERAGE(C4:C6)")` takes any formula.
 

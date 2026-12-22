@@ -4,7 +4,6 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.List;
@@ -22,7 +21,7 @@ final class TableExamples {
             .startTable()
             .generateCells(List.of("Name", "Score"), CellGenerator::havingValue)
             .nextRow().generateRows(scores, (row, score) -> row.generateCells(score, CellGenerator::havingValue))
-            .endTable(style(TableStyle.TABLE_STYLE_MEDIUM_2))
+            .endTable(TableStyle.TABLE_STYLE_MEDIUM_2)
             .createWorkbook();
     }
 
@@ -32,11 +31,11 @@ final class TableExamples {
         sheet.startTable().havingValue("Fruit")
             .nextRow().nextCell().havingValue("Apple")
             .nextRow().nextCell().havingValue("Pear")
-            .endTable(style(TableStyle.TABLE_STYLE_LIGHT_9));
+            .endTable(TableStyle.TABLE_STYLE_LIGHT_9);
         // Leaves one row free between the tables.
         sheet.nextRow().nextRow().nextCell().startTable().havingValue("Vegetable")
             .nextRow().nextCell().havingValue("Carrot")
-            .endTable(style(TableStyle.TABLE_STYLE_DARK_3));
+            .endTable(TableStyle.TABLE_STYLE_DARK_3);
         return sheet.createWorkbook();
     }
 
@@ -46,11 +45,7 @@ final class TableExamples {
             .startTable().havingValue("Fruit")
             .nextRow().nextCell().havingValue("Apple")
             .nextRow().nextCell().havingValue("Pear")
-            .endTable(style(TableStyle.NONE))
+            .endTable(TableStyle.NONE)
             .createWorkbook();
-    }
-
-    private static DefaultTableConfiguration style(TableStyle style) {
-        return new DefaultTableConfiguration(style);
     }
 }

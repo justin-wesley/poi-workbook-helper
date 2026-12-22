@@ -48,12 +48,18 @@ public interface SheetGenerator extends WorkbookCreator {
     }
 
     /**
-     * Makes the column as wide as its longest content. The results of formulas are not measured, because they are not
-     * known until Excel calculates them: set the width of a column whose formulas have long results.
+     * Makes these columns as wide as their longest content. The results of formulas are not measured, because they are
+     * not known until Excel calculates them: set the width of a column whose formulas have long results.
      *
-     * @param columnNum (0-based)
+     * @param columnNums counted from 0
      */
-    SheetGenerator autosize(int columnNum);
+    SheetGenerator autosize(int... columnNums);
+
+    /**
+     * Sizes every column that has a value when the workbook is created, as {@link #autosize(int...)} does, except those
+     * with a {@link CellGenerator#cellWidth(float)}.
+     */
+    SheetGenerator autosize();
 
     SheetGenerator hide(int columnNum);
 }

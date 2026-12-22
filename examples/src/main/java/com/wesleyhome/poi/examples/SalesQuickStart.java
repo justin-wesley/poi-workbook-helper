@@ -5,13 +5,9 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import org.apache.poi.ss.usermodel.IndexedColors;
-import org.apache.poi.ss.usermodel.Workbook;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -50,13 +46,8 @@ public class SalesQuickStart {
                 .nextCell().havingValue(sale.date()).withDateFormat()
                 .nextCell().havingValue(sale.amount()).withCurrencyFormat();
         }
-        sheet.endTable(new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2));
-        sheet.autosize(0).autosize(1).autosize(2);
-
-        // The result is an ordinary POI workbook.
-        try (Workbook workbook = sheet.createWorkbook(); OutputStream out = Files.newOutputStream(file)) {
-            workbook.write(out);
-        }
+        sheet.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
+        sheet.autosize().writeTo(file);
     }
 }
 // readme:end

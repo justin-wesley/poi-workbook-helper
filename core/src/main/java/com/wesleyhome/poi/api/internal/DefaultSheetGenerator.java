@@ -31,8 +31,9 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private RowGenerator workingRow;
     private int startRowNum = 0;
     private final SortedMap<Integer, DefaultRowGenerator> rows;
-    private Set<Integer> autosizeColumns;
-    private Set<Integer> hiddenColumns;
+    private final Set<Integer> autosizeColumns = new TreeSet<>();
+    private boolean autosizeAll;
+    private final Set<Integer> hiddenColumns = new TreeSet<>();
     private final List<Table> tables = new ArrayList<>();
     private int hyperlinkCount;
 
@@ -40,8 +41,6 @@ public class DefaultSheetGenerator implements SheetGenerator {
         this.workbookGenerator = workbookGenerator;
         setName(givenName);
         this.rows = new TreeMap<>();
-        this.autosizeColumns = new TreeSet<>();
-        this.hiddenColumns = new TreeSet<>();
     }
 
     @Override
@@ -146,9 +145,29 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
     @Override
-    public SheetGenerator autosize(int columnNum) {
-        this.autosizeColumns.add(columnNum);
+    public SheetGenerator autosize(int... columnNums) {
+        for (int columnNum : columnNums) {
+            this.autosizeColumns.add(columnNum);
+        }
         return this;
+    }
+
+    @Override
+    public SheetGenerator autosize() {
+        this.autosizeAll = true;
+        return this;
+    }
+
+    private Set<Integer> columnsToAutosize() {
+        if (!autosizeAll) {
+            return autosizeColumns;
+        }
+        Set<Integer> columns = new TreeSet<>();
+        Set<Integer> columnsWithWidth = new HashSet<>();
+        rows.values().forEach(row -> row.collectColumns(columns, columnsWithWidth));
+        columns.removeAll(columnsWithWidth);
+        columns.addAll(autosizeColumns);
+        return columns;
     }
 
     @Override
@@ -194,13 +213,14 @@ public class DefaultSheetGenerator implements SheetGenerator {
     void applySheet(Workbook workbook) {
         Sheet sheet = workbook.createSheet(this.sheetName);
         hyperlinkCount = 0;
+        Set<Integer> columnsToAutosize = columnsToAutosize();
         if (sheet instanceof SXSSFSheet) {
             // A streamed sheet can only measure the rows that are written after this.
-            ((SXSSFSheet) sheet).trackColumnsForAutoSizing(autosizeColumns);
+            ((SXSSFSheet) sheet).trackColumnsForAutoSizing(columnsToAutosize);
         }
         rows.values()
             .forEach(rowGen -> rowGen.applyRow(sheet));
-        autosizeColumns.forEach(colNum -> autosize(sheet, colNum));
+        columnsToAutosize.forEach(colNum -> autosize(sheet, colNum));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
         if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
             tables.forEach(table -> createTable((XSSFSheet) sheet, table));

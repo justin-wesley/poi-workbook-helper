@@ -34,6 +34,16 @@ final class LayoutExamples {
             .createWorkbook();
     }
 
+    /** Makes all columns as wide as their longest text, apart from those with a width of their own. */
+    static Workbook autosizedColumns() {
+        return WorkbookGenerator.createSheet("Autosized").autosize()
+            .generateRow(row -> row.generateCells(List.of("City", "Country"), CellGenerator::havingValue))
+            .nextRow().nextCell().havingValue("Santa Cruz de Tenerife")
+            .nextCell().havingValue("Spain")
+            .nextCell().havingValue("This column is narrow, so its text wraps").cellWidth(15).withWrappedText()
+            .createWorkbook();
+    }
+
     /** Creates a sheet for each region, a row for each month and a cell for each value. */
     static Workbook sheetsAndRowsFromData() {
         List<List<Object>> months = List.of(List.of("January", 120), List.of("February", 95));

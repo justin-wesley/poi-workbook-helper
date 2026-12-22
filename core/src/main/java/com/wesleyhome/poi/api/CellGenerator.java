@@ -43,7 +43,7 @@ public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator>
 
     CellGenerator mergeWithNextXCells(int numberOfCellsToMerge);
 
-    /** Sizes the column of this cell, as {@link SheetGenerator#autosize(int)} does. */
+    /** Sizes the column of this cell, as {@link SheetGenerator#autosize(int...)} does. */
     CellGenerator autosize();
 
     CellAddress cellAddress();

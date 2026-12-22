@@ -1,16 +1,35 @@
 package com.wesleyhome.poi.api.creator;
 
 import com.wesleyhome.poi.api.*;
-import com.wesleyhome.poi.api.TableConfiguration;
+import com.wesleyhome.poi.api.internal.WorkbookWriter;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 
-import java.util.function.Consumer;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Path;
 
 public interface WorkbookCreator {
 
+    /**
+     * Creates the workbook with everything that was generated so far. The caller closes it. For a file that needs
+     * nothing more from POI, {@link #writeTo(Path)} is shorter.
+     */
     Workbook createWorkbook();
+
+    /**
+     * Creates the workbook and saves it, in place of any file that is there. If the workbook cannot be created, the
+     * file stays as it was, and if it cannot be written completely, it is deleted.
+     */
+    default void writeTo(Path file) throws IOException {
+        WorkbookWriter.write(createWorkbook(), file);
+    }
+
+    /** Creates the workbook and writes it to the stream, which stays open. */
+    default void writeTo(OutputStream out) throws IOException {
+        WorkbookWriter.write(createWorkbook(), out);
+    }
 
     WorkbookGenerator workbook();
 
@@ -51,6 +70,11 @@ public interface WorkbookCreator {
      * fails for a table that Excel could not open.
      */
     CellGenerator endTable(TableConfiguration tableConfiguration);
+
+    /** Ends the open table like {@link #endTable(TableConfiguration)}, with these colors. */
+    default CellGenerator endTable(TableStyle tableStyle) {
+        return endTable(new DefaultTableConfiguration(tableStyle));
+    }
 
     default CellGenerator cell(String cellName){
         CellAddress address = CellNameHelper.parse(cellName);
