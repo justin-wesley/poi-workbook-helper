@@ -63,7 +63,10 @@ public interface PrintSetup {
      */
     PrintSetup withHeaderAndFooterMargins(double header, double footer);
 
-    /** Prints only this range, such as "A1:D20". */
+    /**
+     * Prints only this range, such as "A1:D20" or "$A$1:$D$20". It needs rows and columns, so "A:D" is refused, and so are several
+     * ranges.
+     */
     PrintSetup withPrintArea(String range);
 
     /** Prints these rows, such as "1:2", at the top of every page after the one that has them. */
@@ -78,12 +81,15 @@ public interface PrintSetup {
     /**
      * Prints texts at the top of every page. In them {@code &P} is the number of the page, {@code &N} that of all pages,
      * {@code &D} the date, {@code &T} the time, {@code &F} the name of the file, {@code &A} that of the sheet, and
-     * {@code &&} an ampersand: write {@code R&&D}, because {@code R&D} would show the date.
+     * {@code &&} an ampersand: write {@code R&&D}, because {@code R&D} would show the date. Other codes of Excel work too.
+     * A single {@code &} at the end of a text, {@code &L}, {@code &C} and {@code &R} are refused, because they would start another
+     * part.
      *
      * @param left   null for nothing
      * @param center null for nothing
      * @param right  null for nothing
-     * @throws IllegalArgumentException if they have more than 246 characters together, which leaves room for what Excel adds
+     * @throws IllegalArgumentException if a text has a code that is refused, or if they have more than 255 characters together, with
+     *                                  two more for each text
      */
     PrintSetup withHeader(String left, String center, String right);
 
