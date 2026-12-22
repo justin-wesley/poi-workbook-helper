@@ -80,7 +80,7 @@ public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator>
      * Merges this cell with as many cells on its right as given. {@link #nextCell()} then goes on after them.
      *
      * <p>Only this cell shows. The others can have styles, but {@code createWorkbook()} throws an {@link IllegalStateException} if one of
-     * them has a value or is merged itself.
+     * them has a value other than an empty text, or is merged itself.
      */
     CellGenerator mergeWithNextXCells(int numberOfCellsToMerge);
 
