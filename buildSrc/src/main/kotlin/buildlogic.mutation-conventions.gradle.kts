@@ -19,6 +19,8 @@ pitest {
     addJUnitPlatformLauncher = false
     targetClasses = globs("pitTargets").orElse(setOf("com.wesleyhome.poi.*"))
     targetTests = globs("pitTests").orElse(setOf("com.wesleyhome.poi.*Test"))
+    // They fill a workbook up to the limit of Excel, and would run again for many mutations.
+    excludedGroups = setOf("slow")
     outputFormats = setOf("HTML", "XML")
     // pitest-summary.sh reads the report from reportDir itself.
     timestampedReports = false
