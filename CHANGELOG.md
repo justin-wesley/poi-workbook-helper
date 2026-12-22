@@ -14,7 +14,7 @@ build or workbook, with what to do about it), **Added**, **Changed**, **Fixed**,
 The [migration guide](https://github.com/wesleyhome-com/poi-workbook-helper/blob/master/MIGRATION.md)
 covers these with examples, for code written for 1.6.
 
-- **Needs Java 17 and Apache POI 6.0.1** (#1). `poi-ooxml-full` replaces `ooxml-schemas`.
+- **Needs Java 17 and Apache POI 6.0.1** (#1). Remove `ooxml-schemas` from your build.
 - **`columnIdentifier` is the column a report writes to** (#2). It used to set only the order. A gap
   becomes blank table columns, and a report that starts at "B" leaves A free.
 - **`withFormula` without arguments takes the formula as it is** (#2). Write `A1*10%` where 1.6 needed

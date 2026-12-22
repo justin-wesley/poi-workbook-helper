@@ -9,13 +9,7 @@ plugins {
 description = "Fluent builders and annotated reports for Excel workbooks, on top of Apache POI."
 
 dependencies {
-    // poi-ooxml brings poi-ooxml-lite, a subset of the classes in poi-ooxml-full. Both on one
-    // classpath means duplicate classes, so it is excluded here, which also reaches consumers.
-    api(libs.poi.ooxml) {
-        exclude(group = "org.apache.poi", module = "poi-ooxml-lite")
-    }
-    // api, because the classes of poi-ooxml refer to it in their signatures.
-    api(libs.poi.ooxml.full)
+    api(libs.poi.ooxml)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

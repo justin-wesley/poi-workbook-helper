@@ -11,7 +11,6 @@ pitest-gradle-plugin = "1.19.0"
 
 [libraries]
 poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
-poi-ooxml-full = { module = "org.apache.poi:poi-ooxml-full", version.ref = "poi" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }

@@ -19,13 +19,15 @@ workbooks change.
 | --- | --- | --- |
 | Java | 8 | 17 |
 | Apache POI | 4.0.1 | 6.0.1 |
-| Excel schemas | `ooxml-schemas` 1.4 | `poi-ooxml-full` 6.0.1 |
+| Excel schemas | `ooxml-schemas` 1.4 | `poi-ooxml-lite` 6.0.1 |
 
 The group and artifact are still `com.wesleyhome.poi:poi-workbook-helper`.
 
 - On an older Java, loading the library fails with `UnsupportedClassVersionError`.
 - If your build names a POI version itself, raise it to 6.0.1. Remove `ooxml-schemas` and `poi-ooxml-schemas`, whose
-  classes `poi-ooxml-full` replaces, and do not add `poi-ooxml-lite` next to it.
+  classes `poi-ooxml-lite` replaces.
+- If your own code uses Excel schema classes (`org.openxmlformats…`) that `poi-ooxml-lite` does not have, add
+  `poi-ooxml-full` and exclude `poi-ooxml-lite`. The two contain the same classes and do not go together.
 - Code of yours that calls POI directly has to move from POI 4 to 6 as well. See
   [POI's changes](https://poi.apache.org/changes.html).
 - Guava, commons-lang3 and commons-text are no longer on the compile classpath of your project. Declare them if you
