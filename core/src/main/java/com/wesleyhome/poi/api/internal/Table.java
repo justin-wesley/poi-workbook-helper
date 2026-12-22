@@ -33,8 +33,8 @@ public class Table {
         return Stream.of(startRow, startCol, endRow, endCol).allMatch(i->i>=0);
     }
 
-    boolean hasRowsBelowHeader() {
-        return endRow > startRow;
+    boolean hasMoreThanOneRow() {
+        return endRow != startRow;
     }
 
     public AreaReference getAreaReference(boolean withTotalRow, Workbook wb) {

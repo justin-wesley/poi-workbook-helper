@@ -104,4 +104,16 @@ class LayoutTest {
         assertThat(sheet.getColumnWidth(1)).isBetween(10 * 256, 14 * 256);
         assertThat(sheet.getColumnWidth(2)).isEqualTo(255 * 256);
     }
+
+    @Test
+    void autosizesColumnsATenthWiderThanPoiMeasures() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .nextCell().havingValue("0".repeat(100)).autosize()
+            .createWorkbook()).getSheetAt(0);
+        int width = sheet.getColumnWidth(0);
+
+        sheet.autoSizeColumn(0);
+
+        assertThat(width).isGreaterThanOrEqualTo(sheet.getColumnWidth(0) * 11 / 10);
+    }
 }

@@ -182,7 +182,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     private void createTable(XSSFSheet xssfSheet, Map<Table, TableConfiguration> tables, AtomicInteger tableCount) {
         tables.forEach(((table1, tableConfiguration) -> {
-            if (!table1.hasRowsBelowHeader()) {
+            if (!table1.hasMoreThanOneRow()) {
                 throw new IllegalArgumentException("The table on sheet '" + sheetName + "' needs at least one row below its header");
             }
             TableStyle tableStyle = tableConfiguration.getTableStyle();
