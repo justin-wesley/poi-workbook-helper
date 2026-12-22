@@ -406,4 +406,15 @@ class CalculatedColumnTest {
     void canBeAsLongAsExcelReadsWithoutTheEqualsSign() {
         assertThat(cell(generate(applied("=1" + "+1".repeat(4095) + " ")).getSheetAt(0), "B4").getCellFormula()).hasSize(8192);
     }
+
+    @CalculatedColumn(header = "id", formula = "[@VALUE]*2")
+    record SameName(@ReportColumn int value, @ReportColumn(display = false) String id,
+                    @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${id}") String link) {
+    }
+
+    @Test
+    void doesNotHideAPropertyWithTheSameName() {
+        assertThat(new AnnotatedReportConfiguration<>(SameName.class).getColumnConfiguration("id").getColumnValue(new SameName(1, "x7", "Show"))).isEqualTo("x7");
+        assertThat(cell(sheetOf(SameName.class, new SameName(1, "x7", "Show")), "B4").getHyperlink().getAddress()).isEqualTo("https://example.com/x7");
+    }
 }

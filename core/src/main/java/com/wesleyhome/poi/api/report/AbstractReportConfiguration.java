@@ -54,7 +54,7 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
         return columns()
             .stream()
             .filter(c->c.getPropertyName().equals(propertyName))
-            .findFirst()
+            .min(Comparator.comparing(FormulaColumn.class::isInstance))
             .orElseThrow(()->new IllegalArgumentException("Cannot find Property Name "+propertyName));
     }
 

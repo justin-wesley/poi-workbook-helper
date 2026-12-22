@@ -201,8 +201,9 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
   name are `Table1`, `Table2` and so on. Other file formats have no tables, so such a formula throws there.
 - **Reports can calculate columns.**
   `@CalculatedColumn(header = "AMOUNT", formula = "[@QUANTITY]*[@[UNIT PRICE]]", columnType = ColumnType.CURRENCY)` on the
-  record adds one after the others, whose headers the formula uses. A `ColumnType.FORMULA` column can hold a different
-  formula in each row. `@Report(tableName = "Orders")` names its table, for `SUM(Orders[AMOUNT])` in another report. Two reports
+  record adds the column `AMOUNT` after the columns of the record. The formula refers to other columns by their headers. It is
+  the same text in every row, so write `[@QUANTITY]` and not `B2`, which would be the cell B2 in all rows. If the formula
+  has to differ from row to row, return it from a column of the type `ColumnType.FORMULA`. `@Report(tableName = "Orders")` names its table, for `SUM(Orders[AMOUNT])` in another report. Two reports
   in one workbook cannot have the same table name.
 - **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
   every other row, also after sorting in Excel. It works in all file formats.

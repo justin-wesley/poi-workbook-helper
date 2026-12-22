@@ -50,7 +50,7 @@ public interface ReportConfiguration<T> {
     SortedSet<ColumnConfiguration<T>> columns();
 
     /**
-     * Finds a column that a link refers to.
+     * Finds a column that a link refers to: the property with this name, or else the calculated column with this header.
      *
      * @throws IllegalArgumentException if there is no column for this property
      */

@@ -22,9 +22,12 @@ import java.lang.annotation.Target;
  * Such columns come after all others, in the order of these annotations. Those of superclasses come first. This changes
  * nothing about the other columns: the components of a record do not need a {@link ReportColumn} because of it.
  * <p>
- * {@code getColumnConfiguration} finds the column by its header, but links cannot refer to it, because only Excel knows its
- * values. A report that overrides {@code applyStyleAndValueToCell} gets the formula as the value; if it passes that on to
- * {@code super}, the formula is written. An empty report has only the header.
+ * {@code getColumnConfiguration} finds the column by its header if no property has that name, but links cannot refer to it,
+ * because only Excel knows its values. A report that overrides {@code applyStyleAndValueToCell} gets the formula as the
+ * value; if it passes that on to {@code super}, the formula is written. The formula of the annotation must be valid even if
+ * the override writes something else.
+ * <p>
+ * An empty report has a blank row without the formula, and rows that are added to it in Excel do not calculate anything.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -38,10 +41,23 @@ public @interface CalculatedColumn {
     /**
      * The formula of every row, with or without an equals sign in front. {@code [@QUANTITY]} is the value of the column with
      * this header in the same row, ignoring case. A header with a space needs further brackets, as in
-     * {@code [@[UNIT PRICE]]}. This can be another calculated column, before or after this one, but not the column itself.
+     * {@code [@[UNIT PRICE]]}. This can be another calculated column, before or after this one.
      * <p>
-     * A formula with a mistake makes the report fail, for example if there is no such column. If it refers to another table
-     * or sheet, {@code createWorkbook()} fails instead, because these may be added later.
+     * The text is the same in every row: {@code B2} is always the cell B2, and does not become B3 in the next row as when
+     * filling down in Excel. Use {@code [@QUANTITY]} for a value of the same row, and {@code $F$1} for a fixed cell outside
+     * the table. Other cells can be wrong after sorting. Excel continues the column in new rows only if the formula refers to
+     * a table: {@code 1+1} and {@code ROW()} stay blank there.
+     * <p>
+     * A formula with a mistake makes the report fail, for example if there is no such column, or if columns need their own
+     * values or each other's in a circle. Not every circle is found: the arguments of {@code IF} and similar functions, the
+     * first one of {@code INDEX} and {@code OFFSET}, and cells such as {@code D4} are not checked. If the formula has the
+     * name of another table or a function that is wrong, {@code createWorkbook()} fails instead, because the table may be
+     * added later.
+     * <p>
+     * Two mistakes show only in Excel. A sheet that does not exist, as in {@code Rates!A2}, becomes a link to another file
+     * and {@code #REF!}. Functions that are newer than Excel 2010 need the prefix of the file format, as in
+     * {@code _xlfn.IFS(...)}, and are {@code #NAME?} without it. {@code LET} does not work, with or without the prefix, and
+     * fails in {@code createWorkbook()}.
      */
     String formula();
 
