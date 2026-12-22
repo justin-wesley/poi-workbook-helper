@@ -50,6 +50,7 @@ final class DefaultReportGenerator implements ReportGenerator {
         RecordReader<T> reader = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration));
         reader.checkTotals(totals);
         List<Object[]> rows = reader.read(Objects.requireNonNull(data, "data"), sheetName, lastDataRow - headerRow);
+        checkCalculatedColumns(columns.values(), new FormulaRules.TableOfReport(sheetName, headerRow, headers, tableConfiguration.getTableName(), !totals.isEmpty()));
         createStyles(reportConfiguration);
         if (hasTitle) {
             checkStyle("title", titleStyleName);
@@ -96,11 +97,20 @@ final class DefaultReportGenerator implements ReportGenerator {
             throw new IllegalArgumentException("The report for sheet '" + reportConfiguration.getReportSheetName() + "' has no displayed columns");
         }
         for (ColumnConfiguration<T> column : columns.values()) {
-            if (column instanceof AnnotatedColumn) {
-                ((AnnotatedColumn<T>) column).checkReferences();
+            if (column instanceof AnnotationColumn<T> annotated) {
+                annotated.check();
             }
         }
         return columns;
+    }
+
+    private static <T> void checkCalculatedColumns(Collection<ColumnConfiguration<T>> columns, FormulaRules.TableOfReport table) {
+        FormulaRules rules = new FormulaRules();
+        for (ColumnConfiguration<T> column : columns) {
+            if (column instanceof FormulaColumn<T> calculated) {
+                calculated.checkFormula(rules, table);
+            }
+        }
     }
 
     /** The styles of a report are its own, so that reports can use the same names for different looks. */

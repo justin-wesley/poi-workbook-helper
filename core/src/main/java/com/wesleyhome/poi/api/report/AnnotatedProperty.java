@@ -81,7 +81,7 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
         return new AnnotatedProperty(name, member.getAnnotation(ReportColumn.class), member);
     }
 
-    private static List<Class<?>> withSuperclasses(Class<?> reportClass) {
+    static List<Class<?>> withSuperclasses(Class<?> reportClass) {
         LinkedList<Class<?>> classes = new LinkedList<>();
         for (Class<?> type = reportClass; type != null; type = type.getSuperclass()) {
             classes.addFirst(type);

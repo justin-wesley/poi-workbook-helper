@@ -64,6 +64,8 @@ covers these with examples, for code written for 1.6.
 - Names for tables, such as `new DefaultTableConfiguration(style).withName("Sales")`, and formulas that refer to tables, such as
   `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table. `@Report(tableName = "Orders")` does it for a
   report.
+- `@CalculatedColumn(header = "AMOUNT", formula = "[@QUANTITY]*[@[UNIT PRICE]]")` on a record or class adds a column that
+  Excel calculates to its report, with a number format and a total.
 - Banding of ranges that are not tables, such as `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))`.
 - Totals rows of tables, with labels, functions and formulas for columns by header or position, such as
   `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`.

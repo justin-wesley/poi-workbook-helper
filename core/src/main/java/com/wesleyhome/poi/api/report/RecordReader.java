@@ -88,7 +88,8 @@ final class RecordReader<T> {
                 return "is a link that " + problem;
             }
         }
-        if (!writtenByColumnType) {
+        // The formula of a calculated column is the same for all records, and was checked before.
+        if (!writtenByColumnType || column instanceof FormulaColumn) {
             return null;
         }
         ColumnType columnType = AbstractReportConfiguration.getColumnType(column, value);

@@ -29,6 +29,10 @@ final class TableHeaders {
             check(header, column);
             Integer other = used.put(TableHeaderRules.toComparable(header), columnNum);
             if (other != null) {
+                if (column instanceof FormulaColumn) {
+                    throw new IllegalArgumentException(String.format("The header '%s' of a calculated column is the same to Excel as that of '%s'%s. Set a different one",
+                        header, columns.get(other).getPropertyName(), differInCase(header, headers.get(other)) ? ", which ignores case" : ""));
+                }
                 throw new IllegalArgumentException(String.format("Column header '%s' of property '%s' is the same to Excel as that of '%s'%s. Set a different columnHeader on one of them%s",
                     header, column.getPropertyName(), columns.get(other).getPropertyName(), differInCase(header, headers.get(other)) ? ", which ignores case" : "",
                     column instanceof AnnotatedColumn<T> annotated && annotated.isWithoutAnnotation() ? ", and add @ReportColumn to every other component that is to stay a column" : ""));
