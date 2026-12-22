@@ -9,6 +9,7 @@ import com.wesleyhome.poi.api.internal.DefaultCellStyler;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
+import com.wesleyhome.poi.api.internal.SheetNames;
 import com.wesleyhome.poi.api.TableConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -21,8 +22,8 @@ public class DefaultReportGenerator implements ReportGenerator {
     private static final String CELL_STYLE = "__REPORT_CELL__";
 
     private final WorkbookGenerator workbookGenerator;
-    /** The names of the sheets used so far, by any name that Excel would take for the same one. */
-    private final Map<String, String> sheetNames = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    /** The names of the sheets used so far, by {@link SheetNames#toComparable}. */
+    private final Map<String, String> sheetNames = new HashMap<>();
     private final Map<CellStyleSpec, String> cellStyleNames = new HashMap<>();
 
     public DefaultReportGenerator() {
@@ -44,7 +45,7 @@ public class DefaultReportGenerator implements ReportGenerator {
         List<Object[]> rows = readRows(Objects.requireNonNull(data, "data"), columns.values());
         createStyles(reportConfiguration);
 
-        String usedSheetName = sheetNames.putIfAbsent(sheetName, sheetName);
+        String usedSheetName = sheetNames.putIfAbsent(SheetNames.toComparable(sheetName), sheetName);
         SheetGenerator sheet = workbookGenerator.sheet(usedSheetName == null ? sheetName : usedSheetName);
         RowGenerator row = usedSheetName == null ? sheet.row() : sheet.nextRow().nextRow();
         if (!StringUtils.isEmpty(title)) {

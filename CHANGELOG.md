@@ -45,8 +45,8 @@ covers these with examples, for code written for 1.6.
 - **`TEXT` columns of reports write text and `FORMULA` columns write formulas** (#2). Both wrote the value
   as it was.
 - **Report columns without an identifier follow the declaration order** (#2), inherited ones first.
-- **Two sheet names that Excel would make the same throw** (#2), also if they differ only in case. They used to share a
-  sheet, or failed later.
+- **Two sheet names that Excel would make the same throw** (#2), also if they differ only in case or in an invisible
+  character, or are "Straße" and "Strasse". They used to share a sheet, or failed later.
 
 ### Added
 

@@ -15,9 +15,9 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -27,8 +27,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     private final WorkbookType workbookType;
     private final List<DefaultSheetGenerator> sheets = new ArrayList<>();
-    /** By any name that Excel would take for the same one. */
-    private final Map<String, DefaultSheetGenerator> sheetsByName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    /** By {@link SheetNames#toComparable}. */
+    private final Map<String, DefaultSheetGenerator> sheetsByName = new HashMap<>();
     private DefaultSheetGenerator workingSheet;
     private final CellStyleManager cellStyleManager = new CellStyleManager();
     /** The cell where the open table was started, or null if no table is open. */
@@ -109,11 +109,11 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public SheetGenerator sheet(String sheetName) {
-        DefaultSheetGenerator sheet = sheetsByName.get(WorkbookUtil.createSafeSheetName(sheetName));
+        DefaultSheetGenerator sheet = sheetsByName.get(comparable(sheetName));
         if (sheet == null) {
             sheet = new DefaultSheetGenerator(this, sheetName);
             sheets.add(sheet);
-            sheetsByName.put(sheet.toString(), sheet);
+            sheetsByName.put(comparable(sheetName), sheet);
         } else if (!sheet.givenName().equals(sheetName)) {
             throw sameName(sheet, sheetName);
         }
@@ -122,18 +122,22 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     /** Checks the name before the sheet takes it, so that a refused name changes nothing. */
     void moveToName(DefaultSheetGenerator sheet, String givenName) {
-        String newName = WorkbookUtil.createSafeSheetName(givenName);
+        String newName = comparable(givenName);
         DefaultSheetGenerator other = sheetsByName.get(newName);
         if (other != null && other != sheet) {
             throw sameName(other, givenName);
         }
-        sheetsByName.remove(sheet.toString());
+        sheetsByName.remove(comparable(sheet.givenName()));
         sheetsByName.put(newName, sheet);
+    }
+
+    private static String comparable(String givenName) {
+        return SheetNames.toComparable(WorkbookUtil.createSafeSheetName(givenName));
     }
 
     private static IllegalArgumentException sameName(DefaultSheetGenerator sheet, String givenName) {
         return new IllegalArgumentException(String.format(
-            "The sheets '%s' and '%s' would have the same name in Excel, which ignores case: '%s'", sheet.givenName(), givenName, sheet));
+            "The sheets '%s' and '%s' would have the same name in Excel, which ignores case and invisible characters: '%s'", sheet.givenName(), givenName, sheet));
     }
 
     @Override

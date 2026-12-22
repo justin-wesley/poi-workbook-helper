@@ -10,9 +10,10 @@ import java.util.function.Function;
 public interface SheetGenerator extends WorkbookCreator {
 
     /**
-     * Renames the sheet, with the same rules as {@link #sheet(String)}. Its old name is free for another sheet.
+     * Renames the sheet, with the same rules as {@link #sheet(String)}. Its old name is free for another sheet. Formulas
+     * that name the sheet are not changed.
      *
-     * @throws IllegalArgumentException if another sheet has this name, ignoring case
+     * @throws IllegalArgumentException if another sheet has this name to Excel, which ignores case for example
      */
     SheetGenerator withSheetName(String sheetName);
 

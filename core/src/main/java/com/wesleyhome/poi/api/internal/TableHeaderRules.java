@@ -13,8 +13,9 @@ public final class TableHeaderRules {
     private static final Pattern REFUSED_CHARACTER = Pattern.compile("[\\x00-\\x1F\\uD800-\\uDFFF\\uFFFE\\uFFFF&&[^\\t\\n\\r]]");
     /** How the file format writes characters that XML does not allow, which it reads back in any text. */
     private static final Pattern ESCAPED_CHARACTER = Pattern.compile("_x([0-9A-Fa-f]{4})_");
-    /** Excel ignores these when it compares headers: the soft hyphen, joiners and marks of the writing direction. */
-    private static final Pattern INVISIBLE_CHARACTER = Pattern.compile("[\\u00AD\\u034F\\u061C\\u200C\\u200D\\u202E\\u2060\\uFEFF]");
+    /** Excel ignores these when it compares names, such as the soft hyphen, joiners and marks of the writing direction. */
+    private static final Pattern INVISIBLE_CHARACTER = Pattern.compile(
+        "[\\u00AD\\u034F\\u0604\\u0605\\u061C\\u0640\\u08E2\\u180B-\\u180D\\u180F\\u200C-\\u200F\\u202A-\\u202E\\u2060-\\u206F\\uFE00-\\uFE0F\\uFEFF\\uFFF0-\\uFFFD]");
 
     private TableHeaderRules() {
     }

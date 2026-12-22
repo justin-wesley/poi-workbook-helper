@@ -169,6 +169,11 @@ class LayoutTest {
         "a/b, a b",
         "a b, a/b",
         "Data, data",
+        "stra\u00DFe, STRASSE",
+        "a\u00ADb, ab",
+        "a\u200Eb, ab",
+        "\u00E9, e\u0301",
+        "\u0130, i",
         "Data/2026, DATA 2026"})
     void refusesTwoNamesThatBecomeTheSame(String first, String second) {
         WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
@@ -182,6 +187,15 @@ class LayoutTest {
         assertThat(generator.sheet(first)).isSameAs(sheet);
         assertThat(generator.sheet("Other")).isSameAs(other);
         assertThat(generator.createWorkbook().getNumberOfSheets()).isEqualTo(2);
+    }
+
+    @Test
+    void takesNamesThatDifferInAnAccent() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        generator.sheet("Resume");
+        generator.sheet("R\u00E9sum\u00E9");
+
+        assertThat(saveAndReopen(generator.createWorkbook())).extracting(Sheet::getSheetName).containsExactly("Resume", "R\u00E9sum\u00E9");
     }
 
     @Test

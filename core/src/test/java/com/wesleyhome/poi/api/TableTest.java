@@ -154,6 +154,23 @@ class TableTest {
     }
 
     @Test
+    void canBeOpenWhileItsSheetIsRenamed() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Before");
+        sheet.nextCell().startTable().havingValue("Header");
+        sheet.withSheetName("After");
+
+        assertThatIllegalStateException().isThrownBy(sheet::createWorkbook).withMessageContaining("'After'");
+        assertThatIllegalStateException().isThrownBy(() -> sheet.sheet("Before").endTable(BLUE))
+            .withMessageContaining("started on sheet 'After'").withMessageContaining("end on sheet 'Before'");
+        sheet.sheet("After").nextRow().nextCell().havingValue(1).endTable(BLUE);
+
+        XSSFWorkbook workbook = build(sheet);
+        assertThat(workbook.getSheet("After").getTables()).singleElement()
+            .satisfies(table -> assertThat(table.getArea().formatAsString()).isEqualTo("A1:A2"));
+        assertThat(workbook.getSheet("Before").getTables()).isEmpty();
+    }
+
+    @Test
     void needsARowBelowItsHeader() {
         CellGenerator table = WorkbookGenerator.createSheet("Report").nextCell().startTable().havingValue("Header").endTable(BLUE);
 

@@ -98,8 +98,8 @@ Most calls compile unchanged. These do not:
 Unless noted, the exception comes from `createWorkbook()` and names the sheet and the cell or range.
 
 **Table headers must be different texts.** 1.6 wrote tables with other headers, but Excel does not open such a
-file without repairing it. Blank headers, numbers, dates, formulas, and headers that differ only in case are refused,
-and so is a header with more than 255 characters.
+file without repairing it. Blank headers, numbers, dates, formulas, and headers that differ only in case or in an invisible
+character are refused, and so is a header with more than 255 characters.
 
 ```java
 // 1.6
@@ -125,7 +125,8 @@ right away. Look out for names that 1.6 joined, see [Styles on cells](#styles-on
 **A font size below 1 or above 409** throws in `withFontSize(...)`. Excel does not open such a file.
 
 **Two sheet names that become the same in Excel** throw in `sheet(...)`. Excel ignores case, does not allow some
-characters, and takes at most 31 of them, so "a/b", "a b" and "A b" are the same. 1.6 wrote "a/b" and "a b" to one sheet,
+characters, and takes at most 31 of them, so "a/b", "a b" and "A b" are the same. So are "Straße" and "Strasse", and names
+that differ only in an invisible character. 1.6 wrote "a/b" and "a b" to one sheet,
 and failed for "A b" in `createWorkbook()`. If you relied on that, use the same name for both.
 
 ### Reports
