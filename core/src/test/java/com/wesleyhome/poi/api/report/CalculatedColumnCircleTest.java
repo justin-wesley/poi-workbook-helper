@@ -101,6 +101,8 @@ class CalculatedColumnCircleTest {
         CIRCLE | COUNTBLANK([S])
         VALUE  | SUM([S] $A$2:$A$2)
         VALUE  | SUM(Orders $A$2:$A$4)
+        VALUE  | SUM(Orders ($A$2:$A$4))
+        VALUE  | SUM(INDEX($A$2:$C$4,0,1) Orders)
         VALUE  | SUM([[A]:[S]] $A$2:$B$4)
         MISSED | SUMIF([@A],">0",[@S])
         VALUE  | XLOOKUP([@A],[A],[B],[@S])

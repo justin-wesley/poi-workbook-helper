@@ -34,8 +34,13 @@ record FormulaReferences(List<String> toOwnValues, boolean toOthers) {
     private static final Set<String> NEED_VALUES = Set.of("SUM", "AVERAGE", "MEDIAN", "MIN", "MAX", "PRODUCT", "SUMPRODUCT", "SUBTOTAL", "COUNT",
         "COUNTA", "COUNTBLANK", "ABS", "INT", "MOD", "ROUND", "ROUNDUP", "ROUNDDOWN", "AND", "OR", "NOT", "ISBLANK", "ISERROR", "ISNUMBER", "ISTEXT",
         "N", "T", "VALUE", "TEXT", "LEN", "CONCATENATE");
-    /** The start or end of the formula or an argument, or an operator that calculates. Not a colon or space, which make another reference. */
-    private static final String AROUND_VALUES = "(),;+-*/^&=<>%";
+    /**
+     * The start of the formula or an argument, or an operator that calculates. Not a colon, a space or the end of another
+     * reference, which make another reference.
+     */
+    private static final String BEFORE_VALUES = "(,;+-*/^&=<>%";
+    /** The same for the end. */
+    private static final String AFTER_VALUES = "),;+-*/^&=<>%";
 
     /** Reads the formula of a column in a table with this name, which is null if it is not known. */
     static FormulaReferences of(String formula, String tableName) {
@@ -69,7 +74,7 @@ record FormulaReferences(List<String> toOwnValues, boolean toOthers) {
         char next = after.isEmpty() ? ')' : after.charAt(0);
         // Alone in parentheses of its own, it is still a reference, as in ([S]) $A$2:$A$3 or ([A],[S]).
         boolean alone = "".equals(openFunctions.peek()) && "(,".indexOf(previous) >= 0 && "),".indexOf(next) >= 0;
-        return !alone && AROUND_VALUES.indexOf(previous) >= 0 && AROUND_VALUES.indexOf(next) >= 0
+        return !alone && BEFORE_VALUES.indexOf(previous) >= 0 && AFTER_VALUES.indexOf(next) >= 0
             && openFunctions.stream().allMatch(function -> function.isEmpty() || NEED_VALUES.contains(function));
     }
 
