@@ -33,6 +33,10 @@ public class Table {
         return Stream.of(startRow, startCol, endRow, endCol).allMatch(i->i>=0);
     }
 
+    boolean hasRowsBelowHeader() {
+        return endRow > startRow;
+    }
+
     public AreaReference getAreaReference(boolean withTotalRow, Workbook wb) {
         return wb.getCreationHelper().createAreaReference(new CellReference(startRow, startCol),new CellReference(withTotalRow ? endRow + 1 : endRow, endCol));
     }

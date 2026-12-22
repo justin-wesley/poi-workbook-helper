@@ -5,6 +5,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
@@ -87,5 +88,20 @@ class LayoutTest {
         assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
         assertThat(workbook.getSheetName(0)).isEqualTo("Second Quarter");
         assertThat(workbook.getSheetName(1)).isEqualTo("First");
+    }
+
+    @Test
+    void autosizesColumnsWideEnoughForExcel() {
+        Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
+            .nextCell().havingValue("0".repeat(30)).autosize()
+            .nextCell().havingValue(LocalDate.of(2026, 12, 25)).withDateFormat().autosize()
+            .nextCell().havingValue("0".repeat(400)).autosize()
+            .createWorkbook()).getSheetAt(0);
+
+        // Excel measures widths in digits of the default font.
+        assertThat(sheet.getColumnWidth(0)).isBetween(30 * 256, 38 * 256);
+        // POI measures 12/25/26, but Excel shows the regional short date, such as 12/25/2026.
+        assertThat(sheet.getColumnWidth(1)).isBetween(10 * 256, 14 * 256);
+        assertThat(sheet.getColumnWidth(2)).isEqualTo(255 * 256);
     }
 }
