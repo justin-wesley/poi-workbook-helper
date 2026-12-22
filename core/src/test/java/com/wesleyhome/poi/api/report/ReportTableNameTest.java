@@ -82,6 +82,12 @@ class ReportTableNameTest {
         assertThat(cell(sheetOf(report, ORDERS), "B4").getCellFormula()).isEqualTo("ROWS(Orders[])");
     }
 
+    /** Such as one of a macro or of a newer Excel. */
+    @Test
+    void acceptsAFunctionThatPoiDoesNotKnow() {
+        assertThat(cell(sheetOf(Summary.class, new Summary("a", "MYFUNCTION(1)")), "B2").getCellFormula()).isEqualTo("MYFUNCTION(1)");
+    }
+
     /** Whether there is such a table is only known at the end. */
     @Test
     void refusesANameThatNoTableHasWhenTheWorkbookIsCreated() {

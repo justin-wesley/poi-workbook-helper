@@ -72,10 +72,9 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
 
     /**
      * The table style, the table name and the totals of the annotations. An override that returns no name or no totals, for
-     * example to choose the colors at runtime, keeps those of the annotations. A name that it returns
-     * wins over that of the annotation. One that returns any totals replaces all of
-     * them, and {@code TableTotals.NONE.with(0, TotalsRowFunction.NONE)} leaves out the totals row. To add a total with a formula,
-     * return a {@link DefaultTableConfiguration} with {@code super.getTableConfiguration().getTotals().withFormula(...)}.
+     * example to choose the colors at runtime, keeps those of the annotations. A name that it returns wins over that of the
+     * annotation, and totals that it returns replace all of the annotated ones. {@code TableTotals.NONE.with(0,
+     * TotalsRowFunction.NONE)} leaves out the totals row. To add a total with a formula, return a {@link DefaultTableConfiguration} with {@code super.getTableConfiguration().getTotals().withFormula(...)}.
      *
      * @throws IllegalArgumentException if a column cannot have its {@link ReportColumn#totalFunction()}
      */
