@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.ExtendedCellStyle;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 
@@ -9,8 +8,6 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 public interface CellStyler {
-    ExtendedCellStyle DEFAULT_STYLE = ExtendedCellStyle.builder().immutable(true).build();
-
     String name();
 
     CellStyler withHorizontalAlignment(HorizontalAlignment horizontalAlignment);
@@ -93,11 +90,7 @@ public interface CellStyler {
      */
     CellStyler reset();
 
-    CellStyler immutable();
-
-    ExtendedCellStyle getCellStyle();
-
-//    CellStyler usingStyles(String firstStyle, String... otherStyles);
+    CellStyleSpec getCellStyle();
 
     /** Returns the combination of both styles, in which the other one wins. It has no name until it is given one. */
     CellStyler mergeWith(CellStyler that);

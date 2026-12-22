@@ -50,7 +50,7 @@ public class SalesQuickStart {
                 .nextCell().havingValue(sale.date()).withDateFormat()
                 .nextCell().havingValue(sale.amount()).withCurrencyFormat();
         }
-        sheet.endTable(DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build());
+        sheet.endTable(new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2));
         sheet.autosize(0).autosize(1).autosize(2);
 
         // The result is an ordinary POI workbook.

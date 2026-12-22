@@ -1,10 +1,13 @@
 package com.wesleyhome.poi.api.internal;
 
+import com.wesleyhome.poi.api.CellStyleSpec;
+import com.wesleyhome.poi.api.CellStyleSpec.Background;
+import com.wesleyhome.poi.api.CellStyleSpec.Border;
 import com.wesleyhome.poi.api.CellStyler;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.StreamSupport;
 
 public class DefaultCellStyler implements CellStyler {
@@ -20,19 +23,21 @@ public class DefaultCellStyler implements CellStyler {
     public static final String SCIENTIFIC_FORMAT = "0.00E+00";
 
     final CellStyleManager cellStyleManager;
-    ExtendedCellStyle currentCellStyle;
+    private CellStyleSpec currentCellStyle;
     String styleName;
+    /** Whether the current style has a name. Changes then go to a new styler, so that others can start from this one. */
+    private boolean named;
 
     DefaultCellStyler(CellStyleManager cellStyleManager) {
-        this.cellStyleManager = cellStyleManager;
-        currentCellStyle = DEFAULT_STYLE.copy();
-        this.styleName = DEFAULT_STYLE_NAME;
+        this(cellStyleManager, DEFAULT_STYLE_NAME, CellStyleSpec.EMPTY);
+        this.named = false;
     }
 
-    DefaultCellStyler(CellStyleManager cellStyleManager, String newName, ExtendedCellStyle cellStyle) {
+    DefaultCellStyler(CellStyleManager cellStyleManager, String styleName, CellStyleSpec cellStyle) {
         this.cellStyleManager = cellStyleManager;
-        this.styleName = newName;
+        this.styleName = styleName;
         this.currentCellStyle = cellStyle;
+        this.named = true;
     }
 
     @Override
@@ -46,14 +51,8 @@ public class DefaultCellStyler implements CellStyler {
     }
 
     @Override
-    public CellStyler immutable() {
-        this.currentCellStyle.markImmutable();
-        return this;
-    }
-
-    @Override
     public CellStyler withHorizontalAlignment(HorizontalAlignment horizontalAlignment) {
-        return applyCellStyle(ecs -> ecs.withHorizontalAlignment(horizontalAlignment));
+        return change(style -> style.withAlignment(horizontalAlignment));
     }
 
     @Override
@@ -68,7 +67,7 @@ public class DefaultCellStyler implements CellStyler {
 
     @Override
     public CellStyler withIntegerFormat() {
-        return applyCellStyle(ecs -> ecs.withDataFormat(1));
+        return applyFormat("0");
     }
 
     @Override
@@ -103,37 +102,37 @@ public class DefaultCellStyler implements CellStyler {
 
     @Override
     public CellStyler withBackgroundColor(IndexedColors color) {
-        return applyCellStyle(ecs -> ecs.withBackgroundColor(color));
+        return change(style -> style.withBackground(color == null ? null : new Background(color)));
     }
 
     @Override
     public CellStyler withFontColor(IndexedColors color) {
-        return applyCellStyle(ecs -> ecs.withFontColor(color));
+        return change(style -> style.withFont(style.font().withColor(color)));
     }
 
     @Override
     public CellStyler withFontSize(int fontHeightInPoints) {
-        return applyCellStyle(ecs -> ecs.withFontSize(fontHeightInPoints));
+        return change(style -> style.withFont(style.font().withSize(fontHeightInPoints)));
     }
 
     @Override
     public CellStyler withBoldFont() {
-        return applyCellStyle(ExtendedCellStyle::withBoldFont);
+        return change(style -> style.withFont(style.font().withBold(true)));
     }
 
     @Override
     public CellStyler withItalicFont() {
-        return applyCellStyle(ExtendedCellStyle::withItalicFont);
+        return change(style -> style.withFont(style.font().withItalic(true)));
     }
 
     @Override
     public CellStyler notBold() {
-        return applyCellStyle(ExtendedCellStyle::withoutBold);
+        return change(style -> style.withFont(style.font().withBold(false)));
     }
 
     @Override
     public CellStyler withNoBackgroundColor() {
-        return applyCellStyle(ExtendedCellStyle::noBackgroundColor);
+        return change(style -> style.withBackground(Background.NONE));
     }
 
     @Override
@@ -146,64 +145,62 @@ public class DefaultCellStyler implements CellStyler {
 
     @Override
     public CellStyler withTopBorder(BorderStyle borderStyle, IndexedColors color) {
-        return applyCellStyle(ecs -> ecs.withTopBorder(borderStyle, color));
+        return change(style -> style.withBorders(style.borders().withTop(new Border(borderStyle, color))));
     }
 
     @Override
     public CellStyler withBottomBorder(BorderStyle borderStyle, IndexedColors color) {
-        return applyCellStyle(ecs -> ecs.withBottomBorder(borderStyle, color));
+        return change(style -> style.withBorders(style.borders().withBottom(new Border(borderStyle, color))));
     }
 
     @Override
     public CellStyler withLeftBorder(BorderStyle borderStyle, IndexedColors color) {
-        return applyCellStyle(ecs -> ecs.withLeftBorder(borderStyle, color));
+        return change(style -> style.withBorders(style.borders().withLeft(new Border(borderStyle, color))));
     }
 
     @Override
     public CellStyler withRightBorder(BorderStyle borderStyle, IndexedColors color) {
-        return applyCellStyle(ecs -> ecs.withRightBorder(borderStyle, color));
+        return change(style -> style.withBorders(style.borders().withRight(new Border(borderStyle, color))));
     }
 
     @Override
     public CellStyler withWrappedText() {
-        return applyCellStyle(ExtendedCellStyle::withWrappedText);
+        return change(style -> style.withWrappedText(true));
     }
 
     @Override
     public CellStyler withoutWrappedText() {
-        return applyCellStyle(ExtendedCellStyle::withoutWrappedText);
+        return change(style -> style.withWrappedText(false));
     }
 
     @Override
     public CellStyler withUnderline() {
-        return applyCellStyle(ExtendedCellStyle::withUnderline);
+        return change(style -> style.withFont(style.font().withUnderlined(true)));
     }
 
-    private CellStyler applyFormat(String fmt) {
-
-        return applyCellStyle(ecs -> {
-            int builtinFormat = BuiltinFormats.getBuiltinFormat(fmt);
-            return builtinFormat < 0 ? ecs.withDataFormatString(fmt) : ecs.withDataFormat(builtinFormat);
-        });
+    private CellStyler applyFormat(String format) {
+        return change(style -> style.withNumberFormat(format));
     }
 
-    CellStyler applyCellStyle(Function<ExtendedCellStyle, ExtendedCellStyle> consumer) {
-        if (currentCellStyle.isImmutable()) {
-            return new DefaultCellStyler(cellStyleManager, this.styleName, currentCellStyle.copy())
-                .applyCellStyle(consumer);
+    CellStyler change(UnaryOperator<CellStyleSpec> change) {
+        if (named) {
+            DefaultCellStyler next = new DefaultCellStyler(cellStyleManager, styleName, change.apply(currentCellStyle));
+            next.named = false;
+            return next;
         }
-        this.currentCellStyle = consumer.apply(this.currentCellStyle);
+        this.currentCellStyle = change.apply(this.currentCellStyle);
         return this;
     }
 
     @Override
-    public ExtendedCellStyle getCellStyle() {
+    public CellStyleSpec getCellStyle() {
         return this.currentCellStyle;
     }
 
     @Override
     public CellStyler as(String cellStyleName) {
         this.styleName = getNewName(cellStyleName);
+        this.named = true;
         cellStyleManager.saveStyle(this.styleName, this.currentCellStyle);
         return this;
     }
@@ -239,7 +236,8 @@ public class DefaultCellStyler implements CellStyler {
 
     @Override
     public CellStyler mergeWith(CellStyler that) {
-        ExtendedCellStyle merged = this.getCellStyle().merge(that.getCellStyle()).copy();
-        return new DefaultCellStyler(cellStyleManager, DEFAULT_STYLE_NAME, merged);
+        DefaultCellStyler merged = new DefaultCellStyler(cellStyleManager);
+        merged.currentCellStyle = this.getCellStyle().merge(that.getCellStyle());
+        return merged;
     }
 }

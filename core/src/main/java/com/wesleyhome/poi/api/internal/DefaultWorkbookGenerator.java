@@ -53,15 +53,13 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     private DefaultSheetGenerator workingSheet;
     private final CellStyleManager cellStyleManager = new CellStyleManager();
     private CellStyler cellStyler;
-    private Table currentTable;
-    private SheetGenerator currentTableSheet;
+    /** The cell where the open table was started, or null if no table is open. */
+    private CellGenerator tableStart;
     private int tableCount;
-    private Map<DefaultSheetGenerator, Map<Table, TableConfiguration>> tables;
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
         this.workbookType = workbookType;
         sheets = new LinkedHashMap<>();
-        tables = new HashMap<>();
         this.cellStyler = createBuiltinStyles(new DefaultCellStyler(cellStyleManager));
     }
 
@@ -148,8 +146,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public Workbook createWorkbook() {
-        if (currentTable != null) {
-            throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", currentTableSheet));
+        if (tableStart != null) {
+            throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", tableStart.sheet()));
         }
         // Excel cannot open a file without a sheet. The generator must not keep this one, or it would join later sheets.
         Collection<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets.values();
@@ -157,7 +155,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
         try {
             writtenSheets
-                .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of())));
+                .forEach(sheetGen -> sheetGen.applySheet(workbook));
         } catch (RuntimeException e) {
             // Deletes the temporary files of a streamed workbook.
             try {
@@ -251,35 +249,30 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
     CellGenerator startTable(CellGenerator cell) {
-        if (currentTable != null) {
+        if (tableStart != null) {
             throw new IllegalStateException("A table is already open: call endTable before the next startTable");
         }
-        currentTable = new Table(cell);
-        currentTableSheet = cell.sheet();
+        tableStart = cell;
         return cell;
     }
 
     CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
         checkTableCanEndOn(cell.sheet());
-        currentTable.setEndCell(cell);
-        currentTable.setNumber(++tableCount);
-        tables.computeIfAbsent((DefaultSheetGenerator) cell.sheet(), s -> new LinkedHashMap<>())
-            .put(currentTable, tableConfiguration);
-        currentTable = null;
-        currentTableSheet = null;
+        ((DefaultSheetGenerator) cell.sheet()).addTable(Table.between(tableStart, cell, ++tableCount, tableConfiguration));
+        tableStart = null;
         return cell;
     }
 
-    Table openTable() {
-        return currentTable;
+    CellGenerator tableStart() {
+        return tableStart;
     }
 
     void checkTableCanEndOn(SheetGenerator sheet) {
-        if (currentTable == null) {
+        if (tableStart == null) {
             throw new IllegalStateException("There is no open table: call startTable before endTable");
         }
-        if (sheet != currentTableSheet) {
-            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", currentTableSheet, sheet));
+        if (sheet != tableStart.sheet()) {
+            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", tableStart.sheet(), sheet));
         }
     }
 }

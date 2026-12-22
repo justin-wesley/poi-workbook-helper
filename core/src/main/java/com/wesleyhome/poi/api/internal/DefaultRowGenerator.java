@@ -161,7 +161,7 @@ public class DefaultRowGenerator implements RowGenerator {
         ((DefaultWorkbookGenerator) workbook()).checkTableCanEndOn(sheetGenerator);
         if (cells.isEmpty()) {
             // A table without any records still has all the columns of its header.
-            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastHeaderColumn(((DefaultWorkbookGenerator) workbook()).openTable());
+            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastHeaderColumn(((DefaultWorkbookGenerator) workbook()).tableStart());
             return cell(lastColumn).endTable(tableConfiguration);
         }
         return cell().endTable(tableConfiguration);

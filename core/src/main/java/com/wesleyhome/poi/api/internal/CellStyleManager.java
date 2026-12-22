@@ -1,5 +1,8 @@
 package com.wesleyhome.poi.api.internal;
 
+import com.wesleyhome.poi.api.CellStyleSpec;
+import com.wesleyhome.poi.api.CellStyleSpec.Border;
+import com.wesleyhome.poi.api.CellStyleSpec.Borders;
 import com.wesleyhome.poi.api.CellStyler;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
@@ -10,38 +13,30 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Function;
-
-import static org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND;
 
 /** The named styles of one workbook generator, and the POI styles made from them for the workbooks being created. */
 public class CellStyleManager {
 
-    private final Map<String, ExtendedCellStyle> namedStyles = new HashMap<>();
+    private final Map<String, CellStyleSpec> namedStyles = new HashMap<>();
     private final Map<List<String>, List<String>> styleNames = new HashMap<>();
     // By index, because a CellStyle refers to its workbook and would keep it in memory.
-    private final Map<Workbook, Map<ExtendedCellStyle, Integer>> cellStyles = new WeakHashMap<>();
-    private final Map<Workbook, Map<FontLook, Integer>> fonts = new WeakHashMap<>();
+    private final Map<Workbook, Map<CellStyleSpec, Integer>> cellStyles = new WeakHashMap<>();
+    private final Map<Workbook, Map<CellStyleSpec.Font, Integer>> fonts = new WeakHashMap<>();
     private final Map<CellLook, CellStyle> stylesOfCurrentWorkbook = new HashMap<>();
 
     /** What determines the style of a cell: the named styles from bottom to top, and the cell's own styling or null. */
-    private record CellLook(List<String> styleNames, ExtendedCellStyle inlineStyle) {
-    }
-
-    /** What determines a font, which many styles can share. */
-    private record FontLook(IndexedColors color, Integer heightInPoints, String name, boolean bold, boolean italic, boolean underline) {
+    private record CellLook(List<String> styleNames, CellStyleSpec inlineStyle) {
     }
 
     /** Returns a styler that starts from the named style, or from no styling if there is no such style. */
     CellStyler get(String styleName) {
-        ExtendedCellStyle style = getStyle(styleName);
+        CellStyleSpec style = getStyle(styleName);
         return style == null ? new DefaultCellStyler(this) : new DefaultCellStyler(this, styleName, style);
     }
 
-    /** Returns the named style, which is immutable, or null if there is no such style. */
-    ExtendedCellStyle getStyle(String styleName) {
+    /** Returns the named style, or null if there is no such style. */
+    CellStyleSpec getStyle(String styleName) {
         return namedStyles.get(styleName);
     }
 
@@ -56,17 +51,17 @@ public class CellStyleManager {
     }
 
     /** Puts the named styles on top of each other, and the inline style, if any, on top of those. */
-    ExtendedCellStyle combine(List<String> names, ExtendedCellStyle inlineStyle) {
-        ExtendedCellStyle combined = CellStyler.DEFAULT_STYLE;
+    CellStyleSpec combine(List<String> names, CellStyleSpec inlineStyle) {
+        CellStyleSpec combined = CellStyleSpec.EMPTY;
         for (String name : names) {
-            ExtendedCellStyle style = getStyle(name);
+            CellStyleSpec style = getStyle(name);
             combined = style == null ? combined : combined.merge(style);
         }
         return inlineStyle == null ? combined : combined.merge(inlineStyle);
     }
 
     /** Styles a cell of the workbook that is being created. */
-    void applyCellStyle(Cell cell, List<String> names, ExtendedCellStyle inlineStyle) {
+    void applyCellStyle(Cell cell, List<String> names, CellStyleSpec inlineStyle) {
         cell.setCellStyle(stylesOfCurrentWorkbook.computeIfAbsent(new CellLook(names, inlineStyle),
             look -> getCellStyle(cell.getSheet().getWorkbook(), combine(names, inlineStyle))));
     }
@@ -75,136 +70,96 @@ public class CellStyleManager {
      * Gives merged cells the look of one cell: the first one gets everything but the inner borders, and the others the
      * borders on the outside. This replaces any look that the other cells had, since only their borders would show.
      */
-    void applyMergedCellStyle(Row row, int firstColumn, int lastColumn, ExtendedCellStyle style) {
+    void applyMergedCellStyle(Row row, int firstColumn, int lastColumn, CellStyleSpec style) {
+        Borders borders = style.borders();
         for (int column = firstColumn; column <= lastColumn; column++) {
-            ExtendedCellStyle look = style.partOfMergedCells(column == firstColumn, column == lastColumn);
+            boolean first = column == firstColumn;
+            CellStyleSpec look = (first ? style : CellStyleSpec.EMPTY).withBorders(new Borders(borders.top(), borders.bottom(),
+                first ? borders.left() : null, column == lastColumn ? borders.right() : null));
             CellUtil.getCell(row, column).setCellStyle(getCellStyle(row.getSheet().getWorkbook(), look));
         }
     }
 
-    private void applyBackgroundColor(CellStyle cs1, Short index) {
-        cs1.setFillForegroundColor(index);
-        cs1.setFillPattern(SOLID_FOREGROUND);
-    }
-
-    private <T, U> void setProperty(T value, Function<T, U> supplier, Consumer<U> consumer) {
-        if (value != null) {
-            U apply = supplier.apply(value);
-            consumer.accept(apply);
-        }
-    }
-
-    private <T, U, P> void setProperty(P style, T value, Function<T, U> supplier, BiConsumer<P, U> consumer) {
-        if (value != null) {
-            U apply = supplier.apply(value);
-            consumer.accept(style, apply);
-        }
-    }
-
-    private <T> void setProperty(T value, Consumer<T> consumer) {
-        if (value != null) {
-            consumer.accept(value);
-        }
-    }
-
-    void saveStyle(String styleName, ExtendedCellStyle style) {
-        style.markImmutable();
+    void saveStyle(String styleName, CellStyleSpec style) {
         namedStyles.put(styleName, style);
     }
 
-    public void applyCellStyle(CellRangeAddress cellRangeAddress, Sheet sheet, ExtendedCellStyle cs) {
-        CellStyle cellStyle = getCellStyle(sheet.getWorkbook(), cs.withoutBorders());
-        Cell cell = CellUtil.getCell(CellUtil.getRow(cellRangeAddress.getFirstRow(), sheet), cellRangeAddress.getFirstColumn());
-        cell.setCellStyle(cellStyle);
-        if (cs.getBottomBorderColor() != null) {
-            RegionUtil.setBottomBorderColor(cs.getBottomBorderColor().index, cellRangeAddress, sheet);
-        }
-        if (cs.getTopBorderColor() != null) {
-            RegionUtil.setTopBorderColor(cs.getTopBorderColor().index, cellRangeAddress, sheet);
-        }
-        if (cs.getLeftBorderColor() != null) {
-            RegionUtil.setLeftBorderColor(cs.getLeftBorderColor().index, cellRangeAddress, sheet);
-        }
-        if (cs.getRightBorderColor() != null) {
-            RegionUtil.setRightBorderColor(cs.getRightBorderColor().index, cellRangeAddress, sheet);
-        }
-        RegionUtil.setBorderLeft(cs.getLeftBorderStyle(), cellRangeAddress, sheet);
-        RegionUtil.setBorderRight(cs.getRightBorderStyle(), cellRangeAddress, sheet);
-        RegionUtil.setBorderBottom(cs.getBottomBorderStyle(), cellRangeAddress, sheet);
-        RegionUtil.setBorderTop(cs.getTopBorderStyle(), cellRangeAddress, sheet);
+    void applyCellStyle(CellRangeAddress range, Sheet sheet, CellStyleSpec style) {
+        Cell cell = CellUtil.getCell(CellUtil.getRow(range.getFirstRow(), sheet), range.getFirstColumn());
+        cell.setCellStyle(getCellStyle(sheet.getWorkbook(), style.withBorders(Borders.EMPTY)));
+        Borders borders = style.borders();
+        applyBorder(borders.bottom(), range, sheet, RegionUtil::setBottomBorderColor, RegionUtil::setBorderBottom);
+        applyBorder(borders.top(), range, sheet, RegionUtil::setTopBorderColor, RegionUtil::setBorderTop);
+        applyBorder(borders.left(), range, sheet, RegionUtil::setLeftBorderColor, RegionUtil::setBorderLeft);
+        applyBorder(borders.right(), range, sheet, RegionUtil::setRightBorderColor, RegionUtil::setBorderRight);
     }
 
-    public void applyCellStyle(Cell cell, ExtendedCellStyle extendedCellStyle) {
-        CellStyle cellStyle = getCellStyle(cell.getRow().getSheet().getWorkbook(), extendedCellStyle);
-        cell.setCellStyle(cellStyle);
+    private interface RangeSetter<T> {
+        void set(T value, CellRangeAddress range, Sheet sheet);
     }
 
-    private CellStyle getCellStyle(Workbook workbook, ExtendedCellStyle style) {
-        ExtendedCellStyle ecs = style.resolved();
-        int index = cellStyles.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(ecs, cs1 -> {
-            CellStyle cellStyle = workbook.createCellStyle();
-            IndexedColors backgroundColor = ecs.getBackgroundColor();
-            Short dataFormat = ecs.getDataFormat();
-            if(dataFormat == null) {
-                String dataFormatString = ecs.getDataFormatString();
-                if(dataFormatString != null){
-                    DataFormat dataFormat1 = workbook.createDataFormat();
-                    dataFormat = dataFormat1.getFormat(dataFormatString);
-                }
-            }
-            IndexedColors fontColor = ecs.getFontColor();
-            Integer fontHeightInPoints = ecs.getFontHeightInPoints();
-            String fontName = ecs.getFontName();
-            HorizontalAlignment horizontalAlignment = ecs.getHorizontalAlignment();
-            VerticalAlignment verticalAlignment = ecs.getVerticalAlignment();
-            boolean bold = ecs.isBold();
-            boolean italic = ecs.isItalic();
-            boolean underline = ecs.isUnderline();
-            boolean wrappedText = ecs.isWrappedText();
-            setProperty(cellStyle, backgroundColor, IndexedColors::getIndex, this::applyBackgroundColor);
-            setProperty(verticalAlignment, cellStyle::setVerticalAlignment);
-            setProperty(horizontalAlignment, cellStyle::setAlignment);
-            setProperty(dataFormat, cellStyle::setDataFormat);
-            cellStyle.setWrapText(wrappedText);
-            if (fontColor != null || fontHeightInPoints != null || fontName != null || bold || italic || underline) {
-                cellStyle.setFont(getFont(workbook, new FontLook(fontColor, fontHeightInPoints, fontName, bold, italic, underline)));
-            }
-            IndexedColors bottomBorderColor = ecs.getBottomBorderColor();
-            BorderStyle bottomBorderStyle = ecs.getBottomBorderStyle();
-            IndexedColors leftBorderColor = ecs.getLeftBorderColor();
-            BorderStyle leftBorderStyle = ecs.getLeftBorderStyle();
-            IndexedColors rightBorderColor = ecs.getRightBorderColor();
-            BorderStyle rightBorderStyle = ecs.getRightBorderStyle();
-            IndexedColors topBorderColor = ecs.getTopBorderColor();
-            BorderStyle topBorderStyle = ecs.getTopBorderStyle();
-            setProperty(bottomBorderColor, IndexedColors::getIndex, cellStyle::setBottomBorderColor);
-            setProperty(bottomBorderStyle, cellStyle::setBorderBottom);
-            setProperty(topBorderColor, IndexedColors::getIndex, cellStyle::setTopBorderColor);
-            setProperty(topBorderStyle, cellStyle::setBorderTop);
-            setProperty(rightBorderColor, IndexedColors::getIndex, cellStyle::setRightBorderColor);
-            setProperty(rightBorderStyle, cellStyle::setBorderRight);
-            setProperty(leftBorderColor, IndexedColors::getIndex, cellStyle::setLeftBorderColor);
-            setProperty(leftBorderStyle, cellStyle::setBorderLeft);
+    /** Without a border this removes the one that the range had. */
+    private static void applyBorder(Border border, CellRangeAddress range, Sheet sheet, RangeSetter<Integer> color, RangeSetter<BorderStyle> style) {
+        if (border != null && border.color() != null) {
+            color.set((int) border.color().index, range, sheet);
+        }
+        style.set(border == null ? null : border.style(), range, sheet);
+    }
+
+    void applyCellStyle(Cell cell, CellStyleSpec style) {
+        cell.setCellStyle(getCellStyle(cell.getSheet().getWorkbook(), style));
+    }
+
+    private CellStyle getCellStyle(Workbook workbook, CellStyleSpec style) {
+        int index = cellStyles.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(style.resolved(),
             // POI returns the index as a short, but a workbook can have more styles than fit into a positive one.
-            return Short.toUnsignedInt(cellStyle.getIndex());
-        });
+            look -> Short.toUnsignedInt(createCellStyle(workbook, look).getIndex()));
         return workbook.getCellStyleAt(index);
     }
 
-    private Font getFont(Workbook workbook, FontLook look) {
+    private CellStyle createCellStyle(Workbook workbook, CellStyleSpec look) {
+        CellStyle style = workbook.createCellStyle();
+        ifSet(look.alignment(), style::setAlignment);
+        ifSet(look.wrappedText(), style::setWrapText);
+        ifSet(look.numberFormat(), format -> style.setDataFormat(workbook.createDataFormat().getFormat(format)));
+        ifSet(look.background(), background -> {
+            style.setFillForegroundColor(background.color().index);
+            style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+        });
+        if (!look.font().equals(CellStyleSpec.Font.EMPTY)) {
+            style.setFont(getFont(workbook, look.font()));
+        }
+        Borders borders = look.borders();
+        applyBorder(borders.top(), style::setBorderTop, style::setTopBorderColor);
+        applyBorder(borders.bottom(), style::setBorderBottom, style::setBottomBorderColor);
+        applyBorder(borders.left(), style::setBorderLeft, style::setLeftBorderColor);
+        applyBorder(borders.right(), style::setBorderRight, style::setRightBorderColor);
+        return style;
+    }
+
+    private static void applyBorder(Border border, Consumer<BorderStyle> style, Consumer<Short> color) {
+        if (border != null) {
+            ifSet(border.style(), style);
+            ifSet(border.color(), c -> color.accept(c.index));
+        }
+    }
+
+    private Font getFont(Workbook workbook, CellStyleSpec.Font look) {
         int index = fonts.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(look, l -> {
             Font font = workbook.createFont();
-            setProperty(look.color(), IndexedColors::getIndex, font::setColor);
-            setProperty(look.heightInPoints(), Integer::shortValue, font::setFontHeightInPoints);
-            setProperty(look.name(), font::setFontName);
-            font.setBold(look.bold());
-            font.setItalic(look.italic());
-            if (look.underline()) {
-                font.setUnderline(Font.U_SINGLE);
-            }
+            ifSet(look.color(), color -> font.setColor(color.index));
+            ifSet(look.size(), size -> font.setFontHeightInPoints(size.shortValue()));
+            ifSet(look.bold(), font::setBold);
+            ifSet(look.italic(), font::setItalic);
+            ifSet(look.underlined(), underlined -> font.setUnderline(Font.U_SINGLE));
             return font.getIndex();
         });
         return workbook.getFontAt(index);
     }
 
+    private static <T> void ifSet(T value, Consumer<T> setter) {
+        if (value != null) {
+            setter.accept(value);
+        }
+    }
 }

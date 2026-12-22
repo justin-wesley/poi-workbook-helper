@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 class TableHeaderTest {
 
     private static final TableConfiguration BLUE =
-        DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build();
+        new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2);
 
     @Test
     void canHave255Characters() {

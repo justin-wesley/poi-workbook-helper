@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 class HeldGeneratorTest {
 
     private static final TableConfiguration TABLE =
-        DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build();
+        new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2);
 
     @Test
     void sheetsKeepTheirOwnTables() {

@@ -1,11 +1,11 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.CellStyleSpec;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
-import com.wesleyhome.poi.api.internal.ExtendedCellStyle;
 import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
 import com.wesleyhome.poi.api.TableConfiguration;
@@ -22,7 +22,7 @@ public class DefaultReportGenerator implements ReportGenerator {
     private final WorkbookGenerator workbookGenerator;
     /** The names of the sheets used so far, by any name that Excel would take for the same one. */
     private final Map<String, String> sheetNames = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-    private final Map<ExtendedCellStyle, String> cellStyleNames = new HashMap<>();
+    private final Map<CellStyleSpec, String> cellStyleNames = new HashMap<>();
 
     public DefaultReportGenerator() {
         workbookGenerator = WorkbookGenerator.createNewWorkbook();
@@ -168,7 +168,7 @@ public class DefaultReportGenerator implements ReportGenerator {
      */
     private String keepStyle(CellGenerator cell) {
         cell.as(CELL_STYLE);
-        ExtendedCellStyle look = workbookGenerator.cellStyler().usingStyle(CELL_STYLE).getCellStyle();
+        CellStyleSpec look = workbookGenerator.cellStyler().usingStyle(CELL_STYLE).getCellStyle();
         String name = cellStyleNames.get(look);
         if (name == null) {
             name = CELL_STYLE + cellStyleNames.size();

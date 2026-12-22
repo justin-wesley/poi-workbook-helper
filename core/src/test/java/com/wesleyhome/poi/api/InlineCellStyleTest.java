@@ -150,8 +150,8 @@ class InlineCellStyleTest {
     }
 
     @Test
-    void reachesTheCellAfterTheStylerWasFrozenOrSaved() {
-        generator.nextCell().withBackgroundColor(IndexedColors.RED).immutable().withBoldFont();
+    void reachesTheCellAfterTheStylerWasSaved() {
+        generator.nextCell().withBackgroundColor(IndexedColors.RED).as("red").withBoldFont();
         generator.nextCell().withBackgroundColor(IndexedColors.RED).as("alert").withBoldFont();
         generator.nextCell().usingStyle("alert");
         Sheet sheet = build(generator);

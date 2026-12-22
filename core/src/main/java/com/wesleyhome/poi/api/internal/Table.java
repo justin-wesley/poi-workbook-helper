@@ -1,72 +1,24 @@
 package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.CellGenerator;
-import com.wesleyhome.poi.api.SheetGenerator;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.ToString;
-import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.util.AreaReference;
+import com.wesleyhome.poi.api.TableConfiguration;
 import org.apache.poi.ss.util.CellRangeAddress;
-import org.apache.poi.ss.util.CellReference;
 
-import java.util.stream.Stream;
+/**
+ * A finished table of a sheet.
+ *
+ * @param number counts the tables of the workbook in the order in which they were added
+ */
+record Table(int number, CellRangeAddress range, TableConfiguration configuration) {
 
-@EqualsAndHashCode
-@ToString
-public class Table {
-    private int startRow;
-    private int startCol;
-    private int endRow;
-    private int endCol;
-
-    /** Tables are named by their number, in the order in which they were added to the workbook. */
-    private int number;
-
-    public Table(CellGenerator currentCell) {
-        this.startRow = currentCell.rowNum();
-        this.startCol = currentCell.columnNum();
+    /** The table with these two cells as opposite corners. */
+    static Table between(CellGenerator start, CellGenerator end, int number, TableConfiguration configuration) {
+        CellRangeAddress range = new CellRangeAddress(Math.min(start.rowNum(), end.rowNum()), Math.max(start.rowNum(), end.rowNum()),
+            Math.min(start.columnNum(), end.columnNum()), Math.max(start.columnNum(), end.columnNum()));
+        return new Table(number, range, configuration);
     }
 
-    public void setEndCell(CellGenerator cell) {
-        this.endRow = cell.rowNum();
-        this.endCol = cell.columnNum();
-    }
-
-    int getStartRow() {
-        return startRow;
-    }
-
-    int getStartCol() {
-        return startCol;
-    }
-
-    public boolean isValid() {
-        return Stream.of(startRow, startCol, endRow, endCol).allMatch(i->i>=0);
-    }
-
-    void setNumber(int number) {
-        this.number = number;
-    }
-
-    String getName() {
+    String name() {
         return "Table" + number;
-    }
-
-    /** The cells of the table, whichever of its corners it was started and ended at. */
-    CellRangeAddress getRange() {
-        return new CellRangeAddress(Math.min(startRow, endRow), Math.max(startRow, endRow),
-            Math.min(startCol, endCol), Math.max(startCol, endCol));
-    }
-
-    boolean hasRowsBelowHeader() {
-        return endRow != startRow;
-    }
-
-    public AreaReference getAreaReference(boolean withTotalRow, Workbook wb) {
-        CellRangeAddress range = getRange();
-        int lastRow = withTotalRow ? range.getLastRow() + 1 : range.getLastRow();
-        return wb.getCreationHelper().createAreaReference(
-            new CellReference(range.getFirstRow(), range.getFirstColumn()), new CellReference(lastRow, range.getLastColumn()));
     }
 }

@@ -19,8 +19,6 @@ dependencies {
     implementation(libs.commons.lang3)
     implementation(libs.commons.text)
     implementation(libs.guava)
-    compileOnly(libs.lombok)
-    annotationProcessor(libs.lombok)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)

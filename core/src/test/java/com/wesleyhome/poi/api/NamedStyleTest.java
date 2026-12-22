@@ -287,14 +287,14 @@ class NamedStyleTest {
         assertThat(font(style(generator, "bold")).getItalic()).isFalse();
     }
     @Test
-    void isLeftAloneByChangesMadeAfterItWasFrozen() {
-        CellStyler frozen = WorkbookGenerator.createNewWorkbook().cellStyler().reset().withBoldFont().immutable();
+    void isLeftAloneByChangesMadeAfterItWasSaved() {
+        CellStyler saved = WorkbookGenerator.createNewWorkbook().cellStyler().reset().withBoldFont().as("saved");
 
-        CellStyler changed = frozen.withItalicFont();
+        CellStyler changed = saved.withItalicFont();
 
-        assertThat(frozen.getCellStyle().isItalic()).isFalse();
-        assertThat(changed.getCellStyle().isItalic()).isTrue();
-        assertThat(changed.getCellStyle().isBold()).isTrue();
+        assertThat(saved.getCellStyle().font().italic()).isNull();
+        assertThat(changed.getCellStyle().font().italic()).isTrue();
+        assertThat(changed.getCellStyle().font().bold()).isTrue();
     }
 
     @Test

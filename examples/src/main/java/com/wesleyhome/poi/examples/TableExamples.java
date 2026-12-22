@@ -51,6 +51,6 @@ final class TableExamples {
     }
 
     private static DefaultTableConfiguration style(TableStyle style) {
-        return DefaultTableConfiguration.builder().tableStyle(style).build();
+        return new DefaultTableConfiguration(style);
     }
 }

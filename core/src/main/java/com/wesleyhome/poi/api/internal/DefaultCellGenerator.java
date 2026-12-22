@@ -16,7 +16,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -27,8 +27,8 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     private static final int FIRST_YEAR_OF_EXCEL = 1900;
     private final RowGenerator rowGenerator;
     private final int columnNum;
-    /** Styling of this cell alone, on top of the named styles. Null if there is none, and never changed in place. */
-    private ExtendedCellStyle inlineStyle;
+    /** Styling of this cell alone, on top of the named styles. Null if there is none. */
+    private CellStyleSpec inlineStyle;
     private int cellsToMerge = 0;
     private Object cellValue;
     private GeneratorCellType cellType;
@@ -68,18 +68,18 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     private class InlineCellStyler extends DefaultCellStyler {
 
         InlineCellStyler() {
-            super(cellStyleManager(), DEFAULT_STYLE_NAME, DEFAULT_STYLE);
+            super(cellStyleManager());
         }
 
         @Override
-        CellStyler applyCellStyle(Function<ExtendedCellStyle, ExtendedCellStyle> change) {
-            inlineStyle = change.apply((inlineStyle == null ? DEFAULT_STYLE : inlineStyle).copy());
+        CellStyler change(UnaryOperator<CellStyleSpec> change) {
+            inlineStyle = change.apply(inlineStyle == null ? CellStyleSpec.EMPTY : inlineStyle);
             return this;
         }
 
         /** The complete look of the cell. */
         @Override
-        public ExtendedCellStyle getCellStyle() {
+        public CellStyleSpec getCellStyle() {
             return cellStyleManager.combine(cellStyleNames, inlineStyle);
         }
 
@@ -91,7 +91,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         @Override
         public CellStyler as(String cellStyleName) {
             this.styleName = cellStyleName;
-            cellStyleManager.saveStyle(cellStyleName, getCellStyle().copy());
+            cellStyleManager.saveStyle(cellStyleName, getCellStyle());
             return this;
         }
 
@@ -99,11 +99,6 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         public CellStyler reset() {
             inlineStyle = null;
             return new InlineCellStyler();
-        }
-
-        @Override
-        public CellStyler immutable() {
-            return this;
         }
 
         @Override
@@ -125,13 +120,8 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
         }
     }
 
-    private void addStyle(ExtendedCellStyle style) {
-        if (inlineStyle != null) {
-            inlineStyle = inlineStyle.merge(style);
-        } else {
-            // Many cells can share a named style, which never changes.
-            inlineStyle = style.isImmutable() ? style : style.copy();
-        }
+    private void addStyle(CellStyleSpec style) {
+        inlineStyle = inlineStyle == null ? style : inlineStyle.merge(style);
     }
 
     @Override

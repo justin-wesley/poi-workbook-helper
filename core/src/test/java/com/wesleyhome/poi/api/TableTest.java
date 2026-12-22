@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 class TableTest {
 
     private static final TableConfiguration BLUE =
-        DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build();
+        new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2);
 
     @Test
     void coversTheCellsBetweenItsStartAndItsEnd() {
@@ -176,7 +176,7 @@ class TableTest {
     void hasTheStyleOfReportTablesUnlessAnotherIsChosen() {
         SheetGenerator generator = WorkbookGenerator.createSheet();
         generator.nextCell().havingValue("Header").startTable()
-            .nextRow().nextCell().havingValue(1).endTable(DefaultTableConfiguration.builder().build());
+            .nextRow().nextCell().havingValue(1).endTable(new DefaultTableConfiguration(null));
 
         assertThat(build(generator).getSheetAt(0).getTables().get(0).getStyle().getName())
             .isEqualTo("TableStyleMedium6");
@@ -187,7 +187,7 @@ class TableTest {
         SheetGenerator generator = WorkbookGenerator.createSheet();
         generator.nextCell().havingValue("Header").startTable()
             .nextRow().nextCell().havingValue(1)
-            .endTable(DefaultTableConfiguration.builder().tableStyle(TableStyle.NONE).build());
+            .endTable(new DefaultTableConfiguration(TableStyle.NONE));
 
         XSSFTable table = build(generator).getSheetAt(0).getTables().get(0);
 
