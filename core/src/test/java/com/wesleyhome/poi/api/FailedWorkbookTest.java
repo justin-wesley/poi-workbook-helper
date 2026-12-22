@@ -1,6 +1,7 @@
 package com.wesleyhome.poi.api;
 
 import com.wesleyhome.poi.api.internal.Hyperlink;
+import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.util.DefaultTempFileCreationStrategy;
 import org.apache.poi.util.TempFile;
 import org.junit.jupiter.api.Test;
@@ -38,5 +39,19 @@ class FailedWorkbookTest {
 
         assertThatIllegalArgumentException().isThrownBy(generator::createWorkbook)
             .withMessageContaining("Report").withMessageContaining("B3").withMessageContaining(address);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Sheet1", "sheet1", "Report"})
+    void addsNoSheetToTheGeneratorWhenThereIsNone(String sheetName) {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        assertThat(generator.createWorkbook().getSheetName(0)).isEqualTo("Sheet1");
+        assertThat(generator.createWorkbook().getNumberOfSheets()).isEqualTo(1);
+
+        generator.sheet(sheetName).nextCell().havingValue("a");
+
+        Workbook workbook = generator.createWorkbook();
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+        assertThat(workbook.getSheetName(0)).isEqualTo(sheetName);
     }
 }

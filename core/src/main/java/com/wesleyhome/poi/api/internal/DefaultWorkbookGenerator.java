@@ -14,8 +14,10 @@ import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.io.IOException;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -42,6 +44,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         }
     }
 
+    private static final String DEFAULT_SHEET_NAME = "Sheet1";
+
     private final WorkbookType workbookType;
     private Map<String, DefaultSheetGenerator> sheets;
     /** The names as they were given, by the names that Excel allows. */
@@ -58,7 +62,13 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         this.workbookType = workbookType;
         sheets = new LinkedHashMap<>();
         tables = new HashMap<>();
-        this.cellStyler = new DefaultCellStyler(cellStyleManager).withAccountingFormat()
+        this.cellStyler = createBuiltinStyles(new DefaultCellStyler(cellStyleManager));
+    }
+
+    /** Creates the {@link BuiltinStyles}, in place of any styles with these names. */
+    public static CellStyler createBuiltinStyles(CellStyler cellStyler) {
+        return cellStyler.reset()
+            .withAccountingFormat()
             .as(BuiltinStyles.ACCOUNTING)
             .reset()
             .withCurrencyFormat()
@@ -131,7 +141,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     @Override
     public SheetGenerator sheet() {
         if(workingSheet == null) {
-            return sheet("Sheet1");
+            return sheet(DEFAULT_SHEET_NAME);
         }
         return workingSheet;
     }
@@ -141,14 +151,12 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         if (currentTable != null) {
             throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", currentTableSheet));
         }
-        if (sheets.isEmpty()) {
-            // Excel cannot open a file without a sheet.
-            sheet();
-        }
+        // Excel cannot open a file without a sheet. The generator must not keep this one, or it would join later sheets.
+        Collection<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets.values();
         Workbook workbook = createNewWorkbook();
 
         try {
-            sheets.values()
+            writtenSheets
                 .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of())));
         } catch (RuntimeException e) {
             // Deletes the temporary files of a streamed workbook.

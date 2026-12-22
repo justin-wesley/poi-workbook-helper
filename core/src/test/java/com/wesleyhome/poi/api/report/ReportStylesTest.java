@@ -149,4 +149,33 @@ class ReportStylesTest {
             .containsExactly((int) IndexedColors.RED.getIndex(), (int) IndexedColors.AUTOMATIC.getIndex(), (int) IndexedColors.RED.getIndex());
         assertThat(format(sheet, "A5")).isEqualTo("0");
     }
+
+    @Test
+    void restoresTheBuiltInStylesForEachReport() {
+        ReportConfiguration<Row> redefining = new AnnotatedReportConfiguration<>(Row.class) {
+            @Override
+            protected String initializeSheetName() {
+                return "Redefined";
+            }
+
+            @Override
+            protected ReportStyler initializeReportStyler() {
+                return new DefaultReportStyler() {
+                    @Override
+                    public void createStyles(CellStyler styler) {
+                        super.createStyles(styler);
+                        styler.reset().withFontSize(33).as("NUMERIC");
+                    }
+                };
+            }
+        };
+
+        XSSFWorkbook workbook = generate(new DefaultReportGenerator()
+            .applyReport(List.of(new Row(1.5)), redefining)
+            .applyReport(List.of(new Row(1.5)), new AnnotatedReportConfiguration<>(Row.class)));
+
+        assertThat(font(workbook.getSheet("Redefined"), "A5").getFontHeightInPoints()).isEqualTo((short) 33);
+        assertThat(font(workbook.getSheet("Row"), "A5").getFontHeightInPoints()).isEqualTo((short) 11);
+        assertThat(format(workbook.getSheet("Row"), "A5")).isEqualTo("#,##0.00");
+    }
 }

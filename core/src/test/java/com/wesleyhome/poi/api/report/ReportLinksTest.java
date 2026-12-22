@@ -8,6 +8,8 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -177,8 +179,6 @@ class ReportLinksTest {
 
     @Test
     void namesAHyperlinkWithoutAValidAddress() {
-        assertThatThrownBy(() -> sheetOf(WithHyperlink.class, new WithHyperlink(new Hyperlink(null, "text"))))
-            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'link'");
         assertThatThrownBy(() -> sheetOf(WithHyperlink.class, new WithHyperlink(new Hyperlink("a|b", "text"))))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'link'").hasMessageContaining("'a|b'");
     }
@@ -262,6 +262,48 @@ class ReportLinksTest {
         };
 
         assertThat(address(sheetOf(configuration, List.of(new Misspelled("p"))), "A4")).isEqualTo("https://example.com/p");
+    }
+
+    @Report(sheetName = "Hosts")
+    record Host(
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://${this}/x") String host
+    ) {
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"localhost:8080", "bücher.example", "user:pw@h.com", "a b"})
+    void explainsThatAHostCannotBeEscaped(String host) {
+        assertThatThrownBy(() -> new DefaultReportGenerator().applyReport(List.of(new Host(host)), new AnnotatedReportConfiguration<>(Host.class)))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("'host'").hasMessageContaining("https://").hasMessageContaining("%").hasMessageContaining("${raw:...}");
+    }
+
+    @Report(sheetName = "Hosts")
+    record RawHost(
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://${raw:this}/x") String host
+    ) {
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"localhost:8080", "bücher.example", "user:pw@h.com"})
+    void insertsARawHost(String host) {
+        assertThat(address(sheetOf(RawHost.class, new RawHost(host)), "A4")).isEqualTo("https://" + host + "/x");
+    }
+
+    @Test
+    void namesAnAddressThatIsTooLong() {
+        assertThatThrownBy(() -> new DefaultReportGenerator().applyReport(List.of(new BlankFormat("https://e.com/" + "x".repeat(8179))), new AnnotatedReportConfiguration<>(BlankFormat.class)))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("'site'").hasMessageContaining("8192").message().hasSizeLessThan(400);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void writesTheTextOfAHyperlinkWithoutAnAddress(String address) {
+        XSSFSheet sheet = sheetOf(WithHyperlink.class, new WithHyperlink(new Hyperlink(address, "text")));
+
+        assertThat(text(sheet, "A4")).isEqualTo("text");
+        assertThat(cell(sheet, "A4").getHyperlink()).isNull();
     }
 
     private static String address(XSSFSheet sheet, String reference) {

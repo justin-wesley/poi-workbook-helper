@@ -53,7 +53,8 @@ public @interface ReportColumn {
      * <li>Anywhere else it is escaped as part of an address: "C&amp;A 100%" becomes "C%26A%20100%25". Only letters, digits
      * and <code>- . _ ~</code> stay as they are.</li>
      * <li>As <code>${raw:property}</code> or <code>${raw:this}</code> it is inserted as it is anywhere, for a value that
-     * is escaped already or that contains a path or a query.</li>
+     * is escaped already or that contains a path or a query. A host or a port always needs this, as in
+     * <code>https://${raw:host}/x</code>, because Excel does not open a file with an escaped host.</li>
      * </ul>
      * For example, <code>${site}/search?q=${this}</code> keeps the site and escapes the search term. An address that is
      * not valid makes the report fail.

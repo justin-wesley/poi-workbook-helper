@@ -91,7 +91,7 @@ final class ReportColumnExamples {
      */
     static Workbook linkEscaping() {
         return report(Search.class, List.of(
-            new Search("C&A 100%", "https://www.bing.com/search?q=", "guides/getting started", "guides/getting%20started")));
+            new Search("C&A 100%", "https://www.bing.com/search?q=", "guides/getting started", "guides/getting%20started", "ann@example.com", "localhost:8080")));
     }
 
     @Report(sheetName = "Searches")
@@ -102,7 +102,10 @@ final class ReportColumnExamples {
         // https://example.com/guides%2Fgetting%20started
         @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${this}") String escaped,
         // https://example.com/guides/getting%20started
-        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${raw:this}") String raw
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "https://example.com/${raw:this}") String raw,
+        // The @ of an address and the colon before a port must not be escaped.
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "mailto:${raw:this}") String contact,
+        @ReportColumn(columnType = ColumnType.URL, urlFormattingText = "http://${raw:this}/status") String server
     ) {
     }
 
