@@ -28,16 +28,19 @@ import java.lang.reflect.Proxy;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystemException;
+import java.nio.file.FileSystemLoopException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -199,6 +202,54 @@ class WriteTest {
         assertThat(file).hasContent("before");
     }
 
+    /** Such a name is too long on Linux as well, although POI and the temporary file have no trouble with it. */
+    @Test
+    void saysWhyTheFileCannotGetItsName() {
+        Path file = directory.resolve("x".repeat(256));
+        CellGenerator cell = WorkbookGenerator.createSheet().nextCell();
+
+        assertThatExceptionOfType(FileSystemException.class).isThrownBy(() -> cell.writeTo(file))
+            .withMessageStartingWith(file + ": ")
+            .satisfies(e -> assertThat(e).hasMessageContaining(((FileSystemException) e.getCause()).getReason().strip()))
+            .withMessageNotContaining("Excel").withMessageNotContaining(".tmp");
+
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void saysWhyADeviceOfWindowsCannotBeReplaced() {
+        Path device = directory.resolve("NUL");
+        CellGenerator cell = WorkbookGenerator.createSheet().nextCell();
+
+        assertThatExceptionOfType(FileSystemException.class).isThrownBy(() -> cell.writeTo(device))
+            .withMessageStartingWith(device + ": ")
+            .withMessageContaining("not a file").withMessageNotContaining("Excel").withMessageNotContaining(".tmp");
+
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    /** Only on Linux and macOS, and not as root. */
+    @Test
+    void namesTheFileInADirectoryThatTakesNoNewFiles() throws IOException {
+        assumePosix();
+        Path locked = Files.createDirectory(directory.resolve("locked"));
+        Path file = Files.writeString(locked.resolve("report.xlsx"), "before");
+        CellGenerator cell = WorkbookGenerator.createSheet().nextCell();
+        Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("r-xr-xr-x"));
+        try {
+            assumeFalse(Files.isWritable(locked), "root can write to any directory");
+
+            assertThatExceptionOfType(AccessDeniedException.class).isThrownBy(() -> cell.writeTo(file))
+                .withMessageStartingWith(file + ": ").withMessageContaining("directory").withMessageContaining("access is denied")
+                .withMessageNotContaining(".tmp").withMessageNotContaining("Excel");
+
+            assertThat(file).hasContent("before");
+        } finally {
+            Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwxr-xr-x"));
+        }
+    }
+
     @Test
     void doesNotReplaceAReadOnlyFile() throws IOException {
         Path file = Files.writeString(directory.resolve("read-only.xlsx"), "before");
@@ -223,11 +274,7 @@ class WriteTest {
             Files.writeString(target, "before");
         }
         Path link = directory.resolve("link.xlsx");
-        try {
-            Files.createSymbolicLink(link, Path.of("data", "target.xlsx"));
-        } catch (IOException | UnsupportedOperationException e) {
-            abort("This user cannot create symbolic links: " + e);
-        }
+        createLink(link, Path.of("data", "target.xlsx"));
 
         WorkbookGenerator.createSheet().nextCell().havingValue("saved").writeTo(link);
 
@@ -237,16 +284,134 @@ class WriteTest {
         }
     }
 
+    private static void createLink(Path link, Path target) {
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (IOException | UnsupportedOperationException e) {
+            abort("This user cannot create symbolic links: " + e);
+        }
+    }
+
     @Test
-    void keepsThePermissionsOfTheFile() throws IOException {
-        assumeTrue(Files.getFileStore(directory).supportsFileAttributeView("posix"));
+    void refusesLinksThatLeadInACircle() {
+        Path one = directory.resolve("one.xlsx");
+        Path two = directory.resolve("two.xlsx");
+        createLink(one, two);
+        createLink(two, one);
+        CellGenerator cell = WorkbookGenerator.createSheet().nextCell();
+
+        assertThatExceptionOfType(FileSystemLoopException.class).isThrownBy(() -> cell.writeTo(one))
+            .withMessageContaining(one.toString());
+
+        assertThat(directory).isDirectoryNotContaining(file -> !Files.isSymbolicLink(file));
+        assertThat(one).isSymbolicLink();
+    }
+
+    private void assumePosix() throws IOException {
+        assumeTrue(Files.getFileStore(directory).supportsFileAttributeView("posix"), "only Linux and macOS have these permissions");
+    }
+
+    @Test
+    void namesTheFileIfTheTemporaryOneDisappears() throws IOException {
+        Path file = Files.writeString(directory.resolve("report.xlsx"), "before");
+        Workbook workbook = workbookThatCalls(() -> {
+            try (Stream<Path> files = Files.list(directory)) {
+                for (Path temporary : files.filter(f -> !f.equals(file)).toList()) {
+                    Files.delete(temporary);
+                }
+            }
+        });
+
+        assertThatExceptionOfType(FileSystemException.class).isThrownBy(() -> WorkbookWriter.write(workbook, file))
+            .withMessageStartingWith(file + ": ").withMessageContaining("NoSuchFile")
+            .withMessageNotContaining(".tmp").withMessageNotContaining("Excel");
+
+        assertThat(file).hasContent("before");
+    }
+
+    /** A file system with permissions on every operating system, but without a umask. */
+    @ParameterizedTest
+    @ValueSource(strings = {"rw-------", "rw-rw-rw-"})
+    void hasThePermissionsOfTheFileFromTheFirstByte(String permissions) throws IOException {
+        Map<String, Object> options = Map.of("create", "true", "enablePosixFileAttributes", true);
+        try (FileSystem zip = FileSystems.newFileSystem(directory.resolve("reports.zip"), options)) {
+            checkPermissions(zip.getPath("/"), permissions);
+        }
+    }
+
+    /** Only on Linux and macOS. The usual umask takes rights away from the second one, and leaves too many for the first one. */
+    @ParameterizedTest
+    @ValueSource(strings = {"rw-------", "rw-rw-rw-"})
+    void hasThePermissionsOfTheFileDespiteTheUmask(String permissions) throws IOException {
+        assumePosix();
+        checkPermissions(directory, permissions);
+    }
+
+    private static void checkPermissions(Path directory, String text) throws IOException {
         Path file = Files.writeString(directory.resolve("shared.xlsx"), "before");
-        Set<PosixFilePermission> permissions = PosixFilePermissions.fromString("rw-rw-rw-");
+        Set<PosixFilePermission> permissions = PosixFilePermissions.fromString(text);
         Files.setPosixFilePermissions(file, permissions);
+        List<Set<PosixFilePermission>> whileWriting = new ArrayList<>();
+
+        WorkbookWriter.write(workbookThatCalls(() -> {
+            try (Stream<Path> files = Files.list(directory)) {
+                for (Path other : files.filter(f -> !f.equals(file)).toList()) {
+                    whileWriting.add(Files.getPosixFilePermissions(other));
+                }
+            }
+        }), file);
+
+        assertThat(whileWriting).containsExactly(permissions);
+        assertThat(Files.getPosixFilePermissions(file)).isEqualTo(permissions);
+    }
+
+    /** Only on Linux and macOS. */
+    @Test
+    void givesANewFileTheUsualPermissions() throws IOException {
+        assumePosix();
+        Path file = directory.resolve("new.xlsx");
 
         WorkbookGenerator.createSheet().nextCell().writeTo(file);
 
-        assertThat(Files.getPosixFilePermissions(file)).isEqualTo(permissions);
+        assertThat(Files.getPosixFilePermissions(file))
+            .isEqualTo(Files.getPosixFilePermissions(Files.createFile(directory.resolve("usual"))));
+    }
+
+    private interface Action {
+        void run() throws IOException;
+    }
+
+    /** Calls the action right before the workbook is written to its stream. */
+    private static Workbook workbookThatCalls(Action action) {
+        Workbook workbook = WorkbookGenerator.createSheet().nextCell().createWorkbook();
+        return (Workbook) Proxy.newProxyInstance(WriteTest.class.getClassLoader(), new Class<?>[]{Workbook.class}, (proxy, method, arguments) -> {
+            if (method.getName().equals("write")) {
+                action.run();
+            }
+            return method.invoke(workbook, arguments);
+        });
+    }
+
+    /** What the test below starts as a program of its own. */
+    static class ToStandardOutput {
+        public static void main(String[] arguments) throws IOException {
+            WorkbookGenerator.createSheet().nextCell().havingValue("saved").writeTo(Path.of("/dev/stdout"));
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    void writesToAPipe() throws IOException, InterruptedException {
+        Process program = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            "-cp", System.getProperty("java.class.path"), ToStandardOutput.class.getName())
+            .redirectError(directory.resolve("errors").toFile()).start();
+
+        byte[] written = program.getInputStream().readAllBytes();
+
+        assertThat(program.waitFor()).as(Files.readString(directory.resolve("errors"))).isZero();
+        try (Workbook workbook = WorkbookFactory.create(new ByteArrayInputStream(written))) {
+            assertThat(text(workbook)).isEqualTo("saved");
+        }
     }
 
     @Test

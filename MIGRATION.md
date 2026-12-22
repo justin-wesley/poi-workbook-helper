@@ -272,8 +272,9 @@ other.usingStyle("mine_total"); // 1.6
 other.usingStyle("mine");       // 2.0
 ```
 
-**`cellStyler()` returns a new styler every time**, and so does `generateStyles`. In 1.6 the workbook had only one, so what
-was not yet saved with `as`, or came before the first `reset()`, ended up in the next style as well. A `reset()` at the
+**`cellStyler()` returns a new styler every time**, and `generateStyles` passes a new one to its function.
+In 1.6 the workbook had only one, so what was not yet saved with `as`, or came before the first `reset()`, ended up in
+the next style as well. A `reset()` at the
 start does no harm, but is not needed any more. Keep the styler in a variable to define a style in several steps.
 
 ```java
@@ -285,8 +286,33 @@ styler.withBoldFont();
 styler.as("total");                // bold in both
 ```
 
+**A styler goes on after `as` and `usingStyle`.** In 1.6 the next change then went to another styler. Look for these two,
+because both still compile. The names below are those of 2.0.
+
+- Several styles that start from one variable now add up. Start each one with `usingStyle`:
+
+  ```java
+  CellStyler base = workbook.cellStyler().withBoldFont().as("base");
+  // 1.6: "underlined" is bold and underlined. 2.0: it is italic as well
+  base.withItalicFont().as("italic");
+  base.withUnderline().as("underlined");
+  // 2.0, with the result of 1.6
+  base.usingStyle("base").withItalicFont().as("italic");
+  base.usingStyle("base").withUnderline().as("underlined");
+  ```
+
+- A change in a statement of its own was lost and now counts. Remove it if you do not want it:
+
+  ```java
+  CellStyler styler = workbook.cellStyler().usingStyle("base");
+  styler.withItalicFont();
+  styler.as("mine"); // 1.6: bold. 2.0: bold and italic
+  ```
+
 **`mergeWith` and `reset` change the styler**, as all styling does, and return it. In 1.6 they returned another one. To
-start several styles from the same one, call `usingStyle`, which returns a new styler.
+start several styles from the same one, call `usingStyle`, which returns a new styler. The result can look different, because
+`mergeWith` combines more now, as `usingStyles` does: with a bold `base`, "baseRed" was red but not bold in 1.6, and is red
+and bold in 2.0. Add `notBold()` before `as` to keep the look of 1.6.
 
 ```java
 // 1.6

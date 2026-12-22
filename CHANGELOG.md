@@ -26,6 +26,8 @@ covers these with examples, for code written for 1.6.
 - **Named styles belong to one workbook** (#2). They were shared by all workbooks of the program. Those that a report
   defines belong to that report.
 - **`as(name)` saves exactly that name** (#2), without the name of the style that the cell or styler had before.
+- **Styling after `as` or `usingStyle` changes the same styler.** It returned another one, so two styles that started from one
+  variable were independent, and a change in a statement of its own was lost. Start each style with `usingStyle`.
 - **`cellStyler()` returns a new styler every time**, so nothing carries over from one `generateStyles` to the next. Keep
   it in a variable to define a style in several steps.
 - **`reset()` and `mergeWith` change the styler** that they are called on, like all styling. They returned another one.

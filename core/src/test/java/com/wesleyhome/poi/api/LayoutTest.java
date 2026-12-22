@@ -172,6 +172,7 @@ class LayoutTest {
         "stra\u00DFe, STRASSE",
         "a\u00ADb, ab",
         "a\u200Eb, ab",
+        "Price \u20BD, Price \u20BF",
         "\u00E9, e\u0301",
         "\u0130, i",
         "Data/2026, DATA 2026"})
@@ -186,6 +187,15 @@ class LayoutTest {
             .withMessageContaining("'" + first + "'").withMessageContaining("'" + second + "'");
         assertThat(generator.sheet(first)).isSameAs(sheet);
         assertThat(generator.sheet("Other")).isSameAs(other);
+        assertThat(generator.createWorkbook().getNumberOfSheets()).isEqualTo(2);
+    }
+
+    @Test
+    void takesNamesThatDifferInACurrencyThatExcelKnows() {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        generator.sheet("Price \u20AC");
+        generator.sheet("Price \u20B9");
+
         assertThat(generator.createWorkbook().getNumberOfSheets()).isEqualTo(2);
     }
 

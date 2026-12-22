@@ -27,6 +27,10 @@ public interface WorkbookCreator {
      * Creates the workbook and saves it, in place of any file that is there. If anything fails, that file stays as it
      * was. Until the new one is complete, it has a temporary name in the same directory.
      *
+     * <p>The new file has the permissions of the old one, but not its owner, group or access control list. If the old one
+     * has other names through hard links, these keep the old content. Two threads must not save to the same file at the
+     * same time.
+     *
      * @throws IOException if the directory does not exist, the disk is full, or the file is open in a program that locks it,
      *                     such as Excel
      */

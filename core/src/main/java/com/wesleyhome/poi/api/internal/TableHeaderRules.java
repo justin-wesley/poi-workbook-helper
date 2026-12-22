@@ -13,9 +13,14 @@ public final class TableHeaderRules {
     private static final Pattern REFUSED_CHARACTER = Pattern.compile("[\\x00-\\x1F\\uD800-\\uDFFF\\uFFFE\\uFFFF&&[^\\t\\n\\r]]");
     /** How the file format writes characters that XML does not allow, which it reads back in any text. */
     private static final Pattern ESCAPED_CHARACTER = Pattern.compile("_x([0-9A-Fa-f]{4})_");
-    /** Excel ignores these when it compares names, such as the soft hyphen, joiners and marks of the writing direction. */
+    /**
+     * Excel ignores these when it compares names: the soft hyphen, joiners, marks of the writing direction and some newer
+     * currency signs, such as those of the ruble and of Bitcoin. The list cannot be complete, because Excel ignores every
+     * character that its tables do not know, such as the thousands that Unicode has not assigned.
+     */
     private static final Pattern INVISIBLE_CHARACTER = Pattern.compile(
-        "[\\u00AD\\u034F\\u0604\\u0605\\u061C\\u0640\\u08E2\\u180B-\\u180D\\u180F\\u200C-\\u200F\\u202A-\\u202E\\u2060-\\u206F\\uFE00-\\uFE0F\\uFEFF\\uFFF0-\\uFFFD]");
+        "[\\u00AD\\u034F\\u0604\\u0605\\u061C\\u0640\\u08E2\\u180B-\\u180D\\u180F\\u200C-\\u200F\\u202A-\\u202E\\u2060-\\u206F"
+        + "\\u20B6-\\u20B8\\u20BB-\\u20C1\\uFE00-\\uFE0F\\uFEFF\\uFFF0-\\uFFFD]");
 
     private TableHeaderRules() {
     }
