@@ -2,6 +2,7 @@ plugins {
     `java-library`
     id("buildlogic.java-conventions")
     id("buildlogic.coverage-conventions")
+    id("buildlogic.mutation-conventions")
 }
 
 description = "Fluent builders and annotated reports for Excel workbooks, on top of Apache POI."
