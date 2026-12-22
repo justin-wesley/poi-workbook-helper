@@ -197,6 +197,42 @@ class SheetScopeTest {
     }
 
     @Test
+    fun `the first of the cells that the Java API merged can be filled`() {
+        val sheet = sheetWith {
+            generator.cell("B2").mergeWithNextXCells(2)
+            cell("B2", "title")
+            row {
+                generator.cell(0).mergeWithNextXCells(1)
+                cells("wide", "right")
+                cell("own") { generator.mergeWithNextXCells(1) }
+                cell("last")
+            }
+        }
+
+        assertThat(sheet.contents()).isEqualTo(mapOf("B2" to "title", "A3" to "wide", "C3" to "right", "D3" to "own", "F3" to "last"))
+        assertThat(sheet.mergedRegions.map { it.formatAsString() }).containsExactlyInAnyOrder("B2:D2", "A3:B3", "D3:E3")
+    }
+
+    @Test
+    fun `cells that the Java API merged cannot be merged again`() {
+        assertThatIllegalStateException().isThrownBy { sheetWith { generator.cell("B2").mergeWithNextXCells(2); cell("B2", "title") { span(2) } } }
+            .withMessage("The cell already covers 3 columns")
+        for (merged in listOf("C2", "D2")) {
+            assertThatIllegalStateException().isThrownBy { sheetWith { generator.cell(merged).mergeWithNextXCells(2); cell("B2", "title") { span(3) } } }
+                .withMessageStartingWith("$merged on sheet 'Test' is taken already")
+        }
+        assertThatIllegalStateException().isThrownBy { sheetWith { cell("H9", 0); generator.cell("A1").mergeWithNextXCells(1); table { header("a", "b") } } }
+            .withMessageStartingWith("A1 on sheet 'Test' is taken already")
+        assertThatIllegalArgumentException().isThrownBy { sheetWith { table { header("a", "b"); row { cell(1) { generator.mergeWithNextXCells(1) }; cell(null) } } } }
+            .withMessage("The table A1:B2 on sheet 'Test' cannot contain the merged cells A2:B2")
+        // Another merged area covers the start of this one.
+        assertThatIllegalStateException().isThrownBy { sheetWith { generator.cell("A2").mergeWithNextXCells(1); generator.cell("B2").mergeWithNextXCells(1); cell("B2", 1) } }
+            .withMessageStartingWith("B2 on sheet 'Test' is taken already")
+        assertThatIllegalStateException().isThrownBy { sheetWith { generator.cell("A10").mergeWithNextXCells(1); cell("A10", 1); cell("B10", 2) } }
+            .withMessageStartingWith("B10 on sheet 'Test' is taken already")
+    }
+
+    @Test
     fun `cells next to those of the Java API are free`() {
         val sheet = sheetWith {
             generator.cell("B1").havingValue("java").mergeWithNextXCells(1)

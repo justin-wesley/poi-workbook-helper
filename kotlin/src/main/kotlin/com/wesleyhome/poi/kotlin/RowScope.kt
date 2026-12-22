@@ -82,7 +82,7 @@ public class RowScope internal constructor(
         }
         val cell = CellScope(sheet, generator.cell(column), inTable = tableEnd != null)
         val ref = cell.write(content, styles, block)
-        nextColumn += cell.span - 1
+        if (tableEnd == null) nextColumn += cell.span - 1
         return ref
     }
 }
@@ -102,8 +102,8 @@ public class CellScope internal constructor(
         check(!generator.hasValue()) { sheet.taken(generator.rowNum(), generator.columnNum()) }
     }
 
-    internal var span = 1
-        private set
+    /** How many columns the cell covers, also if the Java API has merged it. */
+    internal val span get() = generator.mergedCells + 1
 
     /**
      * Merges this cell with the next ones, so that it covers this many columns.
@@ -114,8 +114,7 @@ public class CellScope internal constructor(
         require(columns >= 1) { "A cell cannot cover $columns columns" }
         check(!inTable) { "A table cannot have merged cells" }
         check(span == 1) { "The cell already covers $span columns" }
-        sheet.take(generator.rowNum(), generator.columnNum() + 1, columns - 1)
-        span = columns
+        sheet.takeUnmerged(generator.rowNum(), generator.columnNum() + 1, columns - 1)
         generator.mergeWithNextXCells(columns - 1)
     }
 
