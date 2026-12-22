@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.examples;
 
-import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import org.apache.poi.ss.usermodel.BorderStyle;
@@ -62,26 +61,25 @@ final class StyleExamples {
 
     /** Styling set on a cell changes that cell only, on top of its named style. */
     static Workbook inlineStyles() {
-        SheetGenerator sheet = WorkbookGenerator.createNewWorkbook()
+        return WorkbookGenerator.createNewWorkbook()
             .generateStyles(styles -> styles.reset().withBackgroundColor(IndexedColors.LIGHT_YELLOW).as("note"))
-            .sheet("Inline styles");
-        // These methods return the styler of the cell, so that more styling can follow.
-        sheet.nextCell().havingValue("Red and bold").withFontColor(IndexedColors.RED).withBoldFont();
-        sheet.nextRow().nextCell().havingValue("A note").usingStyle("note");
-        sheet.nextRow().nextCell().havingValue("A bold note").usingStyle("note").isBold();
-        sheet.nextRow().nextCell().havingValue("A note without its background").usingStyle("note")
-            .withNoBackgroundColor();
-        sheet.nextRow().nextCell().havingValue("Text that is too long for one line").withWrappedText();
-        return sheet.createWorkbook();
+            .sheet("Inline styles")
+            .nextCell().havingValue("Red and bold").withFontColor(IndexedColors.RED).withBoldFont()
+            .nextCell().havingValue("Large and italic").withFontSize(18).withItalicFont()
+            .nextRow().nextCell().havingValue("A note").usingStyle("note")
+            .nextRow().nextCell().havingValue("A bold note").usingStyle("note").withBoldFont()
+            .nextRow().nextCell().havingValue("A note without its background").usingStyle("note").withNoBackgroundColor()
+            .nextRow().nextCell().havingValue("Text that is too long for one line").withWrappedText()
+            .createWorkbook();
     }
 
     /** The look of a finished cell can be saved as a named style for other cells. */
     static Workbook styleFromACell() {
-        SheetGenerator sheet = WorkbookGenerator.createSheet("Style from a cell");
-        CellGenerator first = sheet.nextCell().havingValue("Original");
-        first.withBackgroundColor(IndexedColors.LIGHT_GREEN).withBoldFont();
-        first.as("good");
-        return sheet.nextCell().havingValue("Same look").usingStyle("good").createWorkbook();
+        return WorkbookGenerator.createSheet("Style from a cell")
+            .nextCell().havingValue("Original")
+            .withBackgroundColor(IndexedColors.LIGHT_GREEN).withBoldFont().as("good")
+            .nextCell().havingValue("Same look").usingStyle("good")
+            .createWorkbook();
     }
 
     /** Borders can be set on all sides or one by one, and go around merged cells. */

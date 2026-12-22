@@ -1,66 +1,20 @@
 package com.wesleyhome.poi.api;
 
-import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.util.CellRangeAddress;
 
 import java.util.function.*;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
-public interface CellStyler {
+public interface CellStyler extends Styleable<CellStyler> {
+
     String name();
-
-    CellStyler withHorizontalAlignment(HorizontalAlignment horizontalAlignment);
-
-    CellStyler withDateTimeFormat();
-
-    CellStyler withDateFormat();
-
-    CellStyler withIntegerFormat();
-
-    CellStyler withCurrencyFormat();
-
-    CellStyler withNumericFormat();
-
-    CellStyler withZipCodeFormat();
-
-    CellStyler withAccountingFormat();
-
-    CellStyler withFractionFormat();
-
-    CellStyler withScientificFormat();
-
-    CellStyler withBackgroundColor(IndexedColors color);
-
-    CellStyler withFontColor(IndexedColors color);
-
-    CellStyler withFontSize(int fontSize);
-
-    CellStyler withBoldFont();
-
-    CellStyler notBold();
-
-    CellStyler withItalicFont();
-
-    CellStyler withNoBackgroundColor();
-
-    CellStyler withAllBorders(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withTopBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withBottomBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withLeftBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withRightBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withWrappedText();
-
-    CellStyler withoutWrappedText();
 
     /**
      * Saves the styling so far as a named style. A style that continues from a named one gets both names: "b" after
-     * "a" is saved as "b_a". The styler of a cell saves the whole look of the cell, under exactly the given name.
+     * "a" is saved as "b_a".
      */
     CellStyler as(String cellStyleName);
 
@@ -84,10 +38,7 @@ public interface CellStyler {
         return this;
     }
 
-    /**
-     * Returns a styler without any styling, to define another style with. On the styler of a cell this removes the
-     * styling that was set on the cell itself, but not its named styles, and goes on with the same cell.
-     */
+    /** Returns a styler without any styling, to define another style with. */
     CellStyler reset();
 
     CellStyleSpec getCellStyle();
@@ -97,19 +48,17 @@ public interface CellStyler {
 
     CellStyler usingStyles(Iterable<String> styles);
 
-    /** Calls the function for each value, after a {@link #reset()}. On the styler of a cell the last value stays. */
+    /** Calls the function for each value, after a {@link #reset()}. */
     default <T> CellStyler applyEach(T[] values, BiConsumer<CellStyler, T> biConsumer) {
         Stream.of(values)
             .forEach(v-> biConsumer.accept(this.reset(), v));
         return this;
     }
 
-    /** Calls the function for each value, after a {@link #reset()}. On the styler of a cell the last value stays. */
+    /** Calls the function for each value, after a {@link #reset()}. */
     default <T> CellStyler applyEach(Iterable<T> values, BiConsumer<CellStyler, T> biConsumer) {
         StreamSupport.stream(values.spliterator(), false)
             .forEach(v-> biConsumer.accept(this.reset(), v));
         return this;
     }
-
-    CellStyler withUnderline();
 }

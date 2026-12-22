@@ -56,7 +56,7 @@ class CellStyleTest {
     void appliesTheBuiltInNumberFormats() {
         Sheet sheet = saveAndReopen(WorkbookGenerator.createSheet()
             .nextCell().havingValue(1).withIntegerFormat()
-            .nextCell().havingValue(1).withNumericStyle()
+            .nextCell().havingValue(1).withNumericFormat()
             .nextCell().havingValue(1).withCurrencyFormat()
             .nextCell().havingValue(1).withAccountingFormat()
             .nextCell().havingValue(LocalDate.of(2026, 1, 15)).withDateFormat()

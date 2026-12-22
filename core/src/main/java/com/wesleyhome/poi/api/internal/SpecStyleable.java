@@ -1,0 +1,158 @@
+package com.wesleyhome.poi.api.internal;
+
+import com.wesleyhome.poi.api.CellStyleSpec;
+import com.wesleyhome.poi.api.CellStyleSpec.Background;
+import com.wesleyhome.poi.api.CellStyleSpec.Border;
+import com.wesleyhome.poi.api.CellStyleSpec.Borders;
+import com.wesleyhome.poi.api.CellStyleSpec.Font;
+import com.wesleyhome.poi.api.Styleable;
+import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.ss.usermodel.HorizontalAlignment;
+import org.apache.poi.ss.usermodel.IndexedColors;
+
+import java.util.function.UnaryOperator;
+
+/** Turns every styling method into a change of a {@link CellStyleSpec}. */
+interface SpecStyleable<T extends Styleable<T>> extends Styleable<T> {
+
+    /** Replaces the styling so far. */
+    T change(UnaryOperator<CellStyleSpec> change);
+
+    private T changeFont(UnaryOperator<Font> change) {
+        return change(style -> style.withFont(change.apply(style.font())));
+    }
+
+    private T changeBorders(UnaryOperator<Borders> change) {
+        return change(style -> style.withBorders(change.apply(style.borders())));
+    }
+
+    private T withNumberFormat(String format) {
+        return change(style -> style.withNumberFormat(format));
+    }
+
+    @Override
+    default T withHorizontalAlignment(HorizontalAlignment horizontalAlignment) {
+        return change(style -> style.withAlignment(horizontalAlignment));
+    }
+
+    @Override
+    default T withWrappedText() {
+        return change(style -> style.withWrappedText(true));
+    }
+
+    @Override
+    default T withoutWrappedText() {
+        return change(style -> style.withWrappedText(false));
+    }
+
+    @Override
+    default T withDateFormat() {
+        return withNumberFormat("m/d/yy");
+    }
+
+    @Override
+    default T withDateTimeFormat() {
+        return withNumberFormat("m/d/yy h:mm AM/PM");
+    }
+
+    @Override
+    default T withIntegerFormat() {
+        return withNumberFormat("0");
+    }
+
+    @Override
+    default T withNumericFormat() {
+        return withNumberFormat("#,##0.00");
+    }
+
+    @Override
+    default T withCurrencyFormat() {
+        return withNumberFormat("\"$\"#,##0_);(\"$\"#,##0)");
+    }
+
+    @Override
+    default T withAccountingFormat() {
+        return withNumberFormat("_(\"$\"* #,##0.00_);_(\"$\"* (#,##0.00);_(\"$\"* \"-\"??_);_(@_)");
+    }
+
+    @Override
+    default T withFractionFormat() {
+        return withNumberFormat("# ?/?");
+    }
+
+    @Override
+    default T withScientificFormat() {
+        return withNumberFormat("0.00E+00");
+    }
+
+    @Override
+    default T withZipCodeFormat() {
+        return withNumberFormat("[<=99999]00000;00000-0000");
+    }
+
+    @Override
+    default T withBackgroundColor(IndexedColors color) {
+        return change(style -> style.withBackground(color == null ? null : new Background(color)));
+    }
+
+    @Override
+    default T withNoBackgroundColor() {
+        return change(style -> style.withBackground(Background.NONE));
+    }
+
+    @Override
+    default T withFontColor(IndexedColors color) {
+        return changeFont(font -> font.withColor(color));
+    }
+
+    @Override
+    default T withFontSize(int fontSize) {
+        return changeFont(font -> font.withSize(fontSize));
+    }
+
+    @Override
+    default T withBoldFont() {
+        return changeFont(font -> font.withBold(true));
+    }
+
+    @Override
+    default T notBold() {
+        return changeFont(font -> font.withBold(false));
+    }
+
+    @Override
+    default T withItalicFont() {
+        return changeFont(font -> font.withItalic(true));
+    }
+
+    @Override
+    default T withUnderline() {
+        return changeFont(font -> font.withUnderlined(true));
+    }
+
+    @Override
+    default T withAllBorders(BorderStyle borderStyle, IndexedColors color) {
+        Border border = new Border(borderStyle, color);
+        return changeBorders(borders -> new Borders(border, border, border, border));
+    }
+
+    @Override
+    default T withTopBorder(BorderStyle borderStyle, IndexedColors color) {
+        return changeBorders(borders -> borders.withTop(new Border(borderStyle, color)));
+    }
+
+    @Override
+    default T withBottomBorder(BorderStyle borderStyle, IndexedColors color) {
+        return changeBorders(borders -> borders.withBottom(new Border(borderStyle, color)));
+    }
+
+    @Override
+    default T withLeftBorder(BorderStyle borderStyle, IndexedColors color) {
+        return changeBorders(borders -> borders.withLeft(new Border(borderStyle, color)));
+    }
+
+    @Override
+    default T withRightBorder(BorderStyle borderStyle, IndexedColors color) {
+        return changeBorders(borders -> borders.withRight(new Border(borderStyle, color)));
+    }
+}

@@ -344,9 +344,9 @@ class NamedStyleTest {
         int before = numberOfStyles(generator);
         generator.nextCell().usingStyle("bold");
         generator.nextCell().usingStyles("bold", "unknown");
-        generator.nextCell().isBold();
-        generator.nextCell().isBold().withNoBackgroundColor();
-        generator.nextCell().isBold().withBackgroundColor(IndexedColors.RED).withNoBackgroundColor();
+        generator.nextCell().withBoldFont();
+        generator.nextCell().withBoldFont().withNoBackgroundColor();
+        generator.nextCell().withBoldFont().withBackgroundColor(IndexedColors.RED).withNoBackgroundColor();
 
         try (Workbook workbook = generator.createWorkbook()) {
             Row row = workbook.getSheetAt(0).getRow(0);

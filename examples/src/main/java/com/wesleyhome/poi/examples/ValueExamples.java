@@ -20,7 +20,7 @@ final class ValueExamples {
         return WorkbookGenerator.createSheet("Values")
             .nextCell().havingValue("Text").nextCell().havingValue("Hello")
             .nextRow().nextCell().havingValue("Whole number").nextCell().havingValue(42).withIntegerFormat()
-            .nextRow().nextCell().havingValue("Decimal number").nextCell().havingValue(1234.5).withNumericStyle()
+            .nextRow().nextCell().havingValue("Decimal number").nextCell().havingValue(1234.5).withNumericFormat()
             .nextRow().nextCell().havingValue("Currency").nextCell().havingValue(1234).withCurrencyFormat()
             .nextRow().nextCell().havingValue("Accounting").nextCell().havingValue(-1234.5).withAccountingFormat()
             .nextRow().nextCell().havingValue("Yes or no").nextCell().havingValue(true)

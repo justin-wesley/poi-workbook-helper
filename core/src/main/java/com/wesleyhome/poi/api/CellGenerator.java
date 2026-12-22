@@ -1,9 +1,6 @@
 package com.wesleyhome.poi.api;
 
 import com.wesleyhome.poi.api.creator.WorkbookCreator;
-import org.apache.poi.ss.usermodel.BorderStyle;
-import org.apache.poi.ss.usermodel.HorizontalAlignment;
-import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 
@@ -13,7 +10,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
-public interface CellGenerator extends WorkbookCreator{
+public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator> {
     /**
      * Puts a value into the cell, instead of any value or formula that it had. Null leaves the cell blank.
      *
@@ -38,51 +35,13 @@ public interface CellGenerator extends WorkbookCreator{
 
     CellGenerator usingStyles(Iterable<String> styles);
 
-    CellGenerator withDateFormat();
-
-    CellGenerator withDateTimeFormat();
-
-    CellGenerator withIntegerFormat();
-
-    CellGenerator withCurrencyFormat();
-
-    CellGenerator withNumericStyle();
-
-    CellGenerator withAccountingFormat();
-
-    CellStyler withBackgroundColor(IndexedColors color);
-
-    CellStyler withFontColor(IndexedColors color);
-
     CellGenerator hide();
-
-    CellStyler isBold();
-
-    CellStyler notBold();
 
     CellGenerator as(String cellStyleName);
 
-    CellGenerator withNoBackgroundColor();
-
     CellGenerator cellWidth(float width);
 
-    CellStyler withAllBorders(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withTopBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withBottomBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withLeftBorder(BorderStyle borderStyle, IndexedColors color);
-
-    CellStyler withRightBorder(BorderStyle borderStyle, IndexedColors color);
-
     CellGenerator mergeWithNextXCells(int numberOfCellsToMerge);
-
-    CellStyler withHorizontalAlignment(HorizontalAlignment horizontalAlignment);
-
-    CellGenerator withWrappedText();
-
-    CellGenerator withoutWrappedText();
 
     /** Sizes the column of this cell, as {@link SheetGenerator#autosize(int)} does. */
     CellGenerator autosize();
