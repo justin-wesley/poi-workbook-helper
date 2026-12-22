@@ -9,7 +9,7 @@ import java.util.function.Function;
 /**
  * Makes a field, a record component, or a method without parameters a column of the report. A getter stands for its
  * property, and any other method for one with its own name. When both a field and its getter are annotated, the field
- * is used.
+ * is used. In a record without any of these, all components are columns. Once any member has one, only those members are.
  */
 @Target({ElementType.FIELD, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)

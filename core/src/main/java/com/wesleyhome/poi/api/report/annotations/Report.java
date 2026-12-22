@@ -8,7 +8,11 @@ import java.lang.annotation.*;
 
 import static com.wesleyhome.poi.api.TableStyle.TABLE_STYLE_MEDIUM_6;
 
-/** Describes the report that a class or record stands for. Its columns are the members with {@link ReportColumn}. */
+/**
+ * Describes the report that a class or record stands for. Its columns are the members with {@link ReportColumn}. Records
+ * can do without both: all components are columns if no member has a {@link ReportColumn}, and a record without this
+ * annotation goes to a sheet with its name split into words, such as "Order Line" for OrderLine.
+ */
 @Target({ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented

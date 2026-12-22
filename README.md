@@ -116,7 +116,9 @@ For totals, `sumOfPreviousXRows(3)` sums the three cells above, and `withFormula
 
 ## Quick start: a report from a record
 
-Each annotated record component becomes a column. Annotated fields and methods of a class work as well.
+`ReportGenerator.createReport(orders, Order.class)` takes any record: each component becomes a column, and the report is
+named after the record. Annotations change the names, formats and links. As soon as one member has `@ReportColumn`, only
+those that have it are columns. Fields and methods of a class with `@Report` work as well.
 
 <!-- sample: OrdersQuickStart.java -->
 ```java

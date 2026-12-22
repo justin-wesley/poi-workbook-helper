@@ -11,31 +11,41 @@ import java.util.stream.Collectors;
 
 /**
  * The configuration that the {@link Report} and {@link com.wesleyhome.poi.api.report.annotations.ReportColumn}
- * annotations of a class describe. Override a method to replace what the annotations say, for example for a title that
+ * annotations of a class describe. A record needs neither: without {@link Report} its sheet and title are its name, and
+ * without any ReportColumn all its components are columns. Override a method to replace what the annotations say, for example for a title that
  * is only known at runtime.
  *
  * @param <T> the report class
  */
 public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration<T> {
+    private static final Report DEFAULTS = Unannotated.class.getAnnotation(Report.class);
+
     private final Class<T> reportClass;
     private final Report annotation;
 
     /**
      * Reads the {@link Report} annotation of the class.
      *
-     * @throws IllegalArgumentException if the class has none
+     * @throws IllegalArgumentException if the class has none and is not a record
      */
     public AnnotatedReportConfiguration(Class<T> reportClass) {
         this.reportClass = reportClass;
-        this.annotation = reportClass.getAnnotation(Report.class);
-        if (annotation == null) {
-            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation");
+        Report report = reportClass.getAnnotation(Report.class);
+        if (report == null && !reportClass.isRecord()) {
+            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation, because it is not a record");
         }
+        this.annotation = report == null ? DEFAULTS : report;
     }
 
+    @Report
+    private static final class Unannotated {
+    }
+
+    /** The sheet name of the annotation, or else the name of the class, split into words for a record without the annotation. */
     @Override
     public String getReportSheetName() {
-        return orElse(annotation.sheetName(), reportClass.getSimpleName());
+        String className = reportClass.getSimpleName();
+        return orElse(annotation.sheetName(), annotation == DEFAULTS ? AnnotatedProperty.splitIntoWords(className) : className);
     }
 
     /** The title of the annotation, or else the name of the sheet. */

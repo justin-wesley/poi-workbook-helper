@@ -20,8 +20,22 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
     private static final Pattern WORD_BREAK = Pattern.compile(
         "_+|(?<=[^\\p{Lu}\\p{Lt}_])(?=" + CAPITAL + ")|(?<=" + CAPITAL + ")(?=" + CAPITAL + "\\p{Ll})(?!" + CAPITAL + "s(?!\\p{Ll}))");
 
+    @ReportColumn
+    private static final Object UNANNOTATED = null;
+    private static final ReportColumn DEFAULTS = defaults();
+
+    private static ReportColumn defaults() {
+        try {
+            return AnnotatedProperty.class.getDeclaredField("UNANNOTATED").getAnnotation(ReportColumn.class);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /**
-     * One property per name, fields before methods and inherited members before the class's own. Fields are in
+     * The annotated properties of the class, or all components of a record without any.
+     *
+     * <p>One property per name, fields before methods and inherited members before the class's own. Fields are in
      * declaration order, but the JVM lists methods in no fixed order, so those are sorted by property name.
      * A subclass member replaces the inherited one, and a field wins over its getter.
      */
@@ -42,7 +56,16 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
         }
         List<AnnotatedProperty> properties = new ArrayList<>(fields.values());
         properties.addAll(methods.values());
-        return properties;
+        return properties.isEmpty() && reportClass.isRecord() ? componentsOf(reportClass) : properties;
+    }
+
+    private static List<AnnotatedProperty> componentsOf(Class<?> recordClass) {
+        return Stream.of(recordClass.getRecordComponents())
+            .map(component -> {
+                component.getAccessor().setAccessible(true);
+                return new AnnotatedProperty(component.getName(), DEFAULTS, component.getAccessor());
+            })
+            .collect(Collectors.toList());
     }
 
     private static AnnotatedProperty of(String name, AccessibleObject member) {
@@ -102,9 +125,13 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
      * "URL PATH" and "MAX_VALUE" becomes "MAX VALUE".
      */
     String defaultHeader() {
+        return splitIntoWords(name).toUpperCase(Locale.ROOT);
+    }
+
+    /** Puts spaces between the words of a Java name, as in "Order Line" for "OrderLine". */
+    static String splitIntoWords(String name) {
         return WORD_BREAK.splitAsStream(name)
             .filter(word -> !word.isEmpty())
-            .map(word -> word.toUpperCase(Locale.ROOT))
             .collect(Collectors.joining(" "));
     }
 }

@@ -197,7 +197,9 @@ class ReportConfigurationTest {
         assertThat(text(sheet, "B3")).isEqualTo("o");
     }
 
-    record NotAReport(@ReportColumn String name) {
+    static class NotAReport {
+        @ReportColumn
+        String name;
     }
 
     @Test

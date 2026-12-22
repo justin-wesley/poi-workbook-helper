@@ -169,6 +169,16 @@ final class ReportColumnExamples {
     record City(@ReportColumn String name, @ReportColumn int population) {
     }
 
+    /** Without annotations, every component is a column and the sheet is called "Product Review". */
+    static ReportGenerator plainRecords() {
+        return report(ProductReview.class, List.of(
+            new ProductReview("Keyboard", 4.5, LocalDate.of(2026, 1, 5)),
+            new ProductReview("Monitor", 3.8, LocalDate.of(2026, 1, 9))));
+    }
+
+    record ProductReview(String product, double averageRating, LocalDate lastReviewed) {
+    }
+
     private static <T> ReportGenerator report(Class<T> reportClass, List<T> rows) {
         return ReportGenerator.createReport(rows, reportClass);
     }

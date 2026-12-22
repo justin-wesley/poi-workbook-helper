@@ -76,6 +76,7 @@ covers these with examples, for code written for 1.6.
 - `autosize()` in streamed workbooks, which used to throw (#2).
 - `ReportGenerator.createReport` and `applyReport` take a report class, without a configuration.
   `createReport` takes a configuration as well (#7).
+- Reports on records without annotations: every component is a column.
 - `applyReport` refuses texts that are too long, formulas that cannot be read and more records than fit on a
   sheet, and names the property and the record. Formulas with a `[` are checked only when the workbook is created, and so
   are the texts and formulas of a report that overrides `applyStyleAndValueToCell` (#7).
