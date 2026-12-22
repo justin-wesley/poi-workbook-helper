@@ -152,6 +152,7 @@ covers these with examples, for code written for 1.6.
 - Built with Gradle, tested with JUnit, JaCoCo and PIT, and with runnable examples (#1, #2).
 - Snapshots of `main` are published to Maven Central (#3).
 - The main branch is called `main`, no longer `master` (#8).
+- Pull requests only run the mutation tests for the classes that they change. All of them run after each merge (#10).
 - Javadoc, a changelog and a migration guide (#7).
 
 ## Earlier versions
