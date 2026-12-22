@@ -61,9 +61,6 @@ public interface CellStyler extends Styleable<CellStyler> {
     /** Removes all styling from this styler, to define another style that has nothing from the last one. */
     CellStyler reset();
 
-    /** Returns the styling so far. */
-    CellStyleSpec getCellStyle();
-
     /** Adds the styling of the other styler on top of this one. */
     CellStyler mergeWith(CellStyler that);
 

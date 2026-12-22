@@ -1,10 +1,11 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellGenerator;
-import com.wesleyhome.poi.api.CellStyleSpec;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.internal.CellStyleSpec;
+import com.wesleyhome.poi.api.internal.DefaultCellStyler;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
@@ -168,7 +169,7 @@ public class DefaultReportGenerator implements ReportGenerator {
      */
     private String keepStyle(CellGenerator cell) {
         cell.as(CELL_STYLE);
-        CellStyleSpec look = workbookGenerator.cellStyler().usingStyle(CELL_STYLE).getCellStyle();
+        CellStyleSpec look = ((DefaultCellStyler) workbookGenerator.cellStyler().usingStyle(CELL_STYLE)).getCellStyle();
         String name = cellStyleNames.get(look);
         if (name == null) {
             name = CELL_STYLE + cellStyleNames.size();

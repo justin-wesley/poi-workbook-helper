@@ -1,10 +1,9 @@
 package com.wesleyhome.poi.api.internal;
 
-import com.wesleyhome.poi.api.CellStyleSpec;
-import com.wesleyhome.poi.api.CellStyleSpec.Background;
-import com.wesleyhome.poi.api.CellStyleSpec.Border;
-import com.wesleyhome.poi.api.CellStyleSpec.Borders;
-import com.wesleyhome.poi.api.CellStyleSpec.Font;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Background;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Border;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Borders;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Font;
 import com.wesleyhome.poi.api.Styleable;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;

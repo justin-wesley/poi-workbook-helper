@@ -21,6 +21,7 @@ import java.util.function.UnaryOperator;
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /** Moving between workbook, sheets, rows and cells while generating. */
@@ -119,9 +120,9 @@ class NavigationTest {
         CellGenerator cell = WorkbookGenerator.createSheet().cell("B2");
 
         for (WorkbookCreator generator : List.of(cell, cell.row(), cell.sheet(), cell.workbook())) {
-            generator.cellStyler().withBoldFont().as("shared");
-            assertThat(cell.workbook().cellStyler().usingStyle("shared").getCellStyle().font().bold()).isTrue();
-            generator.cellStyler().as("shared");
+            String style = generator.getClass().getSimpleName();
+            generator.cellStyler().withBoldFont().as(style);
+            assertThatCode(() -> cell.workbook().cellStyler().usingStyle(style)).doesNotThrowAnyException();
         }
     }
 

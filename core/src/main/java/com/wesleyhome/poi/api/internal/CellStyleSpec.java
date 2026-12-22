@@ -1,4 +1,4 @@
-package com.wesleyhome.poi.api;
+package com.wesleyhome.poi.api.internal;
 
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;

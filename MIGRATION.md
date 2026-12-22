@@ -74,10 +74,9 @@ Most calls compile unchanged. These do not:
   | `TableConfiguration`, `DefaultTableConfiguration` | the same names |
   | `Hyperlink` with `getUrl()` and `getLinkText()` | the record `Link` with `address()` and `text()` |
   | `DefaultWorkbookGenerator.BuiltinStyles` | `BuiltInStyles`, where `alignName` is `alignment` |
-  | `ExtendedCellStyle`, from `CellStyler.getCellStyle()` | the record `CellStyleSpec` |
 
-- **Gone from `CellStyler`:** `name()`, `immutable()` and `DEFAULT_STYLE`. A style that was saved with `as` does not change when
-  you go on with its styler, so there is nothing to freeze.
+- **Gone from `CellStyler`:** `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`. A style
+  that was saved with `as` does not change when you go on with its styler, so there is nothing to freeze.
 - **`new DefaultCellStyler()` and `new DefaultCellStyler(name)` are gone**, because styles now belong to a workbook.
 
   ```java

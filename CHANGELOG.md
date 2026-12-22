@@ -33,8 +33,7 @@ covers these with examples, for code written for 1.6.
 - **`isBold()` is `withBoldFont()`, and `withNumericStyle()` is `withNumericFormat()`** on cells.
 - **`TableConfiguration` and `DefaultTableConfiguration` moved** to `com.wesleyhome.poi.api`, and `Hyperlink` is the
   record `Link` there. `DefaultTableConfiguration` is a record without a builder.
-- **`ExtendedCellStyle` is the record `CellStyleSpec`**, and `CellStyler` lost `name()`, `immutable()` and
-  `DEFAULT_STYLE`.
+- **`CellStyler` lost `getCellStyle()`, `name()`, `immutable()` and `DEFAULT_STYLE`**, and `ExtendedCellStyle` is gone.
 - **Font sizes that Excel does not open throw**, which are those below 1 and above 409.
 - **`withSheetName` renames the sheet**, so that `sheet(name)` finds it by the new name only.
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,

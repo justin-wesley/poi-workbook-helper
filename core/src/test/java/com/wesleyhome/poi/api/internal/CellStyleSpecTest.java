@@ -1,15 +1,15 @@
-package com.wesleyhome.poi.api;
+package com.wesleyhome.poi.api.internal;
 
-import com.wesleyhome.poi.api.CellStyleSpec.Background;
-import com.wesleyhome.poi.api.CellStyleSpec.Border;
-import com.wesleyhome.poi.api.CellStyleSpec.Borders;
-import com.wesleyhome.poi.api.CellStyleSpec.Font;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Background;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Border;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Borders;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Font;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.junit.jupiter.api.Test;
 
-import static com.wesleyhome.poi.api.CellStyleSpec.EMPTY;
+import static com.wesleyhome.poi.api.internal.CellStyleSpec.EMPTY;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CellStyleSpecTest {

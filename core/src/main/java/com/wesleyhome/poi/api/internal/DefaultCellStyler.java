@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.api.internal;
 
-import com.wesleyhome.poi.api.CellStyleSpec;
 import com.wesleyhome.poi.api.CellStyler;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -33,7 +32,7 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
         return this;
     }
 
-    @Override
+    /** Returns the styling so far. */
     public CellStyleSpec getCellStyle() {
         return this.currentCellStyle;
     }
@@ -46,12 +45,12 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
 
     @Override
     public void applyCellStyle(CellRangeAddress cellRangeAddress, Sheet sheet, String cellStyleName) {
-        cellStyleManager.applyCellStyle(cellRangeAddress, sheet, usingStyle(cellStyleName).getCellStyle());
+        cellStyleManager.applyCellStyle(cellRangeAddress, sheet, usingStyle(cellStyleName).currentCellStyle);
     }
 
     @Override
     public void applyCellStyle(Cell cell, String cellStyleName) {
-        cellStyleManager.applyCellStyle(cell, usingStyle(cellStyleName).getCellStyle());
+        cellStyleManager.applyCellStyle(cell, usingStyle(cellStyleName).currentCellStyle);
     }
 
     @Override
@@ -62,12 +61,12 @@ public class DefaultCellStyler implements CellStyler, SpecStyleable<CellStyler> 
     }
 
     @Override
-    public CellStyler usingStyle(String cellStyle) {
+    public DefaultCellStyler usingStyle(String cellStyle) {
         return cellStyleManager.get(cellStyle);
     }
 
     @Override
     public CellStyler mergeWith(CellStyler that) {
-        return change(style -> style.merge(that.getCellStyle()));
+        return change(style -> style.merge(((DefaultCellStyler) that).currentCellStyle));
     }
 }

@@ -1,9 +1,7 @@
 package com.wesleyhome.poi.api.internal;
 
-import com.wesleyhome.poi.api.CellStyleSpec;
-import com.wesleyhome.poi.api.CellStyleSpec.Border;
-import com.wesleyhome.poi.api.CellStyleSpec.Borders;
-import com.wesleyhome.poi.api.CellStyler;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Border;
+import com.wesleyhome.poi.api.internal.CellStyleSpec.Borders;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellUtil;
@@ -31,7 +29,7 @@ public class CellStyleManager {
     }
 
     /** Returns a styler that starts from the named style. */
-    CellStyler get(String styleName) {
+    DefaultCellStyler get(String styleName) {
         CellStyleSpec style = getStyle(styleName);
         if (style == null) {
             throw new IllegalArgumentException(String.format("The style '%s' does not exist in this workbook", styleName));
