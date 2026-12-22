@@ -7,6 +7,7 @@ import org.assertj.core.api.Assertions.assertThatIllegalStateException
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.nio.file.Path
+import java.sql.SQLException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.time.Duration.Companion.minutes
@@ -157,16 +158,18 @@ class RowScopeTest {
 
         refused(arrayOf(1, 2), "A cell has one value, not an array. Use cells(*array)")
         refused(intArrayOf(1, 2), "A cell has one value, not an array. Use cells(*array)")
-        refused(1..2, "A cell has one value, not an object of IntRange. Use cells(...) with a list")
-        refused(mapOf(1 to 2), "A cell has one value, not an object of SingletonMap. Use cells(...) with a list")
-        assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cells(sequenceOf(1, 2)) } } }.withMessageEndingWith("Use cells(...) with a list")
+        refused(1..2, "A cell has one value, not those of kotlin.ranges.IntRange. Use cells(...) with a list")
+        refused(mapOf(1 to 2), "A cell has one value, not those of java.util.Collections\$SingletonMap. Use cells(...) with a list")
+        assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cells(sequenceOf(1, 2)) } } }
+            .withMessageMatching("A cell has one value, not those of kotlin\\.\\S+. Use cells\\(\\.\\.\\.\\) with a list")
         refused(Unit, "A kotlin.Unit has no text for a cell")
         refused(Any(), "A java.lang.Object has no text for a cell")
         assertThatIllegalArgumentException().isThrownBy { sheetWith { row { cell({ 1 }) } } }.withMessageEndingWith("has no text for a cell")
     }
 
     @Test
-    fun `a path is a text`() {
+    fun `a path and an exception are texts`() {
+        assertThat(sheetWith { row { cell(SQLException("no")) } }["A1"]!!.stringCellValue).isEqualTo("java.sql.SQLException: no")
         assertThat(sheetWith { row { cell(Path.of("a")); cells(*arrayOf("b", "c")) } }.contents().values).containsExactly("a", "b", "c")
     }
 

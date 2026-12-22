@@ -136,9 +136,9 @@ internal fun toCellValue(value: Any?): Any? = when (value) {
     is UByte -> value.toInt()
     is CellRef -> throw IllegalArgumentException("A cell cannot have the cell $value as its value. Use formula(\"$value\")")
     is CellRange -> throw IllegalArgumentException("A cell cannot have the cells $value as its value. Use a formula such as SUM($value)")
-    // A path is an Iterable of its directories.
-    is Path -> value
-    is Iterable<*>, is Map<*, *>, is Sequence<*> -> throw IllegalArgumentException("A cell has one value, not an object of ${value.javaClass.simpleName}. Use cells(...) with a list")
+    // These are iterable, but have a text.
+    is Path, is Throwable -> value
+    is Iterable<*>, is Map<*, *>, is Sequence<*> -> throw IllegalArgumentException("A cell has one value, not those of ${value.javaClass.name}. Use cells(...) with a list")
     else -> {
         require(!value.javaClass.isArray) { "A cell has one value, not an array. Use cells(*array)" }
         require(value != Unit && value !is Function<*> && value.javaClass.getMethod("toString").declaringClass != Any::class.java) {
