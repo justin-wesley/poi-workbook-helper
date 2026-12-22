@@ -64,13 +64,13 @@ covers these with examples, for code written for 1.6.
 
 ### Added
 
-- Frozen rows and columns: `withFrozenRows(1)` and `withFrozenColumns(1)` on sheets, and `@Report(freezeHeader = true)`.
+- Frozen rows and columns: `withFrozenRows(1)` and `withFrozenColumns(1)` on sheets, and `@Report(freezeHeader = true)` (#12).
 - Rules for what a user can enter: `withValidation("B2:B100", Validation.list("Open", "Closed"))`, also for numbers, dates, text
-  lengths and formulas.
+  lengths and formulas (#12).
 - Print setup: `withPrintSetup(PrintSetup.landscape().fitToWidth())`, with paper size, scale, margins, print area, repeated rows
-  and columns, gridlines, header and footer.
+  and columns, gridlines, header and footer (#12).
 - Number formats of your own: `withNumberFormat("#,##0.00 \"kg\"")` on cells and `CellStyler`, and `numberFormat` on
-  `@ReportColumn` and `@CalculatedColumn`.
+  `@ReportColumn` and `@CalculatedColumn` (#12).
 - Names for tables, such as `new DefaultTableConfiguration(style).withName("Sales")`, and formulas that refer to tables, such as
   `SUM(Sales[Amount])` anywhere and `[@Price]*[@Quantity]` inside the table. `@Report(tableName = "Orders")` does it for a
   report (#8).
