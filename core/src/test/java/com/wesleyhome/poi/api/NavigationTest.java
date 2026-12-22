@@ -198,7 +198,7 @@ class NavigationTest {
 
         RowGenerator row = sheet.nextRow();
         assertThat(sheet.rowNum()).isZero();
-        assertThatIllegalStateException().isThrownBy(row::columnNum).withMessageContaining("no current cell");
+        assertThatIllegalStateException().isThrownBy(row::columnNum).withMessageContaining("no current cell in row 1 ");
     }
     @Test
     void switchesBetweenSheetsFromAnyLevel() {

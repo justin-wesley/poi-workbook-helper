@@ -9,6 +9,8 @@ import org.apache.poi.ss.util.CellUtil;
 
 import java.sql.Timestamp;
 import java.time.*;
+import java.time.temporal.ChronoField;
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -20,9 +22,9 @@ import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.creator.WorkbookCreator.formatCellRange;
 import static com.wesleyhome.poi.api.internal.DefaultCellGenerator.GeneratorCellType.*;
-import static org.apache.poi.ss.usermodel.CellType.BLANK;
 
 public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCellGenerator> {
+    private static final int FIRST_YEAR_OF_EXCEL = 1900;
     private final RowGenerator rowGenerator;
     private final int columnNum;
     /** Styling of this cell alone, on top of the named styles. Null if there is none, and never changed in place. */
@@ -217,7 +219,8 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator withFormula(String formulaTemplate, Object... args) {
-        this.cellValue = args.length == 0 ? formulaTemplate : String.format(formulaTemplate, args);
+        String formula = args.length == 0 ? formulaTemplate : String.format(formulaTemplate, args);
+        this.cellValue = formula.startsWith("=") ? formula.substring(1) : formula;
         this.cellType = GeneratorCellType.FORMULA;
         return this;
     }
@@ -420,31 +423,27 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     public void applyCell(Row row) {
         Cell cell = CellUtil.getCell(row, columnNum);
         if (!hasValue()) {
-            cell.setCellType(BLANK);
+            cell.setBlank();
         } else {
             switch (cellType) {
                 case TIMESTAMP:
                 case DATE:
-                    cell.setCellType(CellType.NUMERIC);
                     setDateValue(cell);
                     break;
                 case INTEGER:
                 case NUMERIC:
-                    cell.setCellType(CellType.NUMERIC);
                     cell.setCellValue(((Number) cellValue).doubleValue());
                     break;
                 case FORMULA:
                     cell.setCellFormula(this.cellValue.toString());
                     break;
                 case BOOLEAN:
-                    cell.setCellType(CellType.BOOLEAN);
                     cell.setCellValue((Boolean) cellValue);
                     break;
                 case URL:
                     applyHyperlink(cell);
                     break;
                 default:
-                    cell.setCellType(CellType.STRING);
                     cell.setCellValue(cellValue.toString());
                     break;
             }
@@ -468,12 +467,13 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     }
 
     private void applyHyperlink(Cell cell) {
-        org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getRow().getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
         Hyperlink value = (Hyperlink) cellValue;
-        String url = value.getUrl().replace(" ", "+");
-        hyperlink.setAddress(url);
-        cell.setHyperlink(hyperlink);
         cell.setCellValue(value.getLinkText());
+        if (((DefaultSheetGenerator) sheet()).addHyperlink()) {
+            org.apache.poi.ss.usermodel.Hyperlink hyperlink = cell.getSheet().getWorkbook().getCreationHelper().createHyperlink(HyperlinkType.URL);
+            hyperlink.setAddress(value.getUrl().replace(" ", "%20"));
+            cell.setHyperlink(hyperlink);
+        }
     }
 
     @Override
@@ -482,13 +482,25 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     }
 
     private void setDateValue(Cell cell) {
-        if (cellValue instanceof LocalDate) {
+        Temporal date = localDate();
+        if (date.get(ChronoField.YEAR) < FIRST_YEAR_OF_EXCEL) {
+            cell.setCellValue(date.toString());
+        } else if (cellValue instanceof LocalDate) {
             cell.setCellValue((LocalDate) cellValue);
         } else if (cellValue instanceof LocalDateTime) {
             cell.setCellValue((LocalDateTime) cellValue);
         } else {
             cell.setCellValue((Date) cellValue);
         }
+    }
+
+    private Temporal localDate() {
+        if (cellValue instanceof Temporal) {
+            return (Temporal) cellValue;
+        } else if (cellValue instanceof java.sql.Date) {
+            return ((java.sql.Date) cellValue).toLocalDate();
+        }
+        return new Timestamp(((Date) cellValue).getTime()).toLocalDateTime();
     }
 
     @Override

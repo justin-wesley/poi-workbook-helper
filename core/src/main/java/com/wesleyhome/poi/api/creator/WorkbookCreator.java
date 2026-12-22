@@ -16,6 +16,12 @@ public interface WorkbookCreator {
 
     SheetGenerator sheet();
 
+    /**
+     * Goes to the sheet with this name, and creates it if necessary. Characters that Excel does not allow become spaces,
+     * and names are cut off after 31 characters.
+     *
+     * @throws IllegalArgumentException if a sheet with a different name would then get the same one
+     */
     SheetGenerator sheet(String sheetName);
 
     /** Goes to the row below the last row of this sheet, whichever row is the current one. */
@@ -39,7 +45,11 @@ public interface WorkbookCreator {
     /** Starts a table at this cell, or at the current cell of this row, sheet or workbook. */
     CellGenerator startTable();
 
-    /** Ends the open table at this cell, or at the current cell of this row, sheet or workbook. */
+    /**
+     * Ends the open table at this cell, or at the current cell of this row, sheet or workbook. The start and the end are
+     * two opposite corners, and the top row holds the headers, which must be different texts. Creating the workbook
+     * fails for a table that Excel could not open.
+     */
     CellGenerator endTable(TableConfiguration tableConfiguration);
 
     default CellGenerator cell(String cellName){

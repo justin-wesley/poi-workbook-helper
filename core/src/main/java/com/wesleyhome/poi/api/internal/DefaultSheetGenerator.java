@@ -19,6 +19,8 @@ import java.util.*;
 
 public class DefaultSheetGenerator implements SheetGenerator {
     private static final int MAX_COLUMN_WIDTH = 255 * 256;
+    /** Excel refuses to open a file with more links on one sheet. */
+    private static final int MAX_HYPERLINKS = 65_530;
     /** The default of {@link com.wesleyhome.poi.api.report.annotations.Report#tableStyle()} as well. */
     private static final TableStyle DEFAULT_TABLE_STYLE = TableStyle.TABLE_STYLE_MEDIUM_6;
     private final WorkbookGenerator workbookGenerator;
@@ -28,6 +30,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final SortedMap<Integer, DefaultRowGenerator> rows;
     private Set<Integer> autosizeColumns;
     private Set<Integer> hiddenColumns;
+    private int hyperlinkCount;
 
     public DefaultSheetGenerator(WorkbookGenerator workbookGenerator, String sheetName) {
         this.workbookGenerator = workbookGenerator;
@@ -168,6 +171,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     public void applySheet(Workbook workbook, Map<Table, TableConfiguration> tables) {
         Sheet sheet = workbook.createSheet(this.sheetName);
+        hyperlinkCount = 0;
         if (sheet instanceof SXSSFSheet) {
             // A streamed sheet can only measure the rows that are written after this.
             ((SXSSFSheet) sheet).trackColumnsForAutoSizing(autosizeColumns);
@@ -187,6 +191,11 @@ public class DefaultSheetGenerator implements SheetGenerator {
                     break;
             }
         }
+    }
+
+    /** Counts one more link, and returns whether the sheet can still hold it. */
+    boolean addHyperlink() {
+        return ++hyperlinkCount <= MAX_HYPERLINKS;
     }
 
     private static void autosize(Sheet sheet, int colNum) {

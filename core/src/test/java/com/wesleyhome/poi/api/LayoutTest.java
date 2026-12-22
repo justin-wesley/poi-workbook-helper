@@ -5,6 +5,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.time.LocalDate;
@@ -118,14 +119,40 @@ class LayoutTest {
     @Test
     void keepsSheetsInOrderWithSafeNames() {
         WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
-        generator.sheet("Second/Quarter").nextCell().havingValue(2);
-        generator.sheet("First").nextCell().havingValue(1);
+        List<String> names = List.of("Second/Quarter", "First", "zebra", "Apple", "10", "9", "mango", "Kiwi", "b", "a");
+        names.forEach(generator::sheet);
 
         Workbook workbook = saveAndReopen(generator.createWorkbook());
 
-        assertThat(workbook.getNumberOfSheets()).isEqualTo(2);
-        assertThat(workbook.getSheetName(0)).isEqualTo("Second Quarter");
-        assertThat(workbook.getSheetName(1)).isEqualTo("First");
+        assertThat(workbook).extracting(Sheet::getSheetName)
+            .containsExactly("Second Quarter", "First", "zebra", "Apple", "10", "9", "mango", "Kiwi", "b", "a");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Revenue by region and month 2025, Revenue by region and month 2026",
+        "a/b, a b",
+        "a b, a/b"})
+    void refusesTwoNamesThatBecomeTheSame(String first, String second) {
+        WorkbookGenerator generator = WorkbookGenerator.createNewWorkbook();
+        SheetGenerator sheet = generator.sheet(first);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> generator.sheet(second))
+            .withMessageContaining("'" + first + "'").withMessageContaining("'" + second + "'");
+        assertThat(generator.sheet(first)).isSameAs(sheet);
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void spreadsTheTextOfMergedCellsOverTheirColumnsWhenAutosizing(WorkbookType type) {
+        String text = "0".repeat(90);
+        SheetGenerator generator = WorkbookGenerator.createSheet(type);
+        generator.nextCell().havingValue(text).mergeWithNextXCells(2).autosize();
+        generator.cell("D1").havingValue(text).autosize();
+        Sheet sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+
+        assertThat(sheet.getColumnWidth(0)).isBetween(30 * 256, 40 * 256);
+        assertThat(sheet.getColumnWidth(3)).isGreaterThan(90 * 256);
     }
 
     @Test

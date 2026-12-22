@@ -37,6 +37,14 @@ class CellNameHelperTest {
     }
 
     @Test
+    void ignoresLeadingZerosOfTheRow() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+
+        assertThat(generator.cell("A01")).isSameAs(generator.cell("A1"));
+        assertThat(generator.cell("B0000000010")).isSameAs(generator.cell("B10"));
+    }
+
+    @Test
     void returnsNullForACellOrRowThatDoesNotExist() throws IOException {
         try (XSSFWorkbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet();
