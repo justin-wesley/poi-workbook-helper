@@ -23,6 +23,10 @@ public class DefaultReportStyler implements ReportStyler {
         return REPORT_DESCRIPTION_DETAILS;
     }
 
+    /**
+     * Defines the styles of the title and the description. After a call to this from a subclass, the styler is still
+     * without any styling, so what the subclass saves next is based on neither of them.
+     */
     @Override
     public void createStyles(CellStyler cellStyler) {
         cellStyler.reset().withBoldFont().withFontSize(28).as(REPORT_TITLE);

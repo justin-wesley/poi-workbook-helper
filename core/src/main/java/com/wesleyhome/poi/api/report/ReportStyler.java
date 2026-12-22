@@ -9,6 +9,9 @@ public interface ReportStyler {
      * Defines named styles for this report, on top of the built-in and the default ones. Redefining a built-in style such
      * as DATE changes the cells of that type in this report only.
      *
+     * <p>A style replaces the one of the same name entirely, with its number format. So a DATE style needs
+     * {@link CellStyler#withDateFormat()} as well.
+     *
      * @param cellStyler a styler without any styling. Call {@link CellStyler#reset()} before each further style.
      */
     void createStyles(CellStyler cellStyler);

@@ -167,6 +167,13 @@ class ReportGeneratorTest {
     }
 
     @Test
+    void createsAReportFromAConfiguration() {
+        XSSFWorkbook workbook = generate(ReportGenerator.createReport(List.of(new Circle()), new AnnotatedReportConfiguration<>(Shape.class)));
+
+        assertThat(text(workbook.getSheet("Shapes"), "A2")).isEqualTo("circle");
+    }
+
+    @Test
     void writesReportsOnSeveralClassesFromTheClassesAlone() {
         // The records can be of a subclass.
         List<Circle> circles = List.of(new Circle(), new Circle());

@@ -19,6 +19,16 @@ public interface ReportGenerator {
         return createNewWorkbook().applyReport(data, reportClass);
     }
 
+    /**
+     * Writes a report into a new workbook. More reports can follow.
+     *
+     * @param data                the records, one for each row
+     * @param reportConfiguration describes the columns, the heading and the look
+     */
+    static <T> ReportGenerator createReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration) {
+        return createNewWorkbook().applyReport(data, reportConfiguration);
+    }
+
     /** Creates a generator without any reports. */
     static ReportGenerator createNewWorkbook() {
         return new DefaultReportGenerator();

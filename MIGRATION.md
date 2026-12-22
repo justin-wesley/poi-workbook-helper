@@ -65,6 +65,9 @@ Most calls compile unchanged. These do not:
 - **`TotalsRowFunction` constants have no prefix**: `F_SUM` is `SUM`. `getFunctionEnum()` is gone. As before,
   `totalFunction` has no effect.
 - **`createReportTitleStyle()` of `DefaultReportStyler` is gone.** Override `createStyles` instead.
+- **After `super.createStyles(styler)` of `DefaultReportStyler`, the styler holds no styling.** In 1.6 it held the
+  title's, and `styler.withBackgroundColor(YELLOW).as("DATE")` had no effect. Now it replaces `DATE`, with its format,
+  so add `withDateFormat()`.
 - **`DerivedFormatter`, `SafeLazyInitializer`, `SupplierInitializer`, `AnnotatedTableConfiguration`,
   `FieldColumnConfiguration`, `MethodColumnConfiguration` and `AbstractAnnotatedColumnConfiguration`** are gone or no
   longer public. For a column of your own, implement `ColumnConfiguration`.

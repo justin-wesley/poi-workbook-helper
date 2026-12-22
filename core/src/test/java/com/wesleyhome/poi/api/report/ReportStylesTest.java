@@ -9,7 +9,10 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -177,5 +180,34 @@ class ReportStylesTest {
         assertThat(font(workbook.getSheet("Redefined"), "A5").getFontHeightInPoints()).isEqualTo((short) 33);
         assertThat(font(workbook.getSheet("Row"), "A5").getFontHeightInPoints()).isEqualTo((short) 11);
         assertThat(format(workbook.getSheet("Row"), "A5")).isEqualTo("#,##0.00");
+    }
+
+    @Report(sheetName = "Dates", title = "")
+    record Dated(@ReportColumn LocalDate date) {
+    }
+
+    /** Also without a call to reset() after the one of the superclass. */
+    @ParameterizedTest
+    @CsvSource({"false, General", "true, m/d/yy"})
+    void replacesABuiltInStyleWithItsFormat(boolean withFormat, String format) {
+        ReportConfiguration<Dated> redefining = new AnnotatedReportConfiguration<>(Dated.class) {
+            @Override
+            protected ReportStyler initializeReportStyler() {
+                return new DefaultReportStyler() {
+                    @Override
+                    public void createStyles(CellStyler styler) {
+                        super.createStyles(styler);
+                        CellStyler yellow = styler.withBackgroundColor(IndexedColors.YELLOW);
+                        (withFormat ? yellow.withDateFormat() : yellow).as("DATE");
+                    }
+                };
+            }
+        };
+
+        XSSFSheet sheet = sheetOf(redefining, List.of(new Dated(LocalDate.of(2024, 5, 6))));
+
+        assertThat(cell(sheet, "A2").getCellStyle().getFillForegroundColor()).isEqualTo(IndexedColors.YELLOW.getIndex());
+        assertThat(font(sheet, "A2").getItalic()).isFalse();
+        assertThat(format(sheet, "A2")).isEqualTo(format);
     }
 }
