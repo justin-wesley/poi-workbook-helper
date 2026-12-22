@@ -44,7 +44,7 @@ class TableHeaderTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"Name, NAME", "stra\u00DFe, STRASSE", "\uFB01, fi", "\u00E9, e\u0301", "A\u00ADB, AB", "A\u200EB, AB", "A\uFE0FB, AB", "\u03C3, \u03C2"})
+    @CsvSource({"Name, NAME", "stra\u00DFe, STRASSE", "\uFB01, fi", "\u00E9, e\u0301", "A\u00ADB, AB", "A\u200EB, AB", "A\uFE0FB, AB", "A\u20B6B, AB", "A\u20BFB, \u20BBAB", "\u03C3, \u03C2"})
     void cannotBeTheSameToExcel(String first, String second) {
         assertThatIllegalArgumentException().isThrownBy(() -> tableOf(first, second))
             .withMessageContaining("same header").withMessageContaining("B1");
