@@ -170,6 +170,10 @@ class KotlinDataClassTest {
             return this;
         }
 
+        public Extended copy(String first, String second, String other) {
+            return this;
+        }
+
         public String copy(String first, String second, int third) {
             return first;
         }
@@ -198,6 +202,7 @@ class KotlinDataClassTest {
                 + "which Java cannot tell from the value inside. Add @ReportColumn to the other properties, and to a function that returns this one as another type");
     }
 
+    @CalculatedColumn(header = "NOW", formula = "NOW()")
     static class JavaClass {
         private final String name = "a";
 

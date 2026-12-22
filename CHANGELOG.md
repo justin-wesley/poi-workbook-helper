@@ -134,8 +134,6 @@ covers these with examples, for code written for 1.6.
 
 ### Fixed
 
-- `applyReport` refuses a class whose only columns are calculated ones. The fields without `@ReportColumn` were missing
-  without a word.
 - Texts such as `_x0041_` show in `.xlsx` files as they were given, in cells, links, reports, formulas, headers and names of tables, and
   names of sheets. Excel showed `A`, because the file format takes them for the code of a character. The
   [migration guide](https://github.com/wesleyhome-com/poi-workbook-helper/blob/main/MIGRATION.md) says what to do if you wrote
