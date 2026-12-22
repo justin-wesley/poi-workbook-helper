@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -31,7 +30,8 @@ record TableFormula(String written, String withoutRefs, boolean relative) {
     private static final String THIS_ROW = "#This Row";
     private static final Map<String, String> PARTS = Map.of("#all", "#All", "#data", "#Data", "#headers", "#Headers", "#totals", "#Totals",
         "#this row", THIS_ROW);
-    private static final Set<List<String>> COMBINED_PARTS = Set.of(List.of("#Headers", "#Data"), List.of("#Data", "#Totals"));
+    /** In the order in which Excel writes them. */
+    private static final List<List<String>> COMBINED_PARTS = List.of(List.of("#Headers", "#Data"), List.of("#Data", "#Totals"));
 
     /**
      * Returns the formula, or nothing if it does not refer to a table.
@@ -237,10 +237,7 @@ record TableFormula(String written, String withoutRefs, boolean relative) {
         }
 
         private String contentFor(NamedTable table, List<String> givenParts, List<String> givenColumns) {
-            List<String> parts = givenParts.stream().map(part -> partOf(table, part)).toList();
-            if (parts.size() > 1 && !COMBINED_PARTS.contains(parts)) {
-                throw problem("cannot combine " + String.join(" and ", parts));
-            }
+            List<String> parts = inOrder(givenParts.stream().map(part -> partOf(table, part)).toList());
             List<String> headers = givenColumns.stream().map(column -> headerOf(table, column)).toList();
             if (parts.isEmpty() && headers.size() == 1) {
                 return single(bracketed(headers.get(0)), headers.get(0));
@@ -252,6 +249,16 @@ record TableFormula(String written, String withoutRefs, boolean relative) {
             return Stream.concat(parts.stream().map(part -> "[" + part + "]"), Stream.of(columns))
                 .filter(each -> !each.isEmpty())
                 .collect(Collectors.joining(","));
+        }
+
+        private List<String> inOrder(List<String> parts) {
+            if (parts.size() < 2) {
+                return parts;
+            }
+            return COMBINED_PARTS.stream()
+                .filter(combined -> combined.size() == parts.size() && parts.containsAll(combined))
+                .findFirst()
+                .orElseThrow(() -> problem("cannot combine " + String.join(" and ", parts)));
         }
 
         private String partOf(NamedTable table, String given) {

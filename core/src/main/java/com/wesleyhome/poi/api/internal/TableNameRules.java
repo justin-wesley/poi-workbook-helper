@@ -35,11 +35,17 @@ final class TableNameRules {
     }
 
     /**
-     * Excel allows some more characters without their use in formulas. It does not know the rarest letters, which Unicode
-     * got last, and refuses those.
+     * Excel allows some more characters without their use in formulas. It does not know the rarest letters and marks, which
+     * Unicode got last, and refuses those.
      */
     static boolean isPart(char c) {
-        return isStart(c) || c >= '0' && c <= '9' || c == '.';
+        return isStart(c) || c >= '0' && c <= '9' || c == '.' || isMark(c);
+    }
+
+    /** An accent or a vowel sign that joins the letter before it. */
+    private static boolean isMark(char c) {
+        int type = Character.getType(c);
+        return type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK;
     }
 
     private static boolean isCell(String name) {
