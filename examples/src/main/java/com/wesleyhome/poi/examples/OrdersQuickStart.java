@@ -5,11 +5,8 @@ import com.wesleyhome.poi.api.report.ColumnType;
 import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import org.apache.poi.ss.usermodel.Workbook;
 
 import java.io.IOException;
-import java.io.OutputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -37,10 +34,7 @@ public class OrdersQuickStart {
             new Order(2, "Keyboard", LocalDate.of(2026, 1, 9), 80),
             new Order(3, "Monitor", LocalDate.of(2026, 1, 12), 249));
 
-        try (Workbook workbook = ReportGenerator.createReport(orders, Order.class).createWorkbook();
-             OutputStream out = Files.newOutputStream(file)) {
-            workbook.write(out);
-        }
+        ReportGenerator.createReport(orders, Order.class).writeTo(file);
     }
 }
 // readme:end

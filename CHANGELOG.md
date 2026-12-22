@@ -55,7 +55,8 @@ covers these with examples, for code written for 1.6.
 
 ### Added
 
-- `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows and cells, which create, save and close the workbook.
+- `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows, cells and report generators, which create, save and
+  close the workbook.
   A file that is already there is only replaced by a complete one.
 - `endTable(tableStyle)`, `autosize()` for all columns of a sheet, and `autosize(0, 2)` for several.
 - `notItalic()` and `notUnderlined()`, next to `notBold()`, and `withoutOwnStyling()` on cells.

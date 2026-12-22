@@ -1,7 +1,12 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.internal.WorkbookWriter;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import org.apache.poi.ss.usermodel.Workbook;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Path;
 
 /**
  * Writes reports into one workbook. Each report is a table with an optional title and description, on the sheet that its
@@ -60,6 +65,29 @@ public interface ReportGenerator {
      */
     <T> ReportGenerator applyReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration);
 
-    /** Creates the workbook with all reports. Closing it is up to the caller. */
+    /**
+     * Creates the workbook with all reports. The caller closes it. For a file that needs nothing more from POI,
+     * {@link #writeTo(Path)} is shorter.
+     */
     Workbook createWorkbook();
+
+    /**
+     * Creates the workbook with all reports and saves it, in place of any file that is there. If anything fails, that file
+     * stays as it was. Until the new one is complete, it has a temporary name in the same directory.
+     *
+     * @throws IOException if the directory does not exist, the disk is full, or the file is open in a program that locks it,
+     *                     such as Excel
+     */
+    default void writeTo(Path file) throws IOException {
+        WorkbookWriter.write(createWorkbook(), file);
+    }
+
+    /**
+     * Creates the workbook with all reports and writes it to the stream, which stays open.
+     *
+     * @throws IOException if writing to the stream fails
+     */
+    default void writeTo(OutputStream out) throws IOException {
+        WorkbookWriter.write(createWorkbook(), out);
+    }
 }

@@ -10,10 +10,18 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFTable;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
@@ -194,5 +202,35 @@ class ReportGeneratorTest {
         assertThat(area(table(workbook.getSheet("Shapes")))).isEqualTo("A1:A3");
         assertThat(text(workbook.getSheet("Shapes"), "A3")).isEqualTo("circle");
         assertThat(text(workbook.getSheet("Colors"), "A2")).isEqualTo("red");
+    }
+
+    @Test
+    void writesAFileInPlaceOfTheOneThatIsThere(@TempDir Path directory) throws IOException {
+        Path file = Files.writeString(directory.resolve("colors.xlsx"), "x".repeat(100_000));
+
+        ReportGenerator.createReport(List.of(new Color("red")), Color.class).writeTo(file);
+
+        try (InputStream in = Files.newInputStream(file); XSSFWorkbook workbook = new XSSFWorkbook(in)) {
+            assertThat(text(workbook.getSheet("Colors"), "A2")).isEqualTo("red");
+        }
+        assertThat(directory).isDirectoryContaining(file::equals).isDirectoryNotContaining(other -> !other.equals(file));
+    }
+
+    @Test
+    void writesToAStreamThatStaysOpen() throws IOException {
+        AtomicBoolean closed = new AtomicBoolean();
+        ByteArrayOutputStream out = new ByteArrayOutputStream() {
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        ReportGenerator.createReport(List.of(new Color("red")), Color.class).writeTo(out);
+
+        assertThat(closed).isFalse();
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(out.toByteArray()))) {
+            assertThat(text(workbook.getSheet("Colors"), "A2")).isEqualTo("red");
+        }
     }
 }

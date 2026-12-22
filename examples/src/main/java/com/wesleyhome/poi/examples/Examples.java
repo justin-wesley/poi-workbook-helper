@@ -82,11 +82,16 @@ public final class Examples {
     }
 
     /** Turns annotated objects into a titled Excel table. */
-    static Workbook annotatedReport() {
+    static ReportGenerator annotatedReport() {
         List<Order> orders = List.of(
             new Order(1, "Keyboard", LocalDate.of(2026, 1, 5), 79.99),
             new Order(2, "Monitor", LocalDate.of(2026, 1, 9), 249.00));
-        return ReportGenerator.createReport(orders, Order.class).createWorkbook();
+        return ReportGenerator.createReport(orders, Order.class);
+    }
+
+    private static void save(ReportGenerator reports, Path path) throws IOException {
+        reports.writeTo(path);
+        System.out.println("Wrote " + path);
     }
 
     private static void save(Workbook workbook, Path path) throws IOException {
