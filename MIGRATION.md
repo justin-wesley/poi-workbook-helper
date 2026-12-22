@@ -175,8 +175,8 @@ the annotation if you do not want the column.
 - **`Long` and other whole numbers show no decimals**, like `Integer`: 7 rather than 7.00.
 - **Default headers are split into words.** `homeURL` becomes `HOME URL` rather than `HOME U R L`, and `MAX_VALUE`
   becomes `MAX VALUE` rather than `M A X  V A L U E`. `firstName` is still `FIRST NAME`. Letters outside A to Z become
-  capitals as well, so `naïveName` is `NAÏVE NAME`. Names that now give the same header, such as `homeURL` and
-  `homeUrl`, throw. To keep an old header, set the `columnHeader`.
+  capitals as well, so `naïveName` is `NAÏVE NAME`. Names that now give the same header, such as `_id` and
+  `id`, throw. To solve that, or to keep an old header, set the `columnHeader`.
 - **An empty title or description** writes no row. 1.6 wrote a blank one.
 - **A report without a `description`** has no row for it, so its table starts one row higher. 1.6 repeated the sheet
   name there, unless it was the title as well. To keep the row, set the `description`.

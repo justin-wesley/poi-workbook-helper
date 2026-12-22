@@ -58,8 +58,7 @@ final class ReportLayoutExamples {
 
     /** Every report keeps the look of its own styler, also when stylers use the same style names. */
     static Workbook differentStyles() {
-        return ReportGenerator.createNewWorkbook()
-            .applyReport(NORTH, titled("North", IndexedColors.GREEN))
+        return ReportGenerator.createReport(NORTH, titled("North", IndexedColors.GREEN))
             .applyReport(SOUTH, titled("South", IndexedColors.ORANGE))
             .createWorkbook();
     }
