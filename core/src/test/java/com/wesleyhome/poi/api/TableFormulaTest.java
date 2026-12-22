@@ -15,8 +15,8 @@ import java.util.List;
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TableFormulaTest {
 
@@ -273,8 +273,8 @@ class TableFormulaTest {
         for (String formula : List.of("[Book.xlsx]Sheet1!A1", "[Book.xlsx]!Rate", "Book.xlsx!Sales[Quantity]", "'[Sales]Sheet1'!A1", "[Book.xlsx")) {
             SheetGenerator sheet = sales(WorkbookType.EXCEL_OPEN, null, formula);
 
-            assertThatExceptionOfType(RuntimeException.class).as(formula).isThrownBy(sheet::createWorkbook)
-                .isNotInstanceOf(IllegalArgumentException.class);
+            assertThatIllegalArgumentException().as(formula).isThrownBy(sheet::createWorkbook)
+                .withMessageStartingWith("The formula '" + formula + "' in cell B2 on sheet 'Summary' cannot be read: ");
         }
     }
 
@@ -315,5 +315,23 @@ class TableFormulaTest {
         XSSFSheet written = (XSSFSheet) saveAndReopen(sheet.createWorkbook()).getSheet("Data");
         CTTableColumn column = written.getTables().get(0).getCTTable().getTableColumns().getTableColumnArray(3);
         return column.isSetCalculatedColumnFormula() ? column.getCalculatedColumnFormula().getStringValue() : null;
+    }
+
+    /** A streamed workbook does not read its formulas. */
+    @ParameterizedTest
+    @EnumSource(value = WorkbookType.class, names = "EXCEL_STREAM", mode = EnumSource.Mode.EXCLUDE)
+    void saysWhereAFormulaWithAnUnknownNameIs(WorkbookType type) {
+        CellGenerator cell = WorkbookGenerator.createNewWorkbook(type).sheet("Orders").cell("B2").withFormula("SUM(Order)");
+
+        assertThatThrownBy(cell::createWorkbook).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageStartingWith("The formula 'SUM(Order)' in cell B2 on sheet 'Orders' cannot be read: ").hasMessageContaining("'Order'");
+    }
+
+    @Test
+    void saysWhereAFormulaWithATextThatIsTooLongIs() {
+        CellGenerator cell = WorkbookGenerator.createNewWorkbook().sheet("Orders").cell("B2").withFormula("LEN(\"" + "x".repeat(256) + "\")");
+
+        assertThatThrownBy(cell::createWorkbook).isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("in cell B2 on sheet 'Orders' cannot be read: ");
     }
 }

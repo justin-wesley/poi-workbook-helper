@@ -30,7 +30,7 @@ import static com.wesleyhome.poi.api.TotalsRowFunction.MAX;
 import static com.wesleyhome.poi.api.TotalsRowFunction.NONE;
 import static com.wesleyhome.poi.api.TotalsRowFunction.SUM;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.data.Offset.offset;
@@ -445,7 +445,8 @@ class TableTotalsTest {
         sheet.endTable(TABLE_STYLE_MEDIUM_2, AMOUNTS);
         sheet.sheet("Later").nextCell().withFormula("SUM(");
 
-        assertThatExceptionOfType(FormulaParseException.class).isThrownBy(sheet::createWorkbook);
+        assertThatThrownBy(sheet::createWorkbook).hasMessageStartingWith("The formula 'SUM(' in cell A1 on sheet 'Later' cannot be read")
+            .hasCauseInstanceOf(FormulaParseException.class);
     }
 
     /** The formula that a label looks like is not the label. */
