@@ -136,8 +136,7 @@ final class FormulaRules {
         }
     }
 
-    /** A workbook with every name
- that a formula asks for. */
+    /** A workbook with every name that a formula asks for. */
     private static final class AnyNames extends BaseXSSFEvaluationWorkbook {
 
         AnyNames() {

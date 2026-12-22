@@ -15,21 +15,27 @@ import java.util.regex.Pattern;
 /**
  * What the formula of a column in a table refers to by name.
  *
- * @param toOwnValues the references to its own table that Excel cannot do without, as the text in their brackets. It is empty for the whole table
+ * @param toOwnValues the references to its own table whose values Excel needs for certain, as the text in their brackets. It is empty
+ *                    for the whole table. Others are left out: a circle that is not found is better than a formula refused for no reason
  * @param toOthers    whether there are names of anything else, such as another table or sheet
  */
 record FormulaReferences(List<String> toOwnValues, boolean toOthers) {
     /** Brackets can have other brackets inside. An apostrophe in brackets escapes. */
     private static final String BRACKETS = "\\[(?:'.|[^\\[\\]']++|\\[(?:'.|[^\\[\\]']++)*+])*+]";
-    private static final Pattern TOKEN = Pattern.compile("\"[^\"]*\"|(?<sheet>'[^']*')"
-        + "|(?<name>(?<![\\p{L}\\d_.\\\\$])[\\p{L}_\\\\][\\p{L}\\d_.\\\\]*+)(?:(?<function>\\()|(?<ofName>" + BRACKETS + "))?+"
+    private static final String NAME = "(?<![\\p{L}\\d_.\\\\$])[\\p{L}_\\\\][\\p{L}\\d_.\\\\]*+";
+    private static final Pattern TOKEN = Pattern.compile("\"[^\"]*\"|(?<sheet>'[^']*'|" + NAME + "!)"
+        + "|(?<name>" + NAME + ")(?:(?<function>\\()|(?<ofName>" + BRACKETS + "))?+"
         + "|(?<ofOwnTable>" + BRACKETS + ")|[()]", Pattern.DOTALL);
     private static final Pattern CELL = Pattern.compile("([A-Za-z]{1,3})(\\d{1,7})");
-    /** Their first argument is a place. What they read there can be the value of another row. */
-    private static final Set<String> TAKE_A_PLACE = Set.of("ROW", "ROWS", "COLUMN", "COLUMNS", "AREAS", "ISREF", "ISFORMULA", "FORMULATEXT",
-        "SHEET", "INDEX", "OFFSET");
-    /** Excel does not calculate every argument of these in every row. CELL is here because its place is the second argument. */
-    private static final Set<String> MAY_NOT_NEED = Set.of("IF", "IFS", "IFERROR", "IFNA", "CHOOSE", "SWITCH", "CELL");
+    /**
+     * These need the values of all their arguments. Many others do not, or not always: ROWS, OFFSET, IF, VLOOKUP, SUMIFS and
+     * the like can take a reference to their own column.
+     */
+    private static final Set<String> NEED_VALUES = Set.of("SUM", "AVERAGE", "MEDIAN", "MIN", "MAX", "PRODUCT", "SUMPRODUCT", "SUBTOTAL", "COUNT",
+        "COUNTA", "COUNTBLANK", "ABS", "INT", "MOD", "ROUND", "ROUNDUP", "ROUNDDOWN", "AND", "OR", "NOT", "ISBLANK", "ISERROR", "ISNUMBER", "ISTEXT",
+        "N", "T", "VALUE", "TEXT", "LEN", "CONCATENATE");
+    /** The start or end of the formula or an argument, or an operator that calculates. Not a colon or space, which make another reference. */
+    private static final String AROUND_VALUES = "(),;+-*/^&=<>%";
 
     /** Reads the formula of a column in a table with this name, which is null if it is not known. */
     static FormulaReferences of(String formula, String tableName) {
@@ -41,13 +47,13 @@ record FormulaReferences(List<String> toOwnValues, boolean toOthers) {
             String name = token.group("name");
             String brackets = token.group(name == null ? "ofOwnTable" : "ofName");
             if (token.group("function") != null) {
-                openFunctions.push(name.toUpperCase(Locale.ROOT).replace("_XLFN.", ""));
+                openFunctions.push(name.toUpperCase(Locale.ROOT));
             } else if (token.group().equals("(")) {
                 openFunctions.push("");
             } else if (token.group().equals(")")) {
                 openFunctions.poll();
             } else if (name == null ? brackets != null : name.equalsIgnoreCase(tableName)) {
-                if (needsValues(openFunctions, formula.substring(0, token.start()))) {
+                if (needsValues(openFunctions, formula.substring(0, token.start()).stripTrailing(), formula.substring(token.end()).stripLeading())) {
                     toOwnValues.add(brackets == null ? "" : brackets.substring(1, brackets.length() - 1));
                 }
             } else if (token.group("sheet") != null || name != null && (brackets != null || !isCellOrConstant(name))) {
@@ -58,9 +64,13 @@ record FormulaReferences(List<String> toOwnValues, boolean toOthers) {
         return new FormulaReferences(toOwnValues, toOthers && !TOKEN.matcher(formula).replaceAll(" ").contains("["));
     }
 
-    private static boolean needsValues(Deque<String> openFunctions, String before) {
-        return openFunctions.stream().noneMatch(MAY_NOT_NEED::contains)
-            && !(before.stripTrailing().endsWith("(") && TAKE_A_PLACE.contains(openFunctions.element()));
+    private static boolean needsValues(Deque<String> openFunctions, String before, String after) {
+        char previous = before.isEmpty() ? '(' : before.charAt(before.length() - 1);
+        char next = after.isEmpty() ? ')' : after.charAt(0);
+        // Alone in parentheses of its own, it is still a reference, as in ([S]) $A$2:$A$3 or ([A],[S]).
+        boolean alone = "".equals(openFunctions.peek()) && "(,".indexOf(previous) >= 0 && "),".indexOf(next) >= 0;
+        return !alone && AROUND_VALUES.indexOf(previous) >= 0 && AROUND_VALUES.indexOf(next) >= 0
+            && openFunctions.stream().allMatch(function -> function.isEmpty() || NEED_VALUES.contains(function));
     }
 
     private static boolean isCellOrConstant(String name) {

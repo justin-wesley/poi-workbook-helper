@@ -49,8 +49,9 @@ public @interface CalculatedColumn {
      * a table: {@code 1+1} and {@code ROW()} stay blank there.
      * <p>
      * A formula with a mistake makes the report fail, for example if there is no such column, or if columns need their own
-     * values or each other's in a circle. Not every circle is found: the arguments of {@code IF} and similar functions, the
-     * first one of {@code INDEX} and {@code OFFSET}, and cells such as {@code D4} are not checked. If the formula has the
+     * values or each other's in a circle. Only simple circles such as {@code [@AMOUNT]+1} or
+     * {@code SUM([AMOUNT])} are found, not those in the arguments of functions such as {@code IF} or {@code INDEX}, which may
+     * not need the value, or through cells such as {@code D4}. If the formula has the
      * name of another table or a function that is wrong, {@code createWorkbook()} fails instead, because the table may be
      * added later.
      * <p>

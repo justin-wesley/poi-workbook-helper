@@ -17,7 +17,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.lang.annotation.Annotation;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -175,32 +174,7 @@ class CalculatedColumnTest {
 
         WithColumn(String header, String formula, ColumnType type, TotalsRowFunction function) {
             super(Single.class);
-            this.annotation = new CalculatedColumn() {
-                @Override
-                public String header() {
-                    return header;
-                }
-
-                @Override
-                public String formula() {
-                    return formula;
-                }
-
-                @Override
-                public ColumnType columnType() {
-                    return type;
-                }
-
-                @Override
-                public TotalsRowFunction totalFunction() {
-                    return function;
-                }
-
-                @Override
-                public Class<? extends Annotation> annotationType() {
-                    return CalculatedColumn.class;
-                }
-            };
+            this.annotation = new Calculated(header, formula, type, function);
         }
 
         @Override
@@ -302,7 +276,7 @@ class CalculatedColumnTest {
 
     private static ReportGenerator applied(Map<String, String> formulasByHeader, TableTotals totals) {
         List<CalculatedColumn> annotations = formulasByHeader.entrySet().stream()
-            .map(entry -> new WithColumn(entry.getKey(), entry.getValue(), ColumnType.FORMULA, TotalsRowFunction.NONE).annotation).toList();
+            .<CalculatedColumn>map(entry -> new Calculated(entry.getKey(), entry.getValue())).toList();
         WithColumn report = new WithColumn("", "", ColumnType.FORMULA, TotalsRowFunction.NONE) {
             @Override
             List<CalculatedColumn> calculatedColumns() {
@@ -323,8 +297,7 @@ class CalculatedColumnTest {
     @ParameterizedTest
     @ValueSource(strings = {"[@Result]+[@VALUE]", "SUM([Result])", "[@[ result ]]*2", "SUM(mine[Result])", "SUM([@[VALUE]:[Result]])", "SUM([[VALUE]:[Result]])",
         "SUM([[Result]:[VALUE]])", "SUM(Mine)", "SUM([])", "COUNTA([@])", "SUM(Mine[#All])", "SUM([#Data])", "[[#Totals],[Result]]", "SUM([#Totals])", "SUM([[#Data],[#Totals],[Result]])",
-        "ISBLANK([@Result])", "SUM(ROW([Result]),[Result])", "ROW()+[@Result]", "[@Result]+SUM(Later[AMOUNT])", "IF([@VALUE]>1,2,3)+[@Result]", "INDEX([VALUE],[@Result])",
-        "(1+(2))*[@Result]", "\")\"&[@Result]"})
+        "ISBLANK([@Result])", "SUM(ROW([Result]),[Result])", "ROW()+[@Result]", "[@Result]+SUM(Later[AMOUNT])", "IF([@VALUE]>1,2,3)+[@Result]", "(1+(2))*[@Result]", "\")\"&[@Result]"})
     void cannotReferToItself(String formula) {
         assertThatThrownBy(() -> applied(Map.of("Result", formula), ALL_TOTALS)).isInstanceOf(IllegalArgumentException.class)
             .hasMessage("The calculated column 'Result' refers to itself, which Excel cannot calculate: '" + formula + "'");
