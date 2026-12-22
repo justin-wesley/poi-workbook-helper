@@ -339,12 +339,38 @@ class TableFormulaTest {
     }
 
     @ParameterizedTest
-    @EnumSource(WorkbookType.class)
+    @EnumSource(value = WorkbookType.class, names = "EXCEL_BIN", mode = EnumSource.Mode.EXCLUDE)
     void cannotBeLongerThanExcelReads(WorkbookType type) {
         CellGenerator cell = WorkbookGenerator.createNewWorkbook(type).sheet("Orders").cell("B2").withFormula("1" + "+1".repeat(4096));
 
         assertThatThrownBy(cell::createWorkbook).isInstanceOf(IllegalArgumentException.class)
             .hasMessage("The formula '1" + "+1".repeat(98) + "...' in cell B2 on sheet 'Orders' has 8193 characters, but Excel can read only 8192");
+    }
+
+    /** References to a sheet with a long name take few bytes. */
+    @Test
+    void canHaveMoreCharactersInTheBinaryFormat() {
+        String sheet = "x".repeat(31);
+        String formula = sheet + "!$A$2" + ("+" + sheet + "!$A$2").repeat(249);
+
+        Workbook workbook = WorkbookGenerator.createNewWorkbook(WorkbookType.EXCEL_BIN).sheet(sheet).cell("B2").withFormula(formula).createWorkbook();
+
+        assertThat(cell(workbook, sheet, "B2").getCellFormula()).isEqualTo(formula).hasSizeGreaterThan(9000);
+    }
+
+    /** A2 takes 5 bytes, and a plus sign takes 1. */
+    @ParameterizedTest
+    @ValueSource(ints = {8202, 8203})
+    void cannotBeLargerThanExcelReadsInTheBinaryFormat(int size) {
+        String formula = "+".repeat(size - 8201) + "A2" + "+A2".repeat(1366);
+        CellGenerator cell = WorkbookGenerator.createNewWorkbook(WorkbookType.EXCEL_BIN).sheet("Orders").cell("B2").withFormula(formula);
+
+        if (size == 8202) {
+            assertThat(cell(cell.createWorkbook(), "Orders", "B2").getCellFormula()).isEqualTo(formula);
+        } else {
+            assertThatThrownBy(cell::createWorkbook).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The formula '++A2" + "+A2".repeat(64) + "+...' in cell B2 on sheet 'Orders' needs 8203 bytes in this file format, but Excel can read only 8202");
+        }
     }
 
     @Test
