@@ -4,6 +4,7 @@ import com.wesleyhome.poi.api.CellStyler;
 import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
 import com.wesleyhome.poi.api.report.DefaultReportGenerator;
+import com.wesleyhome.poi.api.report.DefaultReportStyler;
 import com.wesleyhome.poi.api.report.ReportConfiguration;
 import com.wesleyhome.poi.api.report.ReportStyler;
 import com.wesleyhome.poi.api.report.annotations.Report;
@@ -55,6 +56,49 @@ final class ReportLayoutExamples {
         public String getDescriptionStyleName() {
             return "GREY_DESCRIPTION";
         }
+    }
+
+    /** Every report keeps the look of its own styler, also when stylers use the same style names. */
+    static Workbook differentStyles() {
+        return new DefaultReportGenerator()
+            .applyReport(NORTH, titled("North", IndexedColors.GREEN))
+            .applyReport(SOUTH, titled("South", IndexedColors.ORANGE))
+            .create();
+    }
+
+    private static ReportConfiguration<Sale> titled(String title, IndexedColors color) {
+        return new AnnotatedReportConfiguration<>(Sale.class) {
+            @Override
+            protected String initializeReportTitle() {
+                return title;
+            }
+
+            @Override
+            protected String initializeReportDescription() {
+                return null;
+            }
+
+            @Override
+            protected ReportStyler initializeReportStyler() {
+                return new DefaultReportStyler() {
+                    @Override
+                    public void createStyles(CellStyler styler) {
+                        styler.reset().withBoldFont().withFontSize(18).withFontColor(color).as(REPORT_TITLE);
+                    }
+                };
+            }
+        };
+    }
+
+    /** An empty title and description leave only the table. */
+    static Workbook withoutHeading() {
+        return new DefaultReportGenerator()
+            .applyReport(List.of(new PlainSale("Keyboard", 12)), new AnnotatedReportConfiguration<>(PlainSale.class))
+            .create();
+    }
+
+    @Report(sheetName = "Sales", title = "", description = "")
+    record PlainSale(@ReportColumn String product, @ReportColumn int sold) {
     }
 
     /** Reports with the same sheet name are stacked on that sheet. */

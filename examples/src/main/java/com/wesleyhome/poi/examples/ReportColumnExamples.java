@@ -22,7 +22,7 @@ final class ReportColumnExamples {
     /** Without a column type the format follows from the value; a column type chooses another one. */
     static Workbook columnTypes() {
         return report(ColumnTypes.class, List.of(
-            new ColumnTypes("derived", 1200L, 1999.5, 1999.5, 0.75, 602_200_000.0, 123456789,
+            new ColumnTypes("derived", 1200L, 1999.5, 1999.5, 0.75, 602_200_000.0, 2134, 123456789, 1001,
                 LocalDate.of(2026, 1, 5), LocalDateTime.of(2026, 1, 5, 14, 30), true, "19.99*3")));
     }
 
@@ -34,7 +34,10 @@ final class ReportColumnExamples {
         @ReportColumn(columnType = ColumnType.ACCOUNTING) double accounting,
         @ReportColumn(columnType = ColumnType.FRACTION) double fraction,
         @ReportColumn(columnType = ColumnType.SCI_NOTATION) double scientific,
+        @ReportColumn(columnType = ColumnType.ZIP) int zip,
         @ReportColumn(columnType = ColumnType.ZIP) int zipPlusFour,
+        // A number that is not a quantity: written as text, so it is not summed or right-aligned.
+        @ReportColumn(columnType = ColumnType.TEXT) int account,
         @ReportColumn LocalDate date,
         @ReportColumn LocalDateTime timestamp,
         @ReportColumn boolean yesOrNo,
@@ -118,6 +121,19 @@ final class ReportColumnExamples {
         @ReportColumn(columnHeader = "Initials")
         public String getInitials() {
             return firstName.substring(0, 1) + lastName.charAt(0);
+        }
+    }
+
+    /** Any method without parameters can be a column, which suits values that a record computes. */
+    static Workbook computedColumns() {
+        return report(OrderLine.class, List.of(new OrderLine("Keyboard", 2, 79.99), new OrderLine("Monitor", 1, 249)));
+    }
+
+    @Report(sheetName = "Order lines")
+    record OrderLine(@ReportColumn String product, @ReportColumn int quantity, @ReportColumn double price) {
+        @ReportColumn(columnType = ColumnType.ACCOUNTING)
+        double total() {
+            return quantity * price;
         }
     }
 

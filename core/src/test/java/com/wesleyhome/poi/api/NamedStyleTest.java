@@ -182,7 +182,7 @@ class NamedStyleTest {
         CURRENCY(CellStyler::withCurrencyFormat, "\"$\"#,##0_);(\"$\"#,##0)"),
         ACCOUNTING(CellStyler::withAccountingFormat,
             "_(\"$\"* #,##0.00_);_(\"$\"* (#,##0.00);_(\"$\"* \"-\"??_);_(@_)"),
-        ZIP(CellStyler::withZipCodeFormat, "00000-0000");
+        ZIP(CellStyler::withZipCodeFormat, "[<=99999]00000;00000-0000");
 
         final UnaryOperator<CellStyler> setter;
         final String excelFormat;

@@ -4,16 +4,22 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.RowGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.internal.ExtendedCellStyle;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellReference;
+import org.apache.poi.ss.util.WorkbookUtil;
 
 import java.util.*;
 
 public class DefaultReportGenerator implements ReportGenerator {
 
+    private static final String CELL_STYLE = "__REPORT_CELL__";
+
     private final WorkbookGenerator workbookGenerator;
-    // Generators rather than names, because different names can become the same safe sheet name.
-    private final Set<SheetGenerator> usedSheets = new HashSet<>();
+    /** The names of the sheets used so far, by any name that Excel would take for the same one. */
+    private final Map<String, String> sheetNames = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private final Map<ExtendedCellStyle, String> cellStyleNames = new HashMap<>();
 
     public DefaultReportGenerator() {
         workbookGenerator = WorkbookGenerator.createNewWorkbook();
@@ -25,10 +31,12 @@ public class DefaultReportGenerator implements ReportGenerator {
         NavigableMap<Integer, String> headers = headersByNumber(columns, reportConfiguration.columnHeaders());
 
         workbookGenerator.generateStyles(reportConfiguration::createStyles);
-        SheetGenerator sheet = workbookGenerator.sheet(reportConfiguration.getReportSheetName());
-        RowGenerator row = usedSheets.add(sheet) ? sheet.row() : sheet.nextRow().nextRow();
+        String sheetName = WorkbookUtil.createSafeSheetName(reportConfiguration.getReportSheetName());
+        String usedSheetName = sheetNames.putIfAbsent(sheetName, sheetName);
+        SheetGenerator sheet = workbookGenerator.sheet(usedSheetName == null ? sheetName : usedSheetName);
+        RowGenerator row = usedSheetName == null ? sheet.row() : sheet.nextRow().nextRow();
 
-        boolean hasTitle = reportConfiguration.getReportTitle() != null;
+        boolean hasTitle = !StringUtils.isEmpty(reportConfiguration.getReportTitle());
         boolean hasDescription = reportConfiguration.hasReportDescriptionDetails();
         if (hasTitle) {
             row = writeHeading(row, headers, reportConfiguration.getReportTitleStyleName(), reportConfiguration.getReportTitle());
@@ -59,6 +67,7 @@ public class DefaultReportGenerator implements ReportGenerator {
                 ColumnConfiguration<T> column = columns.get(columnNum);
                 if (hasRecord && column != null) {
                     reportConfiguration.applyStyleAndValueToCell(valueCell, column, column.getColumnValue(record));
+                    keepStyle(valueCell);
                 }
             }
         } while (records.hasNext());
@@ -116,11 +125,23 @@ public class DefaultReportGenerator implements ReportGenerator {
         return headers;
     }
 
-    private static RowGenerator writeHeading(RowGenerator row, NavigableMap<Integer, String> headers, String styleName, String text) {
-        row.withStartColumn(headers.firstKey()).nextCell()
+    private RowGenerator writeHeading(RowGenerator row, NavigableMap<Integer, String> headers, String styleName, String text) {
+        CellGenerator cell = row.withStartColumn(headers.firstKey()).nextCell()
             .usingStyle(styleName)
             .mergeWithNextXCells(headers.size() - 1)
             .havingValue(text);
+        keepStyle(cell);
         return row.nextRow();
+    }
+
+    /**
+     * Named styles are looked up when the workbook is written, by which time another report may have redefined them. So
+     * this gives the look that the cell has now a name that no styler uses.
+     */
+    private void keepStyle(CellGenerator cell) {
+        cell.as(CELL_STYLE);
+        ExtendedCellStyle look = workbookGenerator.cellStyler().usingStyle(CELL_STYLE).getCellStyle();
+        String name = cellStyleNames.computeIfAbsent(look, style -> CELL_STYLE + cellStyleNames.size());
+        cell.as(name).usingStyle(name);
     }
 }

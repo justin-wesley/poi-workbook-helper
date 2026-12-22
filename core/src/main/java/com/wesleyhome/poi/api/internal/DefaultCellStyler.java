@@ -15,7 +15,7 @@ public class DefaultCellStyler implements CellStyler {
     public static final String DATE_TIME_FORMAT = "m/d/yy h:mm AM/PM";
     public static final String NUMERIC_FORMAT = "#,##0.00";
     public static final String ACCOUNTING_FORMAT = "_(\"$\"* #,##0.00_);_(\"$\"* (#,##0.00);_(\"$\"* \"-\"??_);_(@_)";
-    public static final String ZIP_FORMAT = "00000-0000";
+    public static final String ZIP_FORMAT = "[<=99999]00000;00000-0000";
     public static final String FRACTION_FORMAT = "# ?/?";
     public static final String SCIENTIFIC_FORMAT = "0.00E+00";
 

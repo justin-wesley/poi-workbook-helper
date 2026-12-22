@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ReportMembersTest {
 
@@ -149,5 +150,130 @@ class ReportMembersTest {
     void readsOverriddenMembersFromTheSubclass() {
         assertThat(rowTexts(sheetOf(Child.class, new Child()), 4))
             .containsExactlyInAnyOrder("base zone", "child area", "child extra", "child label", "child kind");
+    }
+
+    @Report(sheetName = "Methods")
+    record Line(@ReportColumn int quantity, @ReportColumn double price, String note) {
+        @ReportColumn
+        double total() {
+            return quantity * price;
+        }
+
+        @Override
+        @ReportColumn(columnHeader = "Remark")
+        public String note() {
+            return "(" + note + ")";
+        }
+    }
+
+    @Test
+    void readsMethodsOfARecordAfterItsComponents() {
+        XSSFSheet sheet = sheetOf(Line.class, new Line(2, 1.5, "ok"));
+
+        assertThat(headers(sheet)).startsWith("QUANTITY", "PRICE").containsOnly("QUANTITY", "PRICE", "TOTAL", "Remark");
+        assertThat(rowTexts(sheet, 4)).containsExactlyInAnyOrder("2", "1.50", "3.00", "(ok)");
+    }
+
+    @Report(sheetName = "Methods")
+    static class AlmostGetters {
+        @ReportColumn
+        boolean issue() {
+            return true;
+        }
+
+        @ReportColumn
+        String get() {
+            return "got";
+        }
+
+        @ReportColumn
+        boolean is() {
+            return false;
+        }
+
+        @ReportColumn
+        String getaway() {
+            return "car";
+        }
+
+        @ReportColumn
+        String isolated() {
+            return "alone";
+        }
+
+        @ReportColumn
+        String getURL() {
+            return "address";
+        }
+    }
+
+    @Test
+    void namesAPropertyAfterTheMethodUnlessItIsAGetter() {
+        assertThat(new AnnotatedReportConfiguration<>(AlmostGetters.class).columns())
+            .extracting(ColumnConfiguration::getPropertyName)
+            .containsExactlyInAnyOrder("issue", "get", "is", "getaway", "isolated", "URL");
+        assertThat(rowTexts(sheetOf(AlmostGetters.class, new AlmostGetters()), 4))
+            .containsExactlyInAnyOrder("TRUE", "got", "FALSE", "car", "alone", "address");
+    }
+
+    @Report
+    static class WithParameter {
+        @ReportColumn
+        String getName(String language) {
+            return language;
+        }
+    }
+
+    @Report
+    static class WithoutResult {
+        @ReportColumn
+        void refresh() {
+        }
+    }
+
+    @Report
+    static class SamePropertyTwice {
+        @ReportColumn
+        String getName() {
+            return "getter";
+        }
+
+        @ReportColumn
+        String name() {
+            return "method";
+        }
+    }
+
+    @Test
+    void rejectsMethodsThatCannotBeAColumn() {
+        assertThatThrownBy(() -> new AnnotatedReportConfiguration<>(WithParameter.class).columns())
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("getName(");
+        assertThatThrownBy(() -> new AnnotatedReportConfiguration<>(WithoutResult.class).columns())
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("refresh(");
+    }
+
+    @Test
+    void rejectsTwoMethodsForTheSameProperty() {
+        assertThatThrownBy(() -> new AnnotatedReportConfiguration<>(SamePropertyTwice.class).columns())
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("getName()").hasMessageContaining(".name()");
+    }
+
+    interface HasLabel<V> {
+        V getLabel();
+    }
+
+    @Report(sheetName = "Generic")
+    static class Labelled implements HasLabel<String> {
+        @Override
+        @ReportColumn
+        public String getLabel() {
+            return "label";
+        }
+    }
+
+    @Test
+    void readsAGetterThatImplementsAGenericOneOnce() {
+        assertThat(rowTexts(sheetOf(Labelled.class, new Labelled()), 4)).containsExactly("label");
     }
 }

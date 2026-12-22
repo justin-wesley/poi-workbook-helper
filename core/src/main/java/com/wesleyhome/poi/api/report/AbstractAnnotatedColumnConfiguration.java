@@ -70,20 +70,25 @@ public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member &
         return formatter.apply(this.accessorInitializer.get().apply(value));
     }
 
-    private Hyperlink createHyperlink(T value, Object formattedValue) {
-        if (formattedValue == null) {
+    /** The link, only its text if there is no address, or null if there is no text either. */
+    private Object createHyperlink(T value, Object formattedValue) {
+        if (formattedValue == null || StringUtils.isEmpty(formattedValue.toString())) {
             return null;
         }
-        String urlFormattingText = reportColumn.urlFormattingText();
         String linkText = formattedValue.toString();
+        String url = getUrl(value, formattedValue, linkText);
+        return StringUtils.isEmpty(url) ? linkText : new Hyperlink(url, linkText);
+    }
+
+    private String getUrl(T value, Object formattedValue, String linkText) {
+        String urlFormattingText = reportColumn.urlFormattingText();
         if (isNull(urlFormattingText)) {
-            return formattedValue instanceof Hyperlink ? (Hyperlink) formattedValue : new Hyperlink(linkText, linkText);
+            return formattedValue instanceof Hyperlink ? ((Hyperlink) formattedValue).getUrl() : linkText;
         }
-        String url = PROPERTY_PATTERN.matcher(urlFormattingText).replaceAll(reference -> {
+        return PROPERTY_PATTERN.matcher(urlFormattingText).replaceAll(reference -> {
             String propertyName = reference.group(1);
             return Matcher.quoteReplacement("this".equals(propertyName) ? linkText : getReferencedText(propertyName, value));
         });
-        return new Hyperlink(url, linkText);
     }
 
     private String getReferencedText(String propertyName, T value) {
