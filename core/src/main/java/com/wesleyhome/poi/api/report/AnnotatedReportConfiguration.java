@@ -16,7 +16,7 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
         this.reportClass = reportClass;
         reportAnnotation = this.reportClass.getAnnotation(Report.class);
         if (reportAnnotation == null) {
-            throw new NullPointerException("Report annotation required");
+            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation");
         }
     }
 

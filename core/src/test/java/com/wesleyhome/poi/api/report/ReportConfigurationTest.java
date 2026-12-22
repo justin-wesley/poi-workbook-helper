@@ -210,6 +210,8 @@ class ReportConfigurationTest {
     @Test
     void requiresTheReportAnnotation() {
         assertThatThrownBy(() -> new AnnotatedReportConfiguration<>(NotAReport.class))
-            .hasMessageContaining("Report annotation required");
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining(NotAReport.class.getName())
+            .hasMessageContaining("@Report");
     }
 }
