@@ -6,6 +6,7 @@ import org.apache.poi.hssf.record.DVRecord;
 import org.apache.poi.hssf.usermodel.DVConstraint;
 import org.apache.poi.hssf.usermodel.HSSFSheet;
 import org.apache.poi.ss.formula.ptg.AreaPtgBase;
+import org.apache.poi.ss.formula.ptg.Ptg;
 import org.apache.poi.ss.usermodel.DataValidation;
 import org.apache.poi.ss.usermodel.DataValidation.ErrorStyle;
 import org.apache.poi.ss.usermodel.DataValidationConstraint;
@@ -326,6 +327,7 @@ class ValidationTest {
         "A$1:A$65536,    A1:A65536,  B1:B65536",
         "$A1:$A65536,    A1:A65536,  A1:A65536",
         "$A$1:$IV$2,     A1:IV2,     A1:IV2",
+        "A$1:IV$2,       A1:IV2,     A1:IV2",
         "$A$2:$A$65536,  A2:A65536,  A2:A65536",
         "$A$1:$A$65535,  A1:A65535,  A1:A65535",
         "$B$1:$IV$1,     B1:IV1,     B1:IV1",
@@ -338,18 +340,31 @@ class ValidationTest {
                 WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook(WorkbookType.EXCEL_BIN);
                 SheetGenerator sheet = workbook.sheet("Data").withValidation("AR5:AS20", validation);
                 workbook.sheet("Later");
-                List<DVRecord> records = new ArrayList<>();
-                ((HSSFSheet) saveAndReopen(sheet.createWorkbook()).getSheet("Data")).getSheet().getOrCreateDataValidityTable().visitContainedRecords(part -> {
-                    if (part instanceof DVRecord) {
-                        records.add((DVRecord) part);
-                    }
-                });
-
-                AreaPtgBase area = Stream.of(records.get(0).getFormula1()).filter(AreaPtgBase.class::isInstance).map(AreaPtgBase.class::cast).findFirst().orElseThrow();
+                AreaPtgBase area = Stream.of(partsInOldFile(sheet)).filter(AreaPtgBase.class::isInstance).map(AreaPtgBase.class::cast).findFirst().orElseThrow();
                 assertThat(seenFrom("AR5", area)).isEqualTo(first);
                 assertThat(seenFrom("AS8", area)).isEqualTo(other);
             }
         }
+    }
+
+    private static Ptg[] partsInOldFile(SheetGenerator sheet) {
+        List<DVRecord> records = new ArrayList<>();
+        ((HSSFSheet) saveAndReopen(sheet.createWorkbook()).getSheet("Data")).getSheet().getOrCreateDataValidityTable().visitContainedRecords(part -> {
+            if (part instanceof DVRecord) {
+                records.add((DVRecord) part);
+            }
+        });
+        return records.get(0).getFormula1();
+    }
+
+    /** A list needs the cells, and a formula their value. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void readsAReferenceAsCellsOnlyForAList(boolean list) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN, "Data")
+            .withValidation("D2", list ? Validation.listFrom("$A$1") : Validation.formula("$A$1"));
+
+        assertThat(partsInOldFile(sheet)).singleElement().extracting(Ptg::getPtgClass).isEqualTo(list ? Ptg.CLASS_REF : Ptg.CLASS_VALUE);
     }
 
     private static String seenFrom(String cellName, AreaPtgBase area) {
