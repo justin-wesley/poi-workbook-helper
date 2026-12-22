@@ -44,15 +44,18 @@ final class ColumnSizer {
     }
 
     private static final class Widest {
-        private final TextWidths widths;
+        /** Null until there is a second cell to compare the first one with. */
+        private TextWidths widths;
         private final int format;
         private final String formatString;
         private double width = -1;
-        /** Also valid after a streamed sheet has written the row. */
+        /**
+         * The first cell, or later the widest of those that were not measured. Also valid after a streamed sheet has written
+         * the row.
+         */
         private Cell cell;
 
-        Widest(TextWidths widths, CellStyle style) {
-            this.widths = widths;
+        Widest(CellStyle style) {
             this.format = style.getDataFormat();
             this.formatString = style.getDataFormatString();
         }
@@ -68,7 +71,7 @@ final class ColumnSizer {
     }
 
     private void add(int column, Cell cell, int cellsToMerge) {
-        CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
+        CellType type = contentType(cell);
         // POI makes an error of NaN and infinity, and does not measure errors.
         if (type == CellType.BLANK || type == CellType.ERROR) {
             return;
@@ -79,8 +82,27 @@ final class ColumnSizer {
         }
         CellStyle style = cell.getCellStyle();
         Widest widest = widestCells.computeIfAbsent(new Group(column, Short.toUnsignedInt(style.getIndex()), cellsToMerge),
-            group -> new Widest(widthsOf(cell, style), style));
-        double width = widest.widths.of(text(cell, type, widest));
+            group -> new Widest(style));
+        if (widest.widths != null) {
+            rank(column, cell, cellsToMerge, widest);
+        } else if (widest.cell == null) {
+            // Loading the widths of the characters is slower than measuring one cell.
+            widest.cell = cell;
+        } else {
+            Cell first = widest.cell;
+            widest.cell = null;
+            widest.widths = widthsOf(cell, style);
+            rank(column, first, cellsToMerge, widest);
+            rank(column, cell, cellsToMerge, widest);
+        }
+    }
+
+    private static CellType contentType(Cell cell) {
+        return cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
+    }
+
+    private void rank(int column, Cell cell, int cellsToMerge, Widest widest) {
+        double width = widest.widths.of(text(cell, contentType(cell), widest));
         if (Double.isNaN(width)) {
             measure(column, cell, cellsToMerge);
         } else if (width > widest.width) {
