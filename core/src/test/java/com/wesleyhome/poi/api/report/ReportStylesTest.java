@@ -11,6 +11,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -286,5 +287,47 @@ class ReportStylesTest {
         XSSFWorkbook workbook = generate(many);
         assertThat(workbook.getNumCellStyles()).isEqualTo(generate(one).getNumCellStyles());
         assertThat(workbook.getNumberOfFonts()).isEqualTo(generate(one).getNumberOfFonts());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"title", "description"})
+    void refusesAnUnknownStyleForAHeading(String heading) {
+        ReportGenerator generator = ReportGenerator.createNewWorkbook()
+            .applyReport(List.of(new Row(1.5)), naming("First", "MINE", IndexedColors.YELLOW, "MINE"));
+
+        assertThatThrownBy(() -> generator.applyReport(List.of(new Row(1.5)), heading(heading, "text")))
+            .isInstanceOf(IllegalArgumentException.class).hasMessage("The style 'MINE' of the " + heading + " does not exist in this report");
+        assertThat(generate(generator).getNumberOfSheets()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"title", "description"})
+    void doesNotMissTheStyleOfAHeadingThatIsNotWritten(String heading) {
+        assertThat(cell(sheetOf(heading(heading, ""), List.of(new Row(1.5))), "A4").getNumericCellValue()).isEqualTo(1.5);
+    }
+
+    /** A report whose title or description has the given text and a style that it does not define. */
+    private static ReportConfiguration<Row> heading(String heading, String text) {
+        return new AnnotatedReportConfiguration<>(Row.class) {
+            @Override
+            public String getReportTitle() {
+                return heading.equals("title") ? text : "Title";
+            }
+
+            @Override
+            public String getReportTitleStyleName() {
+                return heading.equals("title") ? "MINE" : super.getReportTitleStyleName();
+            }
+
+            @Override
+            public String getReportDescriptionDetail() {
+                return heading.equals("description") ? text : "Details";
+            }
+
+            @Override
+            public String getReportDescriptionDetailStyleName() {
+                return heading.equals("description") ? "MINE" : super.getReportDescriptionDetailStyleName();
+            }
+        };
     }
 }

@@ -52,6 +52,11 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         createBuiltinStyles(cellStyler());
     }
 
+    /** Says whether {@link #cellStyler()} knows the named style. */
+    public boolean hasStyle(String styleName) {
+        return cellStyleManager.getStyle(styleName) != null;
+    }
+
     private static void createBuiltinStyles(CellStyler cellStyler) {
         cellStyler.reset()
             .withAccountingFormat()

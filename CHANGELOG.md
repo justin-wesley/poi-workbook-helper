@@ -75,6 +75,7 @@ covers these with examples, for code written for 1.6.
 - `applyReport` refuses texts that are too long, formulas that cannot be read and more records than fit on a
   sheet, and names the property and the record. Formulas with a `[` are checked only when the workbook is created, and so
   are the texts and formulas of a report that overrides `applyStyleAndValueToCell`.
+- `applyReport` refuses a title or description whose style does not exist.
 
 ### Changed
 

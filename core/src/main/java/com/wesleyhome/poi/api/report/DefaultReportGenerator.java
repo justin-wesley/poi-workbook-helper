@@ -43,6 +43,12 @@ final class DefaultReportGenerator implements ReportGenerator {
         List<Object[]> rows = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration))
             .read(Objects.requireNonNull(data, "data"), sheetName, SpreadsheetVersion.EXCEL2007.getLastRowIndex() - headerRow);
         createStyles(reportConfiguration);
+        if (hasTitle) {
+            checkStyle("title", titleStyleName);
+        }
+        if (hasDescription) {
+            checkStyle("description", descriptionStyleName);
+        }
 
         sheetNames.putIfAbsent(comparableName, sheetName);
         SheetGenerator sheet = workbookGenerator.sheet(sheetNames.get(comparableName));
@@ -90,6 +96,12 @@ final class DefaultReportGenerator implements ReportGenerator {
         workbookGenerator.startStyleScope("report");
         new DefaultReportStyler().createStyles(workbookGenerator.cellStyler());
         reportConfiguration.createStyles(workbookGenerator.cellStyler());
+    }
+
+    private void checkStyle(String what, String styleName) {
+        if (!workbookGenerator.hasStyle(styleName)) {
+            throw new IllegalArgumentException(String.format("The style '%s' of the %s does not exist in this report", styleName, what));
+        }
     }
 
     private static RowGenerator writeHeading(RowGenerator row, NavigableMap<Integer, String> headers, String styleName, String text) {

@@ -168,6 +168,7 @@ These throw in `applyReport(...)`, before anything of the report is written.
   record.
 - **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Those with a `[` can refer to a table
   that comes later, so `createWorkbook()` checks them.
+- **A title or description style that the report does not define.**
 - **More records than there are rows** below the header in Excel, which has 1,048,576.
 
 A report that overrides `applyStyleAndValueToCell` may write something else than the column holds, so its texts and
