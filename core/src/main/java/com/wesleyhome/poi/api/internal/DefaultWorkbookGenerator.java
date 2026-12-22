@@ -127,7 +127,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         try {
             AtomicInteger tableCount = new AtomicInteger(1);
             sheets.values()
-                .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.computeIfAbsent(sheetGen, sg->new HashMap<>()), tableCount));
+                .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of()), tableCount));
         } finally {
             cellStyleManager.release(workbook);
         }
@@ -195,38 +195,27 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         return this.sheets.values().stream().map(Object::toString).collect(Collectors.joining(","));
     }
 
+    // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
     @Override
     public CellGenerator startTable() {
-        CellGenerator currentCell = this.cell();
         if (currentTable != null) {
-            System.err.printf("You must end a table before creating a new one");
-        } else {
-            switch (getWorkbookType()) {
-                case EXCEL_OPEN:
-                    currentTable = new Table(currentCell);
-                    break;
-                default:
-                    System.err.printf("%s don't have the ability to createSheet tables.%n", getWorkbookType());
-                    break;
-            }
+            throw new IllegalStateException("A table is already open: call endTable before the next startTable");
         }
+        CellGenerator currentCell = this.cell();
+        currentTable = new Table(currentCell);
         return currentCell;
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        CellGenerator currentCell = this.cell();
-        switch (getWorkbookType()) {
-            case EXCEL_OPEN:
-                currentTable.setEndCell(currentCell);
-                Map<Table, TableConfiguration> tableMap = tables.computeIfAbsent((DefaultSheetGenerator) currentCell.sheet(), (s) -> new HashMap<>());
-                tableMap.put(currentTable, tableConfiguration);
-                currentTable = null;
-                break;
-            default:
-                System.err.printf("%s don't have the ability to createSheet tables.%n", getWorkbookType());
-                break;
+        if (currentTable == null) {
+            throw new IllegalStateException("There is no open table: call startTable before endTable");
         }
+        CellGenerator currentCell = this.cell();
+        currentTable.setEndCell(currentCell);
+        tables.computeIfAbsent((DefaultSheetGenerator) currentCell.sheet(), s -> new LinkedHashMap<>())
+            .put(currentTable, tableConfiguration);
+        currentTable = null;
         return currentCell;
     }
 }

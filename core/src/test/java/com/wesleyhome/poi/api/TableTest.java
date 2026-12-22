@@ -1,0 +1,131 @@
+package com.wesleyhome.poi.api;
+
+import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
+import com.wesleyhome.poi.api.internal.TableConfiguration;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.apache.poi.xssf.usermodel.XSSFTable;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.util.List;
+import java.util.TreeMap;
+import java.util.Map;
+
+import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
+import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+class TableTest {
+
+    private static final TableConfiguration BLUE =
+        DefaultTableConfiguration.builder().tableStyle(TableStyle.TABLE_STYLE_MEDIUM_2).build();
+
+    @Test
+    void coversTheCellsBetweenItsStartAndItsEnd() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cell("B2").startTable();
+        generator.row().generateCells(List.of("Name", "Score"), CellGenerator::havingValue)
+            .nextRow().withStartColumn("B").generateCells(List.<Object>of("Ada", 99), CellGenerator::havingValue)
+            .endTable(BLUE);
+
+        XSSFSheet sheet = build(generator).getSheetAt(0);
+
+        assertThat(sheet.getTables()).singleElement().satisfies(table -> {
+            assertThat(table.getArea().formatAsString()).isEqualTo("B2:C3");
+            assertThat(table.getName()).isEqualTo("Table1");
+            assertThat(table.getDisplayName()).isEqualTo("Table1");
+            assertThat(table.getStyle().getName()).isEqualTo("TableStyleMedium2");
+            assertThat(table.getStyle().isShowRowStripes()).isTrue();
+            assertThat(table.getStyle().isShowColumnStripes()).isFalse();
+            assertThat(table.getCTTable().isSetAutoFilter()).isTrue();
+            assertThat(table.getColumns()).extracting(column -> column.getName()).containsExactly("Name", "Score");
+        });
+    }
+
+    @Test
+    void endsAtACellThatSumsTheRowsAbove() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.nextCell().havingValue("Score").startTable()
+            .nextRow().nextCell().havingValue(1)
+            .nextRow().nextCell().havingValue(2)
+            .nextRow().nextCell().sumOfPreviousXRows(2)
+            .endTable(BLUE);
+
+        assertThat(build(generator).getSheetAt(0).getTables().get(0).getArea().formatAsString()).isEqualTo("A1:A4");
+    }
+
+    @Test
+    void isNumberedInTheOrderItWasAdded() {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        Map<Integer, String> expected = new TreeMap<>();
+        for (int i = 0; i < 12; i++) {
+            // Not from top to bottom, so that this is about the order and not about the position.
+            int row = (i * 5 % 12) * 3;
+            generator.cell(row, 0).havingValue("Header").startTable();
+            generator.cell(row + 1, 0).havingValue(i).endTable(BLUE);
+            expected.put(row, "Table" + (i + 1));
+        }
+        addTable(generator.sheet("Other"), "Header");
+
+        XSSFWorkbook workbook = build(generator);
+
+        Map<Integer, String> names = new TreeMap<>();
+        workbook.getSheetAt(0).getTables().forEach(table -> names.put(table.getStartRowIndex(), table.getName()));
+        assertThat(names).isEqualTo(expected);
+        assertThat(workbook.getSheet("Other").getTables()).extracting(XSSFTable::getName).containsExactly("Table13");
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void cannotEndBeforeItStarts(WorkbookType type) {
+        CellGenerator cell = WorkbookGenerator.createSheet(type).nextCell();
+
+        assertThatIllegalStateException().isThrownBy(() -> cell.endTable(BLUE)).withMessageContaining("startTable");
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void cannotStartInsideAnotherTable(WorkbookType type) {
+        CellGenerator cell = WorkbookGenerator.createSheet(type).nextCell().startTable();
+
+        assertThatIllegalStateException().isThrownBy(cell::startTable).withMessageContaining("endTable");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = WorkbookType.class, mode = EnumSource.Mode.EXCLUDE, names = "EXCEL_OPEN")
+    void isLeftOutOfFormatsThatDoNotSupportTables(WorkbookType type) {
+        PrintStream original = System.err;
+        ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(printed, true));
+        Sheet sheet;
+        try {
+            SheetGenerator generator = WorkbookGenerator.createSheet(type);
+            addTable(generator, "Header");
+            sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
+        } finally {
+            System.setErr(original);
+        }
+
+        assertThat(convertToCell(sheet, "A1").getStringCellValue()).isEqualTo("Header");
+        assertThat(convertToCell(sheet, "A2").getNumericCellValue()).isEqualTo(1);
+        if (sheet instanceof XSSFSheet) {
+            assertThat(((XSSFSheet) sheet).getTables()).isEmpty();
+        }
+        assertThat(printed.toString()).isEmpty();
+    }
+
+    private static void addTable(SheetGenerator generator, String header) {
+        generator.nextRow().nextCell().havingValue(header).startTable()
+            .nextRow().nextCell().havingValue(1).endTable(BLUE);
+    }
+
+    private static XSSFWorkbook build(SheetGenerator generator) {
+        return (XSSFWorkbook) saveAndReopen(generator.createWorkbook());
+    }
+}
