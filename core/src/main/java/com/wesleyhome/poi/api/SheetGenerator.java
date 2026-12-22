@@ -66,6 +66,22 @@ public interface SheetGenerator extends WorkbookCreator {
      */
     SheetGenerator withBanding(String range, Banding banding);
 
+    /**
+     * Keeps this many rows at the top in view while the others scroll. The number replaces an earlier one, and 0 freezes no
+     * rows. Freeze only what leaves room on a small screen: Excel cannot scroll to a frozen row that does not fit.
+     *
+     * @throws IllegalArgumentException if this is negative, or leaves no row of the sheet to scroll
+     */
+    SheetGenerator withFrozenRows(int rows);
+
+    /**
+     * Keeps this many columns on the left in view while the others scroll, as {@link #withFrozenRows(int)} does for rows. A
+     * sheet can have both.
+     *
+     * @throws IllegalArgumentException if this is negative, or leaves no column of the sheet to scroll
+     */
+    SheetGenerator withFrozenColumns(int columns);
+
     /** Hides a column, counted from 0. */
     SheetGenerator hide(int columnNum);
 }

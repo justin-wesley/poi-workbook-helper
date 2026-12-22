@@ -208,6 +208,9 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
   table name.
 - **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
   every other row, also after sorting in Excel. It works in all file formats.
+- **Rows and columns can stay in view.** `sheet.withFrozenRows(1).withFrozenColumns(1)` freezes the top row and the first
+  column. `@Report(freezeHeader = true)` does it for the header of a report and what is above it. That report must be the
+  first one on its sheet.
 - **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow
   after the last of these, and do not fill gaps before it: first fields and record components in the order of the
   source, then methods by name.
@@ -223,7 +226,7 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - [`Examples`](examples/src/main/java/com/wesleyhome/poi/examples/Examples.java): runs all others, and has a short example of a sheet and of a report on a class.
 - [`ValueExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ValueExamples.java): types of values, formulas, and cells by address.
 - [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, borders and merged cells.
-- [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, and sheets and rows from data.
+- [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, frozen rows and columns, and sheets and rows from data.
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.

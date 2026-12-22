@@ -69,6 +69,11 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
         return orElse(annotation.description(), null);
     }
 
+    @Override
+    public boolean isHeaderFrozen() {
+        return annotation.freezeHeader();
+    }
+
     private static String orElse(String value, String defaultValue) {
         return Report.NULL.equals(value) ? defaultValue : value;
     }

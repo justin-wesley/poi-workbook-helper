@@ -43,6 +43,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final Set<Integer> hiddenColumns = new TreeSet<>();
     private final List<Table> tables = new ArrayList<>();
     private final List<Band> bands = new ArrayList<>();
+    private int frozenRows;
+    private int frozenColumns;
     private int hyperlinkCount;
     /** Of the workbook that is being written. */
     private WrittenTables writtenTables;
@@ -274,6 +276,27 @@ public class DefaultSheetGenerator implements SheetGenerator {
         throw new IllegalArgumentException(String.format("'%s' is not a range such as A2:D20", range));
     }
 
+    @Override
+    public SheetGenerator withFrozenRows(int rows) {
+        checkCanFreeze(rows, version().getLastRowIndex(), "rows");
+        this.frozenRows = rows;
+        return this;
+    }
+
+    @Override
+    public SheetGenerator withFrozenColumns(int columns) {
+        checkCanFreeze(columns, version().getLastColumnIndex(), "columns");
+        this.frozenColumns = columns;
+        return this;
+    }
+
+    private void checkCanFreeze(int count, int max, String what) {
+        if (count < 0 || count > max) {
+            throw new IllegalArgumentException(String.format("Cannot freeze %d %s: a sheet of %s can have 0 to %d frozen %s",
+                count, what, getWorkbookType(), max, what));
+        }
+    }
+
     private SpreadsheetVersion version() {
         return getWorkbookType() == WorkbookType.EXCEL_BIN ? SpreadsheetVersion.EXCEL97 : SpreadsheetVersion.EXCEL2007;
     }
@@ -335,6 +358,9 @@ public class DefaultSheetGenerator implements SheetGenerator {
         columnSizer.apply(sheet);
         bands.forEach(band -> band.banding().applyTo(sheet, band.range()));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
+        if (frozenRows > 0 || frozenColumns > 0) {
+            sheet.createFreezePane(frozenColumns, frozenRows);
+        }
         if (getWorkbookType() == WorkbookType.EXCEL_OPEN) {
             tables.forEach(table -> createTable((XSSFSheet) sheet, table));
         }

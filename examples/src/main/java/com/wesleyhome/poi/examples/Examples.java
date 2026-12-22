@@ -42,6 +42,7 @@ public final class Examples {
         save(LayoutExamples.sizes(), directory.resolve("sizes.xlsx"));
         save(LayoutExamples.autosizedColumns(), directory.resolve("autosized-columns.xlsx"));
         save(LayoutExamples.banding(), directory.resolve("banding.xlsx"));
+        save(LayoutExamples.frozenPanes(), directory.resolve("frozen-panes.xlsx"));
         save(LayoutExamples.sheetsAndRowsFromData(), directory.resolve("sheets-and-rows-from-data.xlsx"));
         save(TableExamples.table(), directory.resolve("table.xlsx"));
         save(TableExamples.twoTables(), directory.resolve("two-tables.xlsx"));
@@ -64,6 +65,7 @@ public final class Examples {
         save(ReportLayoutExamples.customStyle(), directory.resolve("report-custom-style.xlsx"));
         save(ReportLayoutExamples.differentStyles(), directory.resolve("reports-with-different-styles.xlsx"));
         save(ReportLayoutExamples.withoutHeading(), directory.resolve("report-without-heading.xlsx"));
+        save(ReportLayoutExamples.frozenHeader(), directory.resolve("report-frozen-header.xlsx"));
         save(ReportLayoutExamples.oneSheet(), directory.resolve("reports-on-one-sheet.xlsx"));
         save(ReportLayoutExamples.severalSheets(), directory.resolve("reports-on-several-sheets.xlsx"));
         save(ReportLayoutExamples.severalClasses(), directory.resolve("reports-of-several-classes.xlsx"));

@@ -44,6 +44,11 @@ final class DefaultReportGenerator implements ReportGenerator {
 
         String comparableName = SheetNames.toComparable(sheetName);
         String usedSheetName = sheetNames.get(comparableName);
+        boolean headerFrozen = reportConfiguration.isHeaderFrozen();
+        if (headerFrozen && usedSheetName != null) {
+            throw new IllegalArgumentException(String.format("The header of the report on sheet '%s' cannot be frozen, because another report is above it. "
+                + "Write it first, or to another sheet", sheetName));
+        }
         int firstRow = usedSheetName == null ? 0 : workbookGenerator.sheet(usedSheetName).rowNum() + 2;
         int headerRow = firstRow + (hasTitle ? 1 : 0) + (hasDescription ? 1 : 0) + (hasTitle || hasDescription ? 1 : 0);
         int lastDataRow = SpreadsheetVersion.EXCEL2007.getLastRowIndex() - (totals.isEmpty() ? 0 : 1);
@@ -73,6 +78,9 @@ final class DefaultReportGenerator implements ReportGenerator {
         }
         CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
         CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
+        if (headerFrozen) {
+            sheet.withFrozenRows(headerRow + 1);
+        }
         firstCell.startTable();
         lastCell.endTable(tableConfiguration);
         if (!totals.isEmpty() && sheet.rowNum() == lastCell.rowNum()) {

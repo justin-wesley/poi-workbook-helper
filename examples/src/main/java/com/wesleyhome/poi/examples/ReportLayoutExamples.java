@@ -12,6 +12,7 @@ import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.IndexedColors;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 /** How reports look, and how they share a workbook. */
 final class ReportLayoutExamples {
@@ -52,6 +53,15 @@ final class ReportLayoutExamples {
         public String getDescriptionStyleName() {
             return "GREY_DESCRIPTION";
         }
+    }
+
+    /** The title and the header stay in view while the records scroll. */
+    static ReportGenerator frozenHeader() {
+        return ReportGenerator.createReport(IntStream.rangeClosed(1, 200).mapToObj(number -> new Ticket(number, "Ticket " + number)).toList(), Ticket.class);
+    }
+
+    @Report(sheetName = "Tickets", freezeHeader = true)
+    record Ticket(int number, String subject) {
     }
 
     /** Every report keeps the look of its own styler, also when stylers use the same style names. */

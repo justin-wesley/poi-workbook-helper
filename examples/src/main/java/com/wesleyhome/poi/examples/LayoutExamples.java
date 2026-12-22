@@ -9,6 +9,7 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 /** Where cells go, and how large they are. */
 final class LayoutExamples {
@@ -59,6 +60,17 @@ final class LayoutExamples {
             // Two colors, from column to column.
             .withBanding("E1:H5", Banding.columns(IndexedColors.LIGHT_YELLOW, IndexedColors.LIGHT_GREEN))
             .createWorkbook();
+    }
+
+    /** Keeps the header and the names in view while the rest scrolls. */
+    static Workbook frozenPanes() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Attendance").withFrozenRows(1).withFrozenColumns(1);
+        sheet.nextRow().nextCell().havingValue("Name")
+            .row().generateCells(IntStream.rangeClosed(1, 31).boxed().toList(), (cell, day) -> cell.havingValue("Day " + day));
+        for (int person = 1; person <= 100; person++) {
+            sheet.nextRow().nextCell().havingValue("Person " + person);
+        }
+        return sheet.createWorkbook();
     }
 
     /** Creates a sheet for each region, a row for each month and a cell for each value. */
