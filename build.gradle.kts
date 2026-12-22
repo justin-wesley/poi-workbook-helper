@@ -51,6 +51,8 @@ val releaseChangelog = tasks.register("releaseChangelog") {
             "CHANGELOG.md has no entries under $unreleased for $releaseVersion. " +
                 "Add them in a pull request before releasing."
         }
+        // A pre-release leaves its entries under [Unreleased], so that the final version gets all of them.
+        if ("-" in releaseVersion) return@doLast
         // The tag is poi-workbook-helper-1.6.4 before the first release from here, and v2.0.0 or later after it.
         val compareLink = Regex("""^\[Unreleased]: (.+)/compare/(\S+)\.\.\.HEAD$""", RegexOption.MULTILINE)
         val link = checkNotNull(compareLink.find(text)) { "CHANGELOG.md has no [Unreleased] compare link" }

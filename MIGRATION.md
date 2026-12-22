@@ -46,6 +46,8 @@ Most calls compile unchanged. These do not:
 
 - **Your own implementation of `CellStyler`** needs the new methods `withFractionFormat()` and
   `withScientificFormat()`.
+- **Classes in the `internal` package** changed more than this guide lists, and so did `DerivedFormatter`, which is no longer a
+  Guava `Function`.
 
 ## Throws now
 
@@ -88,8 +90,8 @@ These throw in `applyReport(...)`, before anything of the report is written.
 - **A report without a displayed column.**
 - **A method with parameters, or without a result, that has `@ReportColumn`.** 1.6 ignored it, or failed.
 - **A `urlFormattingText` that refers to a property that is not a column**, even if there is no data.
-- **A host or port from another column in `urlFormattingText`**, unless it is marked as raw. See
-  [Links](#links).
+- **A value in the host of a `urlFormattingText` that needs escaping**, such as `example.com:8080` for `https://${host}/`,
+  unless it is marked as raw. See [Links](#links).
 
 ## Output looks different
 
@@ -137,7 +139,8 @@ the annotation if you do not want the column.
 - **`TEXT` columns write text.** 1.6 wrote numbers as numbers and dates as serial numbers. Use another column type if
   you calculate with the values.
 - **`FORMULA` columns write a formula.** 1.6 wrote its text.
-- **`CURRENCY`, `ACCOUNTING`, `FRACTION` and `SCI_NOTATION` columns are formatted.** 1.6 left them plain.
+- **`CURRENCY`, `ACCOUNTING`, `FRACTION` and `SCI_NOTATION` columns are formatted.** 1.6 left them plain. `CURRENCY` shows whole
+  dollars, so 1234.5 becomes `$1,235`; `ACCOUNTING` shows cents.
 - **`Long` and other whole numbers show no decimals**, like `Integer`: 7 rather than 7.00.
 - **An empty title or description** writes no row. 1.6 wrote a blank one.
 - **An empty header** becomes `Column1`, or the number of its column in the table.
@@ -162,6 +165,8 @@ order you call them.
 // "total" is bold. 1.6: number format, not bold. 2.0: number format and bold
 cell.usingStyle("total").withNumericStyle();
 ```
+
+`withoutWrappedText()` had no effect on a cell whose named style wraps text. Now it turns the wrapping off.
 
 **`usingStyles` combines more.** In 1.6 the last style removed bold, italic, underline and wrapping of the ones before
 it unless it had them too. Now it only does so if it says so, for example with `notBold()`.
