@@ -24,7 +24,15 @@ covers these with examples, for code written for 1.6.
 - **Format methods add to a cell's named style instead of replacing it** (#2), as do `withWrappedText`
   and `withNoBackgroundColor`.
 - **Named styles belong to one workbook** (#2). They were shared by all workbooks of the program.
-- **`as(name)` on a cell saves exactly that name** (#2), without the name of the style it uses.
+- **`as(name)` saves exactly that name** (#2), without the name of the style that the cell or styler had before.
+- **A style name that does not exist throws**, in `createWorkbook()` for a cell and right away on `CellStyler`.
+- **Styling a cell returns the cell** and not a `CellStyler`, so that a value or `nextCell()` can follow.
+- **`isBold()` is `withBoldFont()`, and `withNumericStyle()` is `withNumericFormat()`** on cells.
+- **`TableConfiguration` and `DefaultTableConfiguration` moved** to `com.wesleyhome.poi.api`, and `Hyperlink` is the
+  record `Link` there. `DefaultTableConfiguration` is a record without a builder.
+- **`ExtendedCellStyle` is the record `CellStyleSpec`**, and `CellStyler` lost `name()`, `immutable()` and
+  `DEFAULT_STYLE`.
+- **`withSheetName` renames the sheet**, so that `sheet(name)` finds it by the new name only.
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
   merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
   ended without a start.
@@ -34,10 +42,16 @@ covers these with examples, for code written for 1.6.
 - **`TEXT` columns of reports write text and `FORMULA` columns write formulas** (#2). Both wrote the value
   as it was.
 - **Report columns without an identifier follow the declaration order** (#2), inherited ones first.
-- **Two sheet names that Excel would make the same throw** (#2). They used to share a sheet.
+- **Two sheet names that Excel would make the same throw** (#2), also if they differ only in case. They used to share a
+  sheet, or failed later.
 
 ### Added
 
+- `writeTo(path)` and `writeTo(stream)` on workbooks, sheets, rows and cells, which create, save and close the workbook.
+- `endTable(tableStyle)`, `autosize()` for all columns of a sheet, and `autosize(0, 2)` for several.
+- Font size, italic, underline and the fraction, scientific and ZIP code formats on cells.
+- The names of the built-in styles as constants of `BuiltInStyles`.
+- Javadoc for the public types and methods outside of reports.
 - `withFractionFormat()` and `withScientificFormat()` on `CellStyler`, and the built-in styles
   `FRACTION` and `SCI_NOTATION` (#2).
 - Cells up to column XFD by name, such as `cell("AAA1")`, and `CellNameHelper.parse` (#2).
@@ -48,6 +62,7 @@ covers these with examples, for code written for 1.6.
 
 ### Changed
 
+- `withSheetName` replaces characters that Excel does not allow, as `sheet(name)` does.
 - Autosized columns are 10% and two characters wider than POI measures, which was too narrow for Excel
   (#1).
 - `havingValue` can replace a value with one of another type, and removes a formula (#2).
@@ -76,6 +91,7 @@ covers these with examples, for code written for 1.6.
 
 ### Build and docs
 
+- No Lombok any more.
 - Built with Gradle, tested with JUnit, JaCoCo and PIT, and with runnable examples (#1, #2).
 - Snapshots of `master` are published to Maven Central (#3).
 - Javadoc, a changelog and a migration guide.
