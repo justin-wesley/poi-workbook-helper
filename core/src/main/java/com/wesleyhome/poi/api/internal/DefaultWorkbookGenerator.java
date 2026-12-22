@@ -34,6 +34,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         String DATE = "DATE";
         String ZIP = "ZIP";
         String URL = "URL";
+        String FRACTION = "FRACTION";
+        String SCI_NOTATION = "SCI_NOTATION";
 
         static String alignName(HorizontalAlignment ha) {
             return ha.name()+"_H_ALIGN";
@@ -85,6 +87,12 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             .withUnderline()
             .withFontColor(IndexedColors.BLUE)
             .as(BuiltinStyles.URL)
+            .reset()
+            .withFractionFormat()
+            .as(BuiltinStyles.FRACTION)
+            .reset()
+            .withScientificFormat()
+            .as(BuiltinStyles.SCI_NOTATION)
             .reset()
             .applyEach(HorizontalAlignment.values(), (cs, ha)->cs.withHorizontalAlignment(ha).as(BuiltinStyles.alignName(ha)));
     }

@@ -8,6 +8,8 @@ public abstract class SafeLazyInitializer<T> extends LazyInitializer<T> {
     protected final T initialize() throws ConcurrentException {
         try {
             return safeInitialize();
+        } catch (RuntimeException e) {
+            throw e;
         } catch (Exception e) {
             throw new RuntimeException(e);
         }

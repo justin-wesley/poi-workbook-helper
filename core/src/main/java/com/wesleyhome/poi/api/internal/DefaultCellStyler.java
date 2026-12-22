@@ -16,6 +16,9 @@ public class DefaultCellStyler implements CellStyler {
     public static final String NUMERIC_FORMAT = "#,##0.00";
     public static final String ACCOUNTING_FORMAT = "_(\"$\"* #,##0.00_);_(\"$\"* (#,##0.00);_(\"$\"* \"-\"??_);_(@_)";
     public static final String ZIP_FORMAT = "00000-0000";
+    public static final String FRACTION_FORMAT = "# ?/?";
+    public static final String SCIENTIFIC_FORMAT = "0.00E+00";
+
     final CellStyleManager cellStyleManager;
     ExtendedCellStyle currentCellStyle;
     String styleName;
@@ -86,6 +89,16 @@ public class DefaultCellStyler implements CellStyler {
     @Override
     public CellStyler withAccountingFormat() {
         return applyFormat(ACCOUNTING_FORMAT);
+    }
+
+    @Override
+    public CellStyler withFractionFormat() {
+        return applyFormat(FRACTION_FORMAT);
+    }
+
+    @Override
+    public CellStyler withScientificFormat() {
+        return applyFormat(SCIENTIFIC_FORMAT);
     }
 
     @Override

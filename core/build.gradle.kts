@@ -32,11 +32,11 @@ tasks.jacocoTestCoverageVerification {
         rule {
             limit {
                 counter = "LINE"
-                minimum = "0.93".toBigDecimal()
+                minimum = "0.95".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
-                minimum = "0.84".toBigDecimal()
+                minimum = "0.92".toBigDecimal()
             }
         }
     }
