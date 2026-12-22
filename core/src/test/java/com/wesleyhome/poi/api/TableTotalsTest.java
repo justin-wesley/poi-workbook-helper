@@ -382,15 +382,15 @@ class TableTotalsTest {
         sheet.cell("D4").havingValue(2);
         sheet.cell("E4").havingValue(3).withNumericFormat();
         // The last value decides about the format, and not the blank cell below it.
-        sheet.cell("E5").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.labeled("All").withFormula(1, "D4*2").with("c", TotalsRowFunction.STD_DEV));
+        sheet.cell("E5").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.labeled("All").withFormula(1, "D4*2").with("c", AVERAGE));
 
         XSSFSheet written = (XSSFSheet) reopened(sheet);
 
         CTTableColumn[] columns = written.getTables().get(0).getCTTable().getTableColumns().getTableColumnArray();
         assertThat(columns[0].getTotalsRowLabel()).isEqualTo("All");
         assertThat(columns[1].getTotalsRowFormula().getStringValue()).isEqualTo("D4*2");
-        assertThat(columns[2].getTotalsRowFunction()).hasToString("stdDev");
-        assertThat(convertToCell(written, "E6").getCellFormula()).isEqualTo("SUBTOTAL(107,Table1[c])");
+        assertThat(columns[2].getTotalsRowFunction()).hasToString("average");
+        assertThat(convertToCell(written, "E6").getCellFormula()).isEqualTo("SUBTOTAL(101,Table1[c])");
         assertThat(convertToCell(written, "E6").getCellStyle().getDataFormatString()).isEqualTo("#,##0.00");
     }
 
@@ -451,17 +451,69 @@ class TableTotalsTest {
             .withMessageContaining("at least one row below its header");
     }
 
-    /** An average of nothing is an error in Excel, so there is no value to write. */
-    @Test
-    void ofBlankCellsAreZeroOrLeftToExcel() {
-        SheetGenerator sheet = WorkbookGenerator.createSheet();
-        sheet.startTable().generateCells(List.of("a", "b", "c", "d"), CellGenerator::havingValue).nextRow().cell(3)
-            .endTable(TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(TotalsRowFunction.MIN, MAX, COUNT, AVERAGE)));
+    /** Excel would show an error, or 0 for the least and the greatest value. The one row of an empty report is blank as well. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void areBlankIfThereIsNothingToCalculate(WorkbookType type) {
+        for (Object value : new Object[]{null, "n/a", true}) {
+            SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+            sheet.startTable().generateCells(List.of("a", "b", "c", "d", "e", "f"), CellGenerator::havingValue).nextRow();
+            for (int column = 0; column < 6; column++) {
+                sheet.cell(1, column).havingValue(value);
+            }
+            sheet.endTable(TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(TotalsRowFunction.MIN, MAX, AVERAGE, TotalsRowFunction.STD_DEV, SUM, COUNT)));
+
+            Sheet written = reopened(sheet);
+
+            assertThat(written.getRow(2)).extracting(Cell::getCellType)
+                .containsExactly(CellType.BLANK, CellType.BLANK, CellType.BLANK, CellType.BLANK, CellType.FORMULA, CellType.FORMULA);
+            assertThat(written.getRow(2).getCell(4).getNumericCellValue()).isZero();
+            assertThat(written.getRow(2).getCell(5).getNumericCellValue()).isEqualTo(value == null ? 0 : 1);
+            if (type == WorkbookType.EXCEL_OPEN) {
+                CTTable table = ((XSSFSheet) written).getTables().get(0).getCTTable();
+                assertThat(table.getTotalsRowCount()).isEqualTo(1);
+                assertThat(table.getTableColumns().getTableColumnArray()).extracting(CTTableColumn::isSetTotalsRowFunction)
+                    .containsExactly(false, false, false, false, true, true);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void haveNoDeviationOfOneValue(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+        sheet.startTable().generateCells(List.of("a", "b", "c", "d"), CellGenerator::havingValue).nextRow().generateCells(List.of(5, 5, 5, 5), CellGenerator::havingValue)
+            .endTable(TABLE_STYLE_MEDIUM_2, TableTotals.of(List.of(TotalsRowFunction.STD_DEV, AVERAGE, TotalsRowFunction.MIN, MAX)));
 
         Row totals = reopened(sheet).getRow(2);
 
-        assertThat(totals).allSatisfy(cell -> assertThat(cell.getNumericCellValue()).isZero());
-        assertThat(totals).extracting(cell -> ((XSSFCell) cell).getCTCell().isSetV()).containsExactly(true, true, true, false);
+        assertThat(totals.getCell(0).getCellType()).isEqualTo(CellType.BLANK);
+        for (int column = 1; column < 4; column++) {
+            assertThat(totals.getCell(column).getNumericCellValue()).isEqualTo(5);
+        }
+    }
+
+    /** Only Excel knows whether these are numbers. */
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void areWrittenIfTheColumnHasFormulas(WorkbookType type) {
+        for (TotalsRowFunction function : List.of(TotalsRowFunction.MIN, MAX, AVERAGE, TotalsRowFunction.STD_DEV)) {
+            SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+            sheet.startTable().havingValue("a").nextRow().nextCell().withFormula("1+1").endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with(0, function));
+
+            assertThat(convertToCell(reopened(sheet), "A3").getCellType()).as(function.name()).isEqualTo(CellType.FORMULA);
+        }
+    }
+
+    /** Formats without tables do not care about what is in this row. */
+    @ParameterizedTest
+    @EnumSource(value = WorkbookType.class, names = "EXCEL_OPEN", mode = EnumSource.Mode.EXCLUDE)
+    void leaveAnotherFormulaInTheirPlaceAlone(WorkbookType type) {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+        sheet.startTable().havingValue("a").nextRow().nextCell().endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with(0, AVERAGE));
+        sheet.cell("A3").withFormula("1+1");
+
+        assertThat(convertToCell(reopened(sheet), "A3").getCellFormula()).isEqualTo("1+1");
     }
 
 }

@@ -50,13 +50,19 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
             if (table.hasData(row.getRowNum())) {
                 columns.forEach((column, values) -> values.add(row.getCell(column)));
             } else if (row.getRowNum() == table.totals().rowNum()) {
-                columns.forEach((column, values) -> fill(row.getCell(column), values));
+                columns.forEach((column, values) -> fill(row.getCell(column), values,
+                    contentOf(table.totals().totals().get(column), table.range(), column)));
             }
         }
 
-        private static void fill(Cell cell, Column values) {
+        private static void fill(Cell cell, Column values, String formula) {
             // The cell may have been given something else, which is reported once the table is written.
-            if (cell.getCellType() == CellType.FORMULA) {
+            if (cell.getCellType() != CellType.FORMULA || !cell.getCellFormula().equals(formula)) {
+                return;
+            }
+            if (values.hasNothingToSay()) {
+                cell.setBlank();
+            } else {
                 values.result().ifPresent(cell::setCellValue);
             }
         }
@@ -101,6 +107,19 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
             }
         }
 
+        /** Whether the function has too few numbers, for which Excel would show an error, or 0 as if it were one of the values. */
+        boolean hasNothingToSay() {
+            return !formulas && !errors && numbers < numbersNeeded();
+        }
+
+        private int numbersNeeded() {
+            return switch (function) {
+                case MIN, MAX, AVERAGE -> 1;
+                case STD_DEV -> 2;
+                default -> 0;
+            };
+        }
+
         /** Empty if only Excel knows the result, or if it is an error. Excel ignores formulas that are a SUBTOTAL themselves. */
         OptionalDouble result() {
             if (formulas) {
@@ -109,13 +128,12 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
             if (function == TotalsRowFunction.COUNT) {
                 return OptionalDouble.of(notBlank);
             }
-            int needed = function == TotalsRowFunction.AVERAGE ? 1 : function == TotalsRowFunction.STD_DEV ? 2 : 0;
-            if (errors || numbers < needed) {
+            if (errors) {
                 return OptionalDouble.empty();
             }
             return OptionalDouble.of(switch (function) {
-                case MIN -> numbers == 0 ? 0 : min;
-                case MAX -> numbers == 0 ? 0 : max;
+                case MIN -> min;
+                case MAX -> max;
                 case AVERAGE -> sum / numbers;
                 case STD_DEV -> Math.sqrt(squares / (numbers - 1));
                 default -> sum;

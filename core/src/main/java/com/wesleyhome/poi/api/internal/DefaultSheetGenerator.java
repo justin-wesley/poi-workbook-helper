@@ -500,7 +500,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
             } else if (total.formula() != null) {
                 description.setTotalsRowFunction(STTotalsRowFunction.CUSTOM);
                 description.addNewTotalsRowFormula().setStringValue(row.getCell(column).getCellFormula());
-            } else {
+            } else if (row.getCell(column).getCellType() == CellType.FORMULA) {
+                // Blank if there is nothing to calculate.
                 description.setTotalsRowFunction(TotalsRowFunctions.toFileFormat(total.function()));
                 String header = written.getColumns().get(column - firstColumn).getName();
                 setFormula((XSSFCell) row.getCell(column), TotalsRowFunctions.toFormula(total.function(),

@@ -1,6 +1,12 @@
 package com.wesleyhome.poi.api.report.annotations;
 
-/** What the last row of a table shows for a column. It has no effect yet, see {@link ReportColumn#totalFunction()}. */
+/**
+ * What the last row of a table shows for a column. It has no effect yet, see {@link ReportColumn#totalFunction()}.
+ *
+ * <p>The total stays blank if there is nothing to calculate: {@link #MIN}, {@link #MAX} and {@link #AVERAGE} need a number or
+ * a date in the column, and {@link #STD_DEV} needs two. {@link #SUM} and {@link #COUNT} of nothing are 0. If the column has
+ * formulas, only Excel knows what they result in, so the total is always there.
+ */
 public enum TotalsRowFunction {
     /** Nothing. */
     NONE,
