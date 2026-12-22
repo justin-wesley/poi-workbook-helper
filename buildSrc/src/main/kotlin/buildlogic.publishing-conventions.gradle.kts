@@ -9,12 +9,12 @@ mavenPublishing {
     pom {
         name = "POI Workbook Helper"
         description = provider { project.description }
-        url = "https://github.com/justin-wesley/poi-workbook-helper"
+        url = "https://github.com/wesleyhome-com/poi-workbook-helper"
         inceptionYear = "2018"
         scm {
-            connection = "scm:git:https://github.com/justin-wesley/poi-workbook-helper.git"
-            developerConnection = "scm:git:https://github.com/justin-wesley/poi-workbook-helper.git"
-            url = "https://github.com/justin-wesley/poi-workbook-helper"
+            connection = "scm:git:https://github.com/wesleyhome-com/poi-workbook-helper.git"
+            developerConnection = "scm:git:https://github.com/wesleyhome-com/poi-workbook-helper.git"
+            url = "https://github.com/wesleyhome-com/poi-workbook-helper"
         }
         developers {
             developer {

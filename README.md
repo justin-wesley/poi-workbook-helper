@@ -54,3 +54,7 @@ workbooks to `examples/build/workbooks`.
 
 Apache POI logs through the Log4j 2 API. Without a logging provider on the classpath, such as `log4j-core` or
 `log4j-to-slf4j`, it prints `Log4j API could not find a logging provider` once. That is harmless.
+
+## License
+
+[Apache License 2.0](LICENSE)
