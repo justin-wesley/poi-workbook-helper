@@ -130,6 +130,19 @@ class ReportTableNameTest {
     }
 
     @Test
+    void takesTheNameOfAnOverride() {
+        ReportConfiguration<Summary> report = new AnnotatedReportConfiguration<>(Summary.class) {
+            @Override
+            public TableConfiguration getTableConfiguration() {
+                return new DefaultTableConfiguration(TableStyle.TABLE_STYLE_LIGHT_1).withName("Sales");
+            }
+        };
+
+        assertThat(table(sheetOf(report, List.of(new Summary("a", "1+1")))).getName()).isEqualTo("Sales");
+        assertThat(table(sheetOf(named("Other"), ORDERS)).getName()).as("instead of the annotated one").isEqualTo("Other");
+    }
+
+    @Test
     void namesTheTableOfAReportWithoutAnnotations() {
         ReportConfiguration<String> report = new CodedReport(CodedColumn.at("A", "one")) {
             @Override
