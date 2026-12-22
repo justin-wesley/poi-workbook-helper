@@ -61,6 +61,10 @@ public interface CellStyler {
 
     CellStyler withoutWrappedText();
 
+    /**
+     * Saves the styling so far as a named style. A style that continues from a named one gets both names: "b" after
+     * "a" is saved as "b_a". The styler of a cell saves the whole look of the cell, under exactly the given name.
+     */
     CellStyler as(String cellStyleName);
 
     CellStyler usingStyle(String cellStyle);
@@ -83,6 +87,10 @@ public interface CellStyler {
         return this;
     }
 
+    /**
+     * Returns a styler without any styling, to define another style with. On the styler of a cell this removes the
+     * styling that was set on the cell itself, but not its named styles, and goes on with the same cell.
+     */
     CellStyler reset();
 
     CellStyler immutable();
@@ -96,12 +104,14 @@ public interface CellStyler {
 
     CellStyler usingStyles(Iterable<String> styles);
 
+    /** Calls the function for each value, after a {@link #reset()}. On the styler of a cell the last value stays. */
     default <T> CellStyler applyEach(T[] values, BiConsumer<CellStyler, T> biConsumer) {
         Stream.of(values)
             .forEach(v-> biConsumer.accept(this.reset(), v));
         return this;
     }
 
+    /** Calls the function for each value, after a {@link #reset()}. On the styler of a cell the last value stays. */
     default <T> CellStyler applyEach(Iterable<T> values, BiConsumer<CellStyler, T> biConsumer) {
         StreamSupport.stream(values.spliterator(), false)
             .forEach(v-> biConsumer.accept(this.reset(), v));

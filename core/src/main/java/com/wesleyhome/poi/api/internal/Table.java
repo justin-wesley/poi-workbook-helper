@@ -7,7 +7,6 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.AreaReference;
-import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellReference;
 
@@ -46,19 +45,20 @@ public class Table {
         return "Table" + number;
     }
 
-    CellAddress getStart() {
-        return new CellAddress(startRow, startCol);
-    }
-
+    /** The cells of the table, whichever of its corners it was started and ended at. */
     CellRangeAddress getRange() {
-        return new CellRangeAddress(startRow, endRow, startCol, endCol);
+        return new CellRangeAddress(Math.min(startRow, endRow), Math.max(startRow, endRow),
+            Math.min(startCol, endCol), Math.max(startCol, endCol));
     }
 
     boolean hasRowsBelowHeader() {
-        return endRow > startRow;
+        return endRow != startRow;
     }
 
     public AreaReference getAreaReference(boolean withTotalRow, Workbook wb) {
-        return wb.getCreationHelper().createAreaReference(new CellReference(startRow, startCol),new CellReference(withTotalRow ? endRow + 1 : endRow, endCol));
+        CellRangeAddress range = getRange();
+        int lastRow = withTotalRow ? range.getLastRow() + 1 : range.getLastRow();
+        return wb.getCreationHelper().createAreaReference(
+            new CellReference(range.getFirstRow(), range.getFirstColumn()), new CellReference(lastRow, range.getLastColumn()));
     }
 }

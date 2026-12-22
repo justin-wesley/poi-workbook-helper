@@ -67,6 +67,8 @@ class GenerateTest {
         CellGenerator cell = WorkbookGenerator.createSheet().nextCell().havingValue("unchanged");
 
         cell.applyIf(false, c -> c.havingValue("wrong")).applyIf(c -> !c.hasValue(), c -> c.havingValue("wrong"));
+        assertThat(cell.applyIf(false, CellGenerator::nextCell)).isSameAs(cell);
+        assertThat(cell.applyIf(c -> false, CellGenerator::nextCell)).isSameAs(cell);
         assertThat(text(build(cell.sheet()), "A1")).isEqualTo("unchanged");
 
         cell.applyIf(true, c -> c.havingValue("first")).applyIf(CellGenerator::hasValue, c -> c.nextCell().havingValue("second"));

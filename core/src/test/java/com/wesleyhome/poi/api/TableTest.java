@@ -9,6 +9,7 @@ import org.apache.poi.xssf.usermodel.XSSFTable;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.ByteArrayOutputStream;
@@ -45,7 +46,25 @@ class TableTest {
             assertThat(table.getStyle().getName()).isEqualTo("TableStyleMedium2");
             assertThat(table.getStyle().isShowRowStripes()).isTrue();
             assertThat(table.getStyle().isShowColumnStripes()).isFalse();
+            assertThat(table.getStyle().isShowFirstColumn()).isFalse();
+            assertThat(table.getStyle().isShowLastColumn()).isFalse();
             assertThat(table.getCTTable().isSetAutoFilter()).isTrue();
+            assertThat(table.getColumns()).extracting(column -> column.getName()).containsExactly("Name", "Score");
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"B4, A2", "B2, A4", "A4, B2"})
+    void canBeMarkedInAnyDirection(String start, String end) {
+        SheetGenerator generator = WorkbookGenerator.createSheet();
+        generator.cell("A2").havingValue("Name");
+        generator.cell("B2").havingValue("Score");
+        generator.cell("B4").havingValue(1);
+        generator.cell(start).startTable();
+        generator.cell(end).endTable(BLUE);
+
+        assertThat(build(generator).getSheetAt(0).getTables()).singleElement().satisfies(table -> {
+            assertThat(table.getArea().formatAsString()).isEqualTo("A2:B4");
             assertThat(table.getColumns()).extracting(column -> column.getName()).containsExactly("Name", "Score");
         });
     }
@@ -147,6 +166,8 @@ class TableTest {
 
         for (int i = 0; i < 2; i++) {
             XSSFWorkbook workbook = build(generator.sheet());
+            assertThat(workbook.getTable("Table1").getDisplayName()).isEqualTo("Table1");
+            assertThat(workbook.getTable("Table2").getDisplayName()).isEqualTo("Table2");
             assertThat(workbook.getTable("Table1").getColumns().get(0).getName()).isEqualTo("First");
             assertThat(workbook.getTable("Table2").getColumns().get(0).getName()).isEqualTo("Second");
             assertThat(workbook.getTable("Table3").getColumns().get(0).getName()).isEqualTo("Third");

@@ -6,7 +6,6 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -82,16 +81,12 @@ class InvalidTableTest {
         assertRefused("overlap");
     }
 
-    @ParameterizedTest
-    @EnumSource(WorkbookType.class)
-    void endsAboveOrLeftOfItsStart(WorkbookType type) {
-        SheetGenerator generator = WorkbookGenerator.createSheet(type, "Data");
-        generator.cell("B2").startTable();
+    @Test
+    void isMarkedUpwardsWithoutHeadersInItsTopRow() {
+        sheet.cell("A3").havingValue("Name").startTable();
+        sheet.cell("A1").havingValue(1).endTable(TABLE);
 
-        for (String end : new String[]{"B1", "A2", "A3", "C1"}) {
-            assertThatIllegalArgumentException().isThrownBy(() -> generator.cell(end).endTable(TABLE))
-                .withMessageContaining("'Data'").withMessageContaining("B2").withMessageContaining(end);
-        }
+        assertRefused("A1");
     }
 
     @Test

@@ -187,7 +187,7 @@ public class DefaultCellStyler implements CellStyler {
         });
     }
 
-    private CellStyler applyCellStyle(Function<ExtendedCellStyle, ExtendedCellStyle> consumer) {
+    CellStyler applyCellStyle(Function<ExtendedCellStyle, ExtendedCellStyle> consumer) {
         if (currentCellStyle.isImmutable()) {
             return new DefaultCellStyler(cellStyleManager, this.styleName, currentCellStyle.copy())
                 .applyCellStyle(consumer);

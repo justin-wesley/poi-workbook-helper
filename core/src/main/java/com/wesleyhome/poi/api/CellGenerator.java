@@ -14,13 +14,22 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 public interface CellGenerator extends WorkbookCreator{
-    /** Puts a value into the cell, instead of any value or formula that it had. Null leaves the cell blank. */
+    /**
+     * Puts a value into the cell, instead of any value or formula that it had. Null leaves the cell blank.
+     *
+     * <p>Excel has no dates before 1900, so earlier ones are written as text like "1850-01-01". Of the links on a sheet,
+     * Excel allows 65,530, and any more are written as plain text.
+     */
     CellGenerator havingValue(Object cellValue);
 
     boolean hasValue();
 
     CellGenerator sumOfPreviousXRows(int numberOfRows);
 
+    /**
+     * Puts a formula into the cell, with or without the equals sign that Excel shows in front of it. If there are
+     * arguments, the formula is a template for {@link String#format}.
+     */
     CellGenerator withFormula(String formula, Object... args);
 
     CellGenerator usingStyle(String cellStyle);
@@ -75,6 +84,7 @@ public interface CellGenerator extends WorkbookCreator{
 
     CellGenerator withoutWrappedText();
 
+    /** Sizes the column of this cell, as {@link SheetGenerator#autosize(int)} does. */
     CellGenerator autosize();
 
     CellAddress cellAddress();

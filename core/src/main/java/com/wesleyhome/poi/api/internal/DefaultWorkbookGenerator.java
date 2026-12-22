@@ -7,7 +7,6 @@ import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.streaming.SXSSFFormulaEvaluator;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
@@ -44,6 +43,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     private final WorkbookType workbookType;
     private Map<String, DefaultSheetGenerator> sheets;
+    /** The names as they were given, by the names that Excel allows. */
+    private final Map<String, String> givenSheetNames = new HashMap<>();
     private DefaultSheetGenerator workingSheet;
     private final CellStyleManager cellStyleManager = new CellStyleManager();
     private CellStyler cellStyler;
@@ -119,6 +120,10 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     @Override
     public SheetGenerator sheet(String sheetName) {
         String safeSheetName = WorkbookUtil.createSafeSheetName(sheetName);
+        String usedName = givenSheetNames.putIfAbsent(safeSheetName, sheetName);
+        if (usedName != null && !usedName.equals(sheetName)) {
+            throw new IllegalArgumentException(String.format("The sheets '%s' and '%s' would both be named '%s' in Excel", usedName, sheetName, safeSheetName));
+        }
         return workingSheet = sheets.computeIfAbsent(safeSheetName, name->new DefaultSheetGenerator(this, name));
     }
 
@@ -145,7 +150,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
             sheets.values()
                 .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of())));
         } finally {
-            cellStyleManager.release(workbook);
+            cellStyleManager.finishWorkbook();
         }
         return workbook;
     }
@@ -239,10 +244,6 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
         checkTableCanEndOn(cell.sheet());
-        CellAddress start = currentTable.getStart();
-        if (cell.rowNum() < start.getRow() || cell.columnNum() < start.getColumn()) {
-            throw new IllegalArgumentException(String.format("The table on sheet '%s' starts at %s, so it cannot end at %s", currentTableSheet, start, cell.cellAddress()));
-        }
         currentTable.setEndCell(cell);
         currentTable.setNumber(++tableCount);
         tables.computeIfAbsent((DefaultSheetGenerator) cell.sheet(), s -> new LinkedHashMap<>())
