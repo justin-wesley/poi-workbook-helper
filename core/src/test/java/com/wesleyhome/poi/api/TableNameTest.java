@@ -45,13 +45,13 @@ class TableNameTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Sales", "_sales", "\\sales", "Sales.2026", "Sales09", "Umsätze", "売上", "A", "RCost", "Report2026", "XFE1", "A1048577", "Q1_2026", "R0", "SUM"})
+    @ValueSource(strings = {"Sales", "_sales", "\\sales", "Sales.2026", "Sales09", "Cafe\u0301", "\u092C\u093F\u0915\u094D\u0930\u0940", "\u0E22\u0E2D\u0E14\u0E02\u0E32\u0E22\u0E17\u0E35\u0E48", "Umsätze", "売上", "A", "RCost", "Report2026", "XFE1", "A1048577", "Q1_2026", "R0", "SUM"})
     void isTheOneThatWasChosen(String name) {
         assertThat(namesOf(saveAndReopen(tables(name).createWorkbook()))).containsExactly(name);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", " Sales", "My Sales", "Sales-2026", "2026", ".Sales", "Sales!", "Sales[", "Sales?", "Sales\u0661", "Sales\u00A0", "\uD83D\uDE00"})
+    @ValueSource(strings = {"", " Sales", "My Sales", "Sales-2026", "2026", ".Sales", "Sales!", "Sales[", "Sales?", "\u0301Sales", "Sales\u0661", "Sales\u00A0", "\uD83D\uDE00"})
     void containsOnlyCharactersOfNames(String name) {
         assertThatIllegalArgumentException().isThrownBy(() -> tables(name))
             .withMessage("A table cannot have the name '%s', which must start with a letter, an underscore or a backslash, "

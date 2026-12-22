@@ -245,6 +245,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator withBanding(String range, Banding banding) {
+        Objects.requireNonNull(range, "range");
+        Objects.requireNonNull(banding, "banding");
         CellRangeAddress cells = parseRange(range);
         SpreadsheetVersion version = version();
         if (cells.getLastRow() > version.getLastRowIndex() || cells.getLastColumn() > version.getLastColumnIndex()) {

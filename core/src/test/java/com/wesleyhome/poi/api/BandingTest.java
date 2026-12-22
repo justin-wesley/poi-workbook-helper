@@ -176,6 +176,14 @@ class BandingTest {
     }
 
     @Test
+    void namesTheArgumentThatIsMissing() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet();
+
+        assertThatNullPointerException().isThrownBy(() -> sheet.withBanding(null, Banding.rows(BLUE))).withMessage("range");
+        assertThatNullPointerException().isThrownBy(() -> sheet.withBanding("A1:B2", null)).withMessage("banding");
+    }
+
+    @Test
     void needsColors() {
         assertThatNullPointerException().isThrownBy(() -> Banding.rows((RgbColor) null));
         assertThatNullPointerException().isThrownBy(() -> Banding.columns(IndexedColors.BLUE, null));
