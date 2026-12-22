@@ -10,13 +10,17 @@ import kotlin.time.TimedValue;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 import static com.wesleyhome.poi.api.report.ReportSheets.headers;
 import static com.wesleyhome.poi.api.report.ReportSheets.rowTexts;
 import static com.wesleyhome.poi.api.report.ReportSheets.sheetOf;
+import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
@@ -61,10 +65,6 @@ class KotlinDataClassTest {
             return price;
         }
 
-        public OrderLine copy(String product, Integer quantity, double price) {
-            return new OrderLine(product, quantity, price);
-        }
-
         public static OrderLine copy$default(OrderLine line, String product, Integer quantity, double price, int mask, Object marker) {
             return line;
         }
@@ -107,8 +107,8 @@ class KotlinDataClassTest {
             return price;
         }
 
-        public Priced copy(int quantity, int price) {
-            return new Priced(quantity, price);
+        public static Priced copy$default(Priced self, int quantity, int price, int mask, Object marker) {
+            return self;
         }
     }
 
@@ -121,9 +121,14 @@ class KotlinDataClassTest {
     /** {@code data class PartlyAnnotated(val secret: String, @ReportColumn val name: String)} */
     @Metadata
     static final class PartlyAnnotated {
-        private final String secret = "hidden";
+        private final String secret;
         @ReportColumn
-        private final String name = "Ada";
+        private final String name;
+
+        PartlyAnnotated(String secret, String name) {
+            this.secret = secret;
+            this.name = name;
+        }
 
         public String component1() {
             return secret;
@@ -133,55 +138,182 @@ class KotlinDataClassTest {
             return name;
         }
 
-        public PartlyAnnotated copy(String secret, String name) {
-            return this;
+        public static PartlyAnnotated copy$default(PartlyAnnotated self, String secret, String name, int mask, Object marker) {
+            return self;
         }
     }
 
     @Test
     void writesOnlyTheAnnotatedPropertiesIfThereAreAny() {
-        assertThat(headers(sheetOf(PartlyAnnotated.class, new PartlyAnnotated()))).containsExactly("NAME");
+        assertThat(headers(sheetOf(PartlyAnnotated.class, new PartlyAnnotated("hidden", "Ada")))).containsExactly("NAME");
     }
 
-    /** {@code data class Extended(val first: String, val second: String) { val third = 3; operator fun component3() = third; fun copy(first: String) = this }} */
+    /**
+     * <pre>{@code
+     * data class Extended(val first: String, val second: Int) {
+     *     val third = 3
+     *     operator fun component3() = third
+     *     fun copy(first: String, second: Int, third: Int = 3) = this
+     *     fun copy(first: String = "a") = this
+     * }
+     * }</pre>
+     */
     @Metadata
     static final class Extended {
-        private final String first = "a";
-        private final String second = "b";
+        private final String first;
+        private final int second;
         private final int third = 3;
 
-        public int component3() {
-            return third;
+        Extended(String first, int second) {
+            this.first = first;
+            this.second = second;
+        }
+
+        Extended(String first) {
+            this(first, 0);
         }
 
         public String component1() {
             return first;
         }
 
-        public String component2() {
+        public int component2() {
             return second;
         }
 
-        public Extended copy(String first) {
-            return this;
+        public int component3() {
+            return third;
         }
 
-        public Extended copy(String first, String second) {
-            return this;
+        public static Extended copy$default(Extended self, String first, int second, int mask, Object marker) {
+            return self;
         }
 
-        public Extended copy(String first, String second, String other) {
-            return this;
+        public static Extended copy$default(Extended self, String first, int second, int third, int mask, Object marker) {
+            return self;
         }
 
-        public String copy(String first, String second, int third) {
-            return first;
+        public static Extended copy$default(Extended self, String first, int mask, Object marker) {
+            return self;
         }
     }
 
     @Test
     void ignoresFunctionsThatTheClassAdds() {
-        assertThat(headers(sheetOf(Extended.class, new Extended()))).containsExactly("FIRST", "SECOND");
+        assertThat(headers(sheetOf(Extended.class, new Extended("a", 2)))).containsExactly("FIRST", "SECOND");
+    }
+
+    @Test
+    void ignoresTheFieldOfAnInterfaceDelegation() throws Exception {
+        assertThat(headers(sheetOf(compiledByKotlin(Team.class)))).containsExactly("MEMBERS", "GUESTS");
+    }
+
+    /** {@code data class Counter internal constructor(val name: String, val count: UInt)}, compiled with -Xjvm-expose-boxed. */
+    @Metadata
+    static final class Counter {
+        private final String name;
+        private final int count;
+
+        Counter(String name, int count) {
+            this.name = name;
+            this.count = count;
+        }
+
+        public String component1() {
+            return name;
+        }
+
+        public int component2_pVg5ArA() {
+            return count;
+        }
+
+        public Object component2() {
+            return count;
+        }
+
+        public static Counter copy_Qn1smSk$default(Counter self, String name, int count, int mask, Object marker) {
+            return self;
+        }
+    }
+
+    @Test
+    void refusesAnUnsignedNumberWithAFunctionForJava() throws Exception {
+        Class<?> counter = compiledByKotlin(Counter.class);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> ReportGenerator.createReport(List.of(), counter))
+            .withMessageStartingWith("The property 'count' of " + Counter.class.getName() + " is an unsigned number");
+    }
+
+    /** Loads the class with what cannot be written in Java: hyphens in names, and a synthetic field in place of a transient volatile one. */
+    private static Class<?> compiledByKotlin(Class<?> type) throws IOException {
+        try (InputStream in = type.getResourceAsStream(type.getName().replaceAll(".*\\.", "") + ".class")) {
+            byte[] bytes = new String(in.readAllBytes(), ISO_8859_1).replace("component2_", "component2-").replace("copy_", "copy-")
+                // The flags of a field, its name, its type and no attributes.
+                .replaceAll("(?s)\0\u00c2(.{4})\0\0", "\u0010\u0012$1\0\0").getBytes(ISO_8859_1);
+            return new ClassLoader(type.getClassLoader()) {
+                Class<?> define() {
+                    return defineClass(type.getName(), bytes, 0, bytes.length);
+                }
+            }.define();
+        }
+    }
+
+    /** {@code data class Local(val name: String) { fun prefixed() = prefix + name }} */
+    @Test
+    void writesALocalClassThatUsesAVariable() {
+        String prefix = String.valueOf(1);
+        @Metadata
+        final class Local {
+            private final String name;
+
+            Local(String name) {
+                this.name = name;
+            }
+
+            public String prefixed() {
+                return prefix + name;
+            }
+
+            public String component1() {
+                return name;
+            }
+
+            public static Local copy$default(Local self, String name, int mask, Object marker) {
+                return self;
+            }
+        }
+
+        assertThat(headers(sheetOf(Local.class, new Local("a")))).containsExactly("NAME");
+    }
+
+    /** One int says which of 32 parameters are given. */
+    @ParameterizedTest
+    @CsvSource({"1, 4", "31, 34", "32, 35", "33, 37", "64, 68", "65, 70"})
+    void countsTheParametersOfCopy(int copy, int copyDefault) {
+        assertThat(KotlinDataClass.countToCopy(copyDefault)).isEqualTo(copy);
+    }
+
+    /** {@code data class Hidden internal constructor(val name: String)} with a copy that is internal as well. */
+    @Metadata
+    static final class Hidden {
+        private final String name;
+
+        Hidden(String name) {
+            this.name = name;
+        }
+
+        public String component1() {
+            return name;
+        }
+
+        public static Hidden copy$core$default(Hidden self, String name, int mask, Object marker) {
+            return self;
+        }
+    }
+
+    @Test
+    void writesADataClassWithAnInternalCopy() {
+        assertThat(headers(sheetOf(Hidden.class, new Hidden("a")))).containsExactly("NAME");
     }
 
     /** From the library of Kotlin itself, so with what the compiler really writes. */
@@ -204,43 +336,122 @@ class KotlinDataClassTest {
 
     @CalculatedColumn(header = "NOW", formula = "NOW()")
     static class JavaClass {
-        private final String name = "a";
+        private final String name;
+
+        JavaClass(String name) {
+            this.name = name;
+        }
 
         public String component1() {
             return name;
         }
 
-        public JavaClass copy(String name) {
-            return this;
+        public static JavaClass copy$default(JavaClass self, String name, int mask, Object marker) {
+            return self;
         }
     }
 
+    /** {@code class Destructured(val name: String) { operator fun component1() = name; fun copy(name: String) = Destructured(name) }} */
     @Metadata
-    static class KotlinClass {
-        private final String name = "a";
+    static class Destructured {
+        private final String name;
+
+        Destructured(String name) {
+            this.name = name;
+        }
 
         public String component1() {
             return name;
         }
 
-        public KotlinClass copy() {
-            return this;
+        public Destructured copy(String name) {
+            return new Destructured(name);
         }
     }
 
+    /** {@code class Cached(start: Int, val end: Int) { val first = start; operator fun component1() = end; fun copy(end: Int = this.end) = Cached(1, end) }} */
     @Metadata
-    static class KotlinClassWithoutComponents {
-        private final String name = "a";
+    static class Cached {
+        private final int end;
+        private final int first;
 
-        public KotlinClassWithoutComponents copy(String name) {
-            return this;
+        Cached(int start, int end) {
+            this.first = start;
+            this.end = end;
+        }
+
+        public int component1() {
+            return end;
+        }
+
+        public static Cached copy$default(Cached self, int end, int mask, Object marker) {
+            return self;
+        }
+    }
+
+    /** {@code class Copied(val name: String) { fun copy(name: String = this.name) = Copied(name) }} */
+    @Metadata
+    static class Copied {
+        private final String name;
+
+        Copied(String name) {
+            this.name = name;
+        }
+
+        public static Copied copy$default(Copied self, String name, int mask, Object marker) {
+            return self;
+        }
+    }
+
+    /** {@code class Shuffled(name: String) { val length = name.length; operator fun component1() = name; fun copy(name: String = "") = Shuffled(name) }} */
+    @Metadata
+    static class Shuffled {
+        private final int length;
+
+        Shuffled(String name) {
+            this.length = name.length();
+        }
+
+        public int component1() {
+            return length;
+        }
+
+        public static Shuffled copy$default(Shuffled self, String name, int mask, Object marker) {
+            return self;
         }
     }
 
     @ParameterizedTest
-    @ValueSource(classes = {JavaClass.class, KotlinClass.class, KotlinClassWithoutComponents.class})
+    @ValueSource(classes = {JavaClass.class, Destructured.class, Cached.class, Copied.class, Shuffled.class})
     void refusesAnyOtherClassWithoutAnnotations(Class<?> other) {
         assertThatIllegalArgumentException().isThrownBy(() -> ReportGenerator.createReport(List.of(), other))
             .withMessage(other.getName() + " needs a @Report annotation, because it is not a record or a Kotlin data class");
+    }
+}
+
+// Not nested, because the class loader of compiledByKotlin could not find the outer class.
+/** {@code data class Team(val members: List<String>, val guests: List<String>) : List<String> by (members + guests)} */
+@Metadata
+final class Team {
+    // Becomes synthetic in compiledByKotlin.
+    private transient volatile Object $$delegate_0;
+    private final List<String> members;
+    private final List<String> guests;
+
+    Team(List<String> members, List<String> guests) {
+        this.members = members;
+        this.guests = guests;
+    }
+
+    public List<String> component1() {
+        return members;
+    }
+
+    public List<String> component2() {
+        return guests;
+    }
+
+    public static Team copy$default(Team self, List<String> members, List<String> guests, int mask, Object marker) {
+        return self;
     }
 }

@@ -119,8 +119,9 @@ For totals, `sumOfPreviousXRows(3)` sums the three cells above, and `withFormula
 `ReportGenerator.createReport(orders, Order.class)` takes any record: each component becomes a column, and the report is
 named after the record. Annotations change the names, formats and links. As soon as one member has `@ReportColumn`, only
 those that have it are columns. Fields and methods of a class with `@Report` work as well.
-A Kotlin data class works like a record; only unsigned numbers and other value classes need a function with `@ReportColumn`
-that returns them as another type.
+A Kotlin data class works like a record, but not its unsigned numbers and other value classes, which Java cannot tell from the
+number or object inside. Without annotations such a class is refused, and `@ReportColumn val count: UInt` writes the inner
+number, which is negative for a large one. Annotate a function instead, such as `@ReportColumn fun countText() = count.toString()`.
 
 <!-- sample: OrdersQuickStart.java -->
 ```java
