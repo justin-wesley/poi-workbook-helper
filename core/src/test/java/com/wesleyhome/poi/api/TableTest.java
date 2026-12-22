@@ -12,9 +12,11 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static com.wesleyhome.poi.api.CellNameHelper.convertToCell;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
@@ -100,10 +102,14 @@ class TableTest {
         assertThat(workbook.getSheet("Other").getTables()).extracting(XSSFTable::getName).containsExactly("Table13");
     }
 
-    @ParameterizedTest
-    @EnumSource(value = TableStyle.class, mode = EnumSource.Mode.EXCLUDE, names = "NONE")
-    void usesTheNameThatExcelGivesTheStyle(TableStyle style) {
-        assertThat(style.toString()).matches("TableStyle(Light([1-9]|1[0-9]|2[01])|Medium([1-9]|1[0-9]|2[0-8])|Dark([1-9]|1[01]))");
+    @Test
+    void usesTheNamesThatExcelGivesTheStyles() {
+        List<String> names = new ArrayList<>(List.of("None"));
+        IntStream.rangeClosed(1, 21).forEach(i -> names.add("TableStyleLight" + i));
+        IntStream.rangeClosed(1, 28).forEach(i -> names.add("TableStyleMedium" + i));
+        IntStream.rangeClosed(1, 11).forEach(i -> names.add("TableStyleDark" + i));
+
+        assertThat(TableStyle.values()).extracting(TableStyle::toString).containsExactlyElementsOf(names);
     }
 
     @ParameterizedTest

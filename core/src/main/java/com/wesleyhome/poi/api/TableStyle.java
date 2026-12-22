@@ -1,7 +1,10 @@
 package com.wesleyhome.poi.api;
 
-import com.google.common.base.CaseFormat;
+import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+/** The styles that Excel has for tables. In its gallery they are called "Light 1", "Medium 1" and so on. */
 public enum TableStyle {
     NONE,
     TABLE_STYLE_LIGHT_1,
@@ -65,12 +68,13 @@ public enum TableStyle {
     TABLE_STYLE_DARK_10,
     TABLE_STYLE_DARK_11;
 
-    private TableStyle(){
+    private final String excelName = Stream.of(name().split("_"))
+        .map(word -> word.charAt(0) + word.substring(1).toLowerCase(Locale.ROOT))
+        .collect(Collectors.joining());
 
-    }
-
+    /** The name of the style in an Excel file, such as "TableStyleMedium2". */
     @Override
     public String toString() {
-        return CaseFormat.UPPER_UNDERSCORE.to(CaseFormat.UPPER_CAMEL, name());
+        return excelName;
     }
 }

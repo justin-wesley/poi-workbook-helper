@@ -1,7 +1,5 @@
 package com.wesleyhome.poi.api.internal;
 
-import org.apache.commons.lang3.StringUtils;
-
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Optional;
@@ -10,6 +8,7 @@ import java.util.regex.Pattern;
 /** What Excel demands of the address of a link in an .xlsx file. It does not open a file that breaks one of these rules. */
 public final class LinkAddressRules {
     private static final int MAX_LENGTH = 8192;
+    private static final int MAX_LENGTH_IN_MESSAGE = 200;
     /** A surrogate matches only without its other half, because the pattern looks at whole characters. */
     private static final Pattern REFUSED_CHARACTER = Pattern.compile("[\\uD800-\\uDFFF\\uFFFE\\uFFFF]");
 
@@ -24,7 +23,11 @@ public final class LinkAddressRules {
     /** Says what is wrong with the address, including the address, as the end of a sentence about the link. */
     public static Optional<String> problemOf(String address) {
         return reasonOf(toWritten(address))
-            .map(reason -> String.format("has an invalid address: '%s' %s", StringUtils.abbreviate(address, 200), reason));
+            .map(reason -> String.format("has an invalid address: '%s' %s", abbreviate(address), reason));
+    }
+
+    private static String abbreviate(String address) {
+        return address.length() <= MAX_LENGTH_IN_MESSAGE ? address : address.substring(0, MAX_LENGTH_IN_MESSAGE - 3) + "...";
     }
 
     private static Optional<String> reasonOf(String address) {
