@@ -21,6 +21,16 @@ Needs a JDK 17 or newer to start Gradle, which downloads JDK 17 for the build it
 This also runs the [examples](examples/src/main/java/com/wesleyhome/poi/examples), which write their
 workbooks to `examples/build/workbooks`.
 
+## Mutation tests
+
+[PIT](https://pitest.org) changes the library one small step at a time and checks that a test fails. It is not part of
+`build`, but CI runs it on every pull request and fails below the score set in `buildlogic.mutation-conventions`.
+
+```
+./gradlew pitest && bash .github/scripts/pitest-summary.sh
+./gradlew pitest -PpitTargets=com.wesleyhome.poi.api.CellNameHelper
+```
+
 ## Logging
 
 Apache POI logs through the Log4j 2 API. Without a logging provider on the classpath, such as `log4j-core` or
