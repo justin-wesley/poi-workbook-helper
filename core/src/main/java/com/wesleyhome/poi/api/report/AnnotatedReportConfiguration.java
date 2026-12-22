@@ -1,41 +1,58 @@
 package com.wesleyhome.poi.api.report;
 
+import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import com.wesleyhome.poi.api.TableConfiguration;
+import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.apache.poi.ss.util.CellReference;
 
 import java.util.List;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Objects;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
- * The configuration that the {@link Report} and {@link com.wesleyhome.poi.api.report.annotations.ReportColumn}
- * annotations of a class describe. Override a method to replace what the annotations say, for example for a title that
- * is only known at runtime.
+ * The configuration that the {@link Report} and {@link ReportColumn}
+ * annotations of a class describe. A record needs neither: without {@link Report} its sheet and title are its name, and
+ * without any ReportColumn all its components are columns. Override a method to replace what the annotations say, for
+ * example for a title that is only known at runtime.
  *
  * @param <T> the report class
  */
 public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration<T> {
+    private static final Report DEFAULTS = Unannotated.class.getAnnotation(Report.class);
+
     private final Class<T> reportClass;
     private final Report annotation;
 
     /**
      * Reads the {@link Report} annotation of the class.
      *
-     * @throws IllegalArgumentException if the class has none
+     * @throws IllegalArgumentException if the class has none and is not a record
      */
     public AnnotatedReportConfiguration(Class<T> reportClass) {
         this.reportClass = reportClass;
-        this.annotation = reportClass.getAnnotation(Report.class);
-        if (annotation == null) {
-            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation");
+        Report report = reportClass.getAnnotation(Report.class);
+        if (report == null && !reportClass.isRecord()) {
+            throw new IllegalArgumentException(reportClass.getName() + " needs a @Report annotation, because it is not a record");
         }
+        this.annotation = report == null ? DEFAULTS : report;
     }
 
+    @Report
+    private static final class Unannotated {
+    }
+
+    /** The sheet name of the annotation, or else the name of the class, split into words for a record without the annotation. */
     @Override
     public String getReportSheetName() {
-        return orElse(annotation.sheetName(), reportClass.getSimpleName());
+        String className = reportClass.getSimpleName();
+        return orElse(annotation.sheetName(), annotation == DEFAULTS ? AnnotatedProperty.splitIntoWords(className) : className);
     }
 
     /** The title of the annotation, or else the name of the sheet. */
@@ -53,11 +70,49 @@ public class AnnotatedReportConfiguration<T> extends AbstractReportConfiguration
         return Report.NULL.equals(value) ? defaultValue : value;
     }
 
+    /**
+     * The table style, the table name and the totals of the annotations. An override that returns no name or no totals, for
+     * example to choose the colors at runtime, keeps those of the annotations. A name that it returns wins over that of the
+     * annotation, and totals that it returns replace all of the annotated ones. {@code TableTotals.NONE.with(0,
+     * TotalsRowFunction.NONE)} leaves out the totals row. To add a total with a formula, return a {@link DefaultTableConfiguration} with {@code super.getTableConfiguration().getTotals().withFormula(...)}.
+     *
+     * @throws IllegalArgumentException if a column cannot have its {@link ReportColumn#totalFunction()}
+     */
     @Override
     public TableConfiguration getTableConfiguration() {
-        return new AnnotatedTableConfiguration(annotation.tableStyle(), AnnotatedProperty.of(reportClass).stream()
-            .map(property -> property.annotation().totalFunction())
-            .collect(Collectors.toList()));
+        return new DefaultTableConfiguration(annotation.tableStyle(), totals(), tableName());
+    }
+
+    private String tableName() {
+        return orElse(annotation.tableName(), null);
+    }
+
+    /** The table configuration, which an override may have replaced, with what it lacks taken from the annotations. */
+    TableConfiguration completeTableConfiguration() {
+        TableConfiguration configuration = Objects.requireNonNull(getTableConfiguration(), "tableConfiguration");
+        TableTotals totals = Objects.requireNonNull(configuration.getTotals(), "totals");
+        return new DefaultTableConfiguration(configuration.getTableStyle(), totals.equals(TableTotals.NONE) ? totals() : totals,
+            configuration.getTableName() == null ? tableName() : configuration.getTableName());
+    }
+
+    private TableTotals totals() {
+        TableTotals totals = TableTotals.NONE;
+        int labelPosition = -1;
+        NavigableMap<Integer, ColumnConfiguration<T>> columns = ColumnPlacement.place(displayedColumns());
+        for (Map.Entry<Integer, ColumnConfiguration<T>> entry : columns.entrySet()) {
+            // Not the index, because gaps between the columns belong to the table.
+            int position = entry.getKey() - columns.firstKey();
+            if (entry.getValue() instanceof AnnotatedColumn<T> column && column.getTotalFunction() != TotalsRowFunction.NONE) {
+                if (writesByColumnType(this)) {
+                    column.checkTotalFunction();
+                }
+                totals = totals.with(position, column.getTotalFunction());
+            } else if (labelPosition < 0) {
+                labelPosition = position;
+            }
+        }
+        boolean hasLabel = !totals.equals(TableTotals.NONE) && labelPosition >= 0 && !annotation.totalsLabel().isEmpty();
+        return hasLabel ? totals.withLabel(labelPosition, annotation.totalsLabel()) : totals;
     }
 
     @Override

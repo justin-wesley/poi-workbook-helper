@@ -9,7 +9,12 @@ public enum ColumnType {
     DERIVED,
     /** The value as text, also if it is a number or a date. No format. */
     TEXT,
-    /** The text of the value as a formula, with or without an equals sign in front. No format. */
+    /**
+     * The text of the value as a formula, with or without an equals sign in front. No format. {@code [@QUANTITY]*[@PRICE]}
+     * refers to the columns with these headers in the same row, and {@code SUM(Orders[TOTAL])} to the table of a report with
+     * that {@link com.wesleyhome.poi.api.report.annotations.Report#tableName()}. A header with a space needs further
+     * brackets, as in {@code [@[UNIT PRICE]]}.
+     */
     FORMULA,
     /** {@code 0}, as in 1235. */
     INTEGER,

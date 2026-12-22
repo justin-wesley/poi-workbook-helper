@@ -16,7 +16,7 @@ writes workbooks; it does not read them.
 
 It needs Java 17 or newer and brings Apache POI 6.0.1.
 
-There is no release yet. Every change on `master` publishes a snapshot to Maven Central's snapshot repository, which has
+There is no release yet. Every change on `main` publishes a snapshot to Maven Central's snapshot repository, which has
 to be added by name:
 
 ```kotlin
@@ -116,7 +116,9 @@ For totals, `sumOfPreviousXRows(3)` sums the three cells above, and `withFormula
 
 ## Quick start: a report from a record
 
-Each annotated record component becomes a column. Annotated fields and methods of a class work as well.
+`ReportGenerator.createReport(orders, Order.class)` takes any record: each component becomes a column, and the report is
+named after the record. Annotations change the names, formats and links. As soon as one member has `@ReportColumn`, only
+those that have it are columns. Fields and methods of a class with `@Report` work as well.
 
 <!-- sample: OrdersQuickStart.java -->
 ```java
@@ -162,8 +164,10 @@ public class OrdersQuickStart {
 
 `ColumnType` lists the formats a column can have. Without one, the format follows from the Java type.
 
-A `description` in `@Report` adds a smaller line below the title. To put several reports into one workbook, call
-`applyReport` for each of the others before `writeTo`.
+A `description` in `@Report` adds a smaller line below the title. `totalFunction = TotalsRowFunction.SUM` in
+`@ReportColumn` adds a totals row to the table; every other component of the record that is to stay a column then needs
+`@ReportColumn` too. To put several reports into one workbook, call `applyReport` for each of the others before
+`writeTo`.
 
 ## File formats
 
@@ -185,9 +189,21 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
   use `withAccountingFormat()` or `ColumnType.ACCOUNTING`.
 - **Styling set on a cell comes last.** Methods such as `withFontColor` change only that cell, on top of its named style.
   It does not matter which of them is called first.
+- **Colors can be any RGB color.** Where a method takes one of the `IndexedColors`, it also takes an `RgbColor`, such as
+  `RgbColor.of("#1F4E79")`. The `.xls` format has only 56 colors, so there it becomes the nearest one.
 - **Tables need proper headers.** The top row of a table must hold different texts, ignoring case, of at most 255
   characters each, and there must be at least one row below it. A table cannot contain merged cells.
   `createWorkbook()` fails otherwise.
+- **A totals row goes below the table.** `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`
+  adds it to the table that ends there, and the next row comes after it. A total has the number format of its column.
+- **Formulas can refer to tables by name.** `endTable(new DefaultTableConfiguration(style).withName("Sales"))` names a
+  table. Then `SUM(Sales[Amount])` works in any cell, and `[@Price]*[@Quantity]` inside the table. Tables without a
+  name are `Table1`, `Table2` and so on. Other file formats have no tables, so such a formula throws there.
+- **Reports can calculate columns.** A `ColumnType.FORMULA` column can hold `[@QUANTITY]*[@[UNIT PRICE]]`, with the headers
+  of the report. `@Report(tableName = "Orders")` names its table, for `SUM(Orders[AMOUNT])` in another report. Two reports
+  in one workbook cannot have the same table name.
+- **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
+  every other row, also after sorting in Excel. It works in all file formats.
 - **Reports have a fixed column order.** Columns with a `columnIdentifier` such as `"C"` go there. The others follow
   after the last of these, and do not fill gaps before it: first fields and record components in the order of the
   source, then methods by name.
@@ -204,9 +220,9 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - [`ValueExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ValueExamples.java): types of values, formulas, and cells by address.
 - [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, borders and merged cells.
 - [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, and sheets and rows from data.
-- [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, and without colors.
+- [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
-- [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, column order, and columns from methods.
+- [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
 - [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, and several reports on one or more sheets.
 
 ## Building
@@ -247,7 +263,7 @@ removed.
 Set up once:
 
 - An SSH key pair without a passphrase. Its public half is a deploy key of this repository **with write access**, and its
-  private half is the secret `RELEASE_DEPLOY_KEY`. The release pushes its commits and tag with it. If `master` is
+  private half is the secret `RELEASE_DEPLOY_KEY`. The release pushes its commits and tag with it. If `main` is
   protected, deploy keys must be allowed to bypass that.
 - The secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` and `SIGNING_KEY_PASSWORD`, which the
   snapshots use as well.
@@ -261,9 +277,9 @@ For each release:
 2. Check `[Unreleased]` in the [changelog](CHANGELOG.md), which becomes the release notes. A pre-release leaves the entries
    there for the final version. Change the version in this README, and before 2.0.0 also remove what it and the
    [migration guide](MIGRATION.md) say about there being no release yet.
-3. Run **Release To Maven Central** from `master` in the Actions tab. Without input it releases the version in
-   `gradle.properties` without `-SNAPSHOT`, and `master` moves on to the next patch version.
-4. Update open pull requests from `master`, or their changelog entries can end up in the released section.
+3. Run **Release To Maven Central** from `main` in the Actions tab. Without input it releases the version in
+   `gradle.properties` without `-SNAPSHOT`, and `main` moves on to the next patch version.
+4. Update open pull requests from `main`, or their changelog entries can end up in the released section.
 
 If the run fails, look on the [Central portal](https://central.sonatype.com/publishing/deployments) first. If the version
 is published there, do not run the release again, but finish it by hand. The log of the run shows which steps are missing:
@@ -273,5 +289,5 @@ is published there, do not run the release again, but finish it by hand. The log
    with the date, put an empty `[Unreleased]` above it, and update the links at the end. Commit, and tag the commit, for
    example `v2.0.0`.
 3. Set `version` to the next snapshot and commit.
-4. Push the tag, and bring both commits to `master`, with a merge if it has moved on.
+4. Push the tag, and bring both commits to `main`, with a merge if it has moved on.
 5. Create the GitHub release from the tag, with that section of the changelog, and close the milestone.

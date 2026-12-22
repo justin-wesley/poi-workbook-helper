@@ -2,10 +2,13 @@ package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.internal.CellStyleSpec.Border;
 import com.wesleyhome.poi.api.internal.CellStyleSpec.Borders;
+import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellUtil;
-import org.apache.poi.ss.util.RegionUtil;
+import org.apache.poi.xssf.usermodel.XSSFCellStyle;
+import org.apache.poi.xssf.usermodel.XSSFColor;
+import org.apache.poi.xssf.usermodel.XSSFFont;
 
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +23,8 @@ import java.util.function.Supplier;
  */
 public class CellStyleManager {
 
+    private static final Border NO_BORDER = new Border(BorderStyle.NONE, null);
+
     /** What the names are valid in, for messages. */
     private final String owner;
     private final Map<String, CellStyleSpec> namedStyles = new HashMap<>();
@@ -27,7 +32,12 @@ public class CellStyleManager {
     // By index, because a CellStyle refers to its workbook and would keep it in memory.
     private final Map<Workbook, Map<CellStyleSpec, Integer>> cellStyles;
     private final Map<Workbook, Map<CellStyleSpec.Font, Integer>> fonts;
+    private final Map<Workbook, Map<BorderChange, Integer>> borderChanges;
     private final Map<CellLook, CellStyle> stylesOfCurrentWorkbook;
+
+    /** The index of a style whose borders are replaced by those that are not null. */
+    private record BorderChange(int style, Borders borders) {
+    }
 
     /**
      * What determines the style of a cell: the named styles from bottom to top, who defined them, and the cell's own
@@ -41,6 +51,7 @@ public class CellStyleManager {
         styleNames = new HashMap<>();
         cellStyles = new WeakHashMap<>();
         fonts = new WeakHashMap<>();
+        borderChanges = new WeakHashMap<>();
         stylesOfCurrentWorkbook = new HashMap<>();
     }
 
@@ -49,6 +60,7 @@ public class CellStyleManager {
         styleNames = parent.styleNames;
         cellStyles = parent.cellStyles;
         fonts = parent.fonts;
+        borderChanges = parent.borderChanges;
         stylesOfCurrentWorkbook = parent.stylesOfCurrentWorkbook;
     }
 
@@ -116,23 +128,42 @@ public class CellStyleManager {
     void applyCellStyle(CellRangeAddress range, Sheet sheet, CellStyleSpec style) {
         Cell cell = CellUtil.getCell(CellUtil.getRow(range.getFirstRow(), sheet), range.getFirstColumn());
         cell.setCellStyle(getCellStyle(sheet.getWorkbook(), style.withBorders(Borders.EMPTY)));
-        Borders borders = style.borders();
-        applyBorder(borders.bottom(), range, sheet, RegionUtil::setBottomBorderColor, RegionUtil::setBorderBottom);
-        applyBorder(borders.top(), range, sheet, RegionUtil::setTopBorderColor, RegionUtil::setBorderTop);
-        applyBorder(borders.left(), range, sheet, RegionUtil::setLeftBorderColor, RegionUtil::setBorderLeft);
-        applyBorder(borders.right(), range, sheet, RegionUtil::setRightBorderColor, RegionUtil::setBorderRight);
-    }
-
-    private interface RangeSetter<T> {
-        void set(T value, CellRangeAddress range, Sheet sheet);
-    }
-
-    /** Without a border this removes the one that the range had. */
-    private static void applyBorder(Border border, CellRangeAddress range, Sheet sheet, RangeSetter<Integer> color, RangeSetter<BorderStyle> style) {
-        if (border != null && border.color() != null) {
-            color.set((int) border.color().index, range, sheet);
+        Borders borders = withColorsOf(sheet.getWorkbook(), style).borders();
+        for (int rowNum = range.getFirstRow(); rowNum <= range.getLastRow(); rowNum++) {
+            boolean outerRow = rowNum == range.getFirstRow() || rowNum == range.getLastRow();
+            // Between the first and the last row, only the first and the last column are at the edge.
+            int step = outerRow ? 1 : Math.max(1, range.getLastColumn() - range.getFirstColumn());
+            for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column += step) {
+                applyOuterBorders(CellUtil.getCell(CellUtil.getRow(rowNum, sheet), column), range, borders);
+            }
         }
-        style.set(border == null ? null : border.style(), range, sheet);
+    }
+
+    /** Replaces the borders of the cell on those sides that are at the edge of the range, also by none. */
+    private void applyOuterBorders(Cell cell, CellRangeAddress range, Borders borders) {
+        Workbook workbook = cell.getSheet().getWorkbook();
+        Borders outer = new Borders(
+            cell.getRowIndex() == range.getFirstRow() ? orNone(borders.top()) : null,
+            cell.getRowIndex() == range.getLastRow() ? orNone(borders.bottom()) : null,
+            cell.getColumnIndex() == range.getFirstColumn() ? orNone(borders.left()) : null,
+            cell.getColumnIndex() == range.getLastColumn() ? orNone(borders.right()) : null);
+        Map<BorderChange, Integer> known = borderChanges.computeIfAbsent(workbook, wb -> new HashMap<>());
+        int before = Short.toUnsignedInt(cell.getCellStyle().getIndex());
+        Integer after = known.get(new BorderChange(before, outer));
+        if (after == null) {
+            CellStyle changed = workbook.createCellStyle();
+            changed.cloneStyleFrom(cell.getCellStyle());
+            applyBorders(changed, outer);
+            after = Short.toUnsignedInt(changed.getIndex());
+            known.put(new BorderChange(before, outer), after);
+            // The same borders once more change nothing.
+            known.put(new BorderChange(after, outer), after);
+        }
+        cell.setCellStyle(workbook.getCellStyleAt(after));
+    }
+
+    private static Border orNone(Border border) {
+        return border == null || border.style() == null ? NO_BORDER : border;
     }
 
     void applyCellStyle(Cell cell, CellStyleSpec style) {
@@ -140,10 +171,14 @@ public class CellStyleManager {
     }
 
     private CellStyle getCellStyle(Workbook workbook, CellStyleSpec style) {
-        int index = cellStyles.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(style.resolved(),
+        int index = cellStyles.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(withColorsOf(workbook, style.resolved()),
             // POI returns the index as a short, but a workbook can have more styles than fit into a positive one.
             look -> Short.toUnsignedInt(createCellStyle(workbook, look).getIndex()));
         return workbook.getCellStyleAt(index);
+    }
+
+    private static CellStyleSpec withColorsOf(Workbook workbook, CellStyleSpec style) {
+        return workbook instanceof HSSFWorkbook ? style.in(((HSSFWorkbook) workbook).getCustomPalette()) : style;
     }
 
     private CellStyle createCellStyle(Workbook workbook, CellStyleSpec look) {
@@ -152,31 +187,39 @@ public class CellStyleManager {
         ifSet(look.wrappedText(), style::setWrapText);
         ifSet(look.numberFormat(), format -> style.setDataFormat(workbook.createDataFormat().getFormat(format)));
         ifSet(look.background(), background -> {
-            style.setFillForegroundColor(background.color().index);
+            // The other way round, POI adds a fill for the color without the pattern as well, and it searches all of them each time.
             style.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            background.color().apply(style::setFillForegroundColor, color -> ((XSSFCellStyle) style).setFillForegroundColor(color));
         });
         if (!look.font().equals(CellStyleSpec.Font.EMPTY)) {
             style.setFont(getFont(workbook, look.font()));
         }
-        Borders borders = look.borders();
-        applyBorder(borders.top(), style::setBorderTop, style::setTopBorderColor);
-        applyBorder(borders.bottom(), style::setBorderBottom, style::setBottomBorderColor);
-        applyBorder(borders.left(), style::setBorderLeft, style::setLeftBorderColor);
-        applyBorder(borders.right(), style::setBorderRight, style::setRightBorderColor);
+        applyBorders(style, look.borders());
         return style;
     }
 
-    private static void applyBorder(Border border, Consumer<BorderStyle> style, Consumer<Short> color) {
+    private static void applyBorders(CellStyle style, Borders borders) {
+        applyBorder(borders.top(), style::setBorderTop, style::setTopBorderColor,
+            color -> ((XSSFCellStyle) style).setTopBorderColor(color));
+        applyBorder(borders.bottom(), style::setBorderBottom, style::setBottomBorderColor,
+            color -> ((XSSFCellStyle) style).setBottomBorderColor(color));
+        applyBorder(borders.left(), style::setBorderLeft, style::setLeftBorderColor,
+            color -> ((XSSFCellStyle) style).setLeftBorderColor(color));
+        applyBorder(borders.right(), style::setBorderRight, style::setRightBorderColor,
+            color -> ((XSSFCellStyle) style).setRightBorderColor(color));
+    }
+
+    private static void applyBorder(Border border, Consumer<BorderStyle> style, Consumer<Short> color, Consumer<XSSFColor> rgbColor) {
         if (border != null) {
             ifSet(border.style(), style);
-            ifSet(border.color(), c -> color.accept(c.index));
+            ifSet(border.color(), c -> c.apply(color, rgbColor));
         }
     }
 
     private Font getFont(Workbook workbook, CellStyleSpec.Font look) {
         int index = fonts.computeIfAbsent(workbook, wb -> new HashMap<>()).computeIfAbsent(look, l -> {
             Font font = workbook.createFont();
-            ifSet(look.color(), color -> font.setColor(color.index));
+            ifSet(look.color(), color -> color.apply(font::setColor, rgb -> ((XSSFFont) font).setColor(rgb)));
             ifSet(look.size(), size -> font.setFontHeightInPoints(size.shortValue()));
             ifSet(look.bold(), font::setBold);
             ifSet(look.italic(), font::setItalic);

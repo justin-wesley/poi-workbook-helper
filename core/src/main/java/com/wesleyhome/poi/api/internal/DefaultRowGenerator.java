@@ -135,6 +135,11 @@ public class DefaultRowGenerator implements RowGenerator {
         return last;
     }
 
+    /** Returns the cell, or null if it was not created yet. */
+    DefaultCellGenerator existingCell(int columnNum) {
+        return cells.get(columnNum);
+    }
+
     /** Adds the columns in which this row has something to see, and those for which it sets the width. */
     void collectColumns(Set<Integer> withValue, Set<Integer> withWidth) {
         for (DefaultCellGenerator cell : cells.values()) {
@@ -149,7 +154,7 @@ public class DefaultRowGenerator implements RowGenerator {
         }
     }
 
-    void applyRow(Sheet sheet) {
+    Row applyRow(Sheet sheet) {
         Row row = sheet.createRow(this.rowNum);
         if (this.rowHeight != null) {
             row.setHeightInPoints(this.rowHeight);
@@ -162,6 +167,19 @@ public class DefaultRowGenerator implements RowGenerator {
                     throw new IllegalStateException(String.format("The merged cells on sheet '%s' that start at %s overlap others", sheet.getSheetName(), cell.cellAddress()));
                 }
                 cell.applyMerge(row);
+                lastMergedColumn = cell.columnNum() + cell.getCellsToMerge();
+            }
+        }
+        return row;
+    }
+
+    /** Takes the finished row into account for the widths of the columns. */
+    void measure(Row row, ColumnSizer columnSizer) {
+        int lastMergedColumn = -1;
+        for (DefaultCellGenerator cell : cells.values()) {
+            // A cell below merged ones does not show.
+            if (cell.columnNum() > lastMergedColumn) {
+                columnSizer.add(row.getCell(cell.columnNum()), cell.getCellsToMerge());
                 lastMergedColumn = cell.columnNum() + cell.getCellsToMerge();
             }
         }

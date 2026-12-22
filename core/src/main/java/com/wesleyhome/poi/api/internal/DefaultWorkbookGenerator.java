@@ -16,8 +16,10 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -35,6 +37,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     /** The cell where the open table was started, or null if no table is open. */
     private CellGenerator tableStart;
     private int tableCount;
+    /** By {@link SheetNames#toComparable}. */
+    private final Set<String> chosenTableNames = new HashSet<>();
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
         this.workbookType = workbookType;
@@ -174,8 +178,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         Workbook workbook = createNewWorkbook();
 
         try {
-            writtenSheets
-                .forEach(sheetGen -> sheetGen.applySheet(workbook));
+            WrittenTables tables = new WrittenTables(workbookType, writtenSheets);
+            writtenSheets.forEach(sheet -> sheet.applySheet(workbook, tables));
         } catch (Throwable e) {
             // Deletes the temporary files of a streamed workbook.
             try {
@@ -278,9 +282,26 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
         checkTableCanEndOn(cell.sheet());
-        ((DefaultSheetGenerator) cell.sheet()).addTable(Table.between(tableStart, cell, ++tableCount, tableConfiguration));
+        Table table = Table.between(tableStart, cell, tableCount + 1, tableConfiguration);
+        checkTableName(table.name());
+        ((DefaultSheetGenerator) cell.sheet()).addTable(table);
+        if (table.name() != null) {
+            chosenTableNames.add(SheetNames.toComparable(table.name()));
+        }
+        tableCount++;
         tableStart = null;
         return cell;
+    }
+
+    /** Refuses a name that no further table can have. Null stands for one without a chosen name. */
+    public void checkTableName(String name) {
+        if (name == null) {
+            return;
+        }
+        TableNameRules.check(name);
+        if (chosenTableNames.contains(SheetNames.toComparable(name))) {
+            throw new IllegalArgumentException(String.format("The workbook already has a table '%s', and Excel ignores case", name));
+        }
     }
 
     CellGenerator tableStart() {

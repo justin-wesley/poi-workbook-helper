@@ -2,6 +2,7 @@ package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -58,6 +59,33 @@ final class AnnotatedColumn<T> implements ColumnConfiguration<T> {
     @Override
     public ColumnType getColumnType() {
         return annotation.columnType();
+    }
+
+    boolean isWithoutAnnotation() {
+        return property.isWithoutAnnotation();
+    }
+
+    TotalsRowFunction getTotalFunction() {
+        return annotation.totalFunction();
+    }
+
+    /** Refuses a function that would ignore the values of this column, so that its total would be zero, or make no sense. */
+    void checkTotalFunction() {
+        TotalsRowFunction function = getTotalFunction();
+        // The type of what a formatter returns is not known.
+        ColumnType valueType = annotation.formatter() == IdentityFormatter.class ? property.expectedType() : ColumnType.DERIVED;
+        if (!canHave(function, getColumnType()) || getColumnType() != ColumnType.FORMULA && !canHave(function, valueType)) {
+            throw new IllegalArgumentException(String.format("Property '%s' cannot have the total %s: its values are %s",
+                property.name(), function, canHave(function, getColumnType()) ? valueType : getColumnType()));
+        }
+    }
+
+    private static boolean canHave(TotalsRowFunction function, ColumnType type) {
+        return switch (type) {
+            case TEXT, URL, BOOLEAN, ZIP -> function == TotalsRowFunction.COUNT;
+            case DATE, TIMESTAMP -> function != TotalsRowFunction.SUM;
+            default -> true;
+        };
     }
 
     @Override

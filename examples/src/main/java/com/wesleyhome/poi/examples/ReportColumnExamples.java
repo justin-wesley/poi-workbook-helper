@@ -4,6 +4,7 @@ import com.wesleyhome.poi.api.report.ColumnType;
 import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -167,6 +168,66 @@ final class ReportColumnExamples {
 
     @Report(sheetName = "Cities", title = "Largest cities", description = "Population, rounded")
     record City(@ReportColumn String name, @ReportColumn int population) {
+    }
+
+    /** The totals row is written below the records. Its label goes below the first column without a total. */
+    static ReportGenerator totals() {
+        return report(RegionSales.class, List.of(
+            new RegionSales("North", LocalDate.of(2026, 1, 5), 12, 1199.88, 0.21),
+            new RegionSales("South", LocalDate.of(2026, 1, 9), 7, 899.5, 0.18),
+            new RegionSales("West", LocalDate.of(2026, 1, 7), 21, 2310, 0.25)));
+    }
+
+    @Report(sheetName = "Sales by region", totalsLabel = "All regions")
+    record RegionSales(
+        @ReportColumn String region,
+        @ReportColumn(totalFunction = TotalsRowFunction.MAX) LocalDate lastOrder,
+        @ReportColumn(totalFunction = TotalsRowFunction.SUM) int orders,
+        @ReportColumn(columnType = ColumnType.ACCOUNTING, totalFunction = TotalsRowFunction.SUM) double amount,
+        @ReportColumn(totalFunction = TotalsRowFunction.AVERAGE) double margin
+    ) {
+    }
+
+    /**
+     * Formulas use the headers of the report, ignoring case, and other reports use the name of its table. A method can
+     * return the formula, so that no record has to hold it.
+     */
+    static ReportGenerator calculatedColumns() {
+        return report(PricedLine.class, List.of(
+            new PricedLine("Keyboard", 3, 79.5),
+            new PricedLine("Monitor", 2, 249)))
+            .applyReport(List.of(
+                new Figure("Total of all orders", "SUM(Orders[AMOUNT])"),
+                new Figure("Number of orders", "ROWS(Orders)")), Figure.class);
+    }
+
+    @Report(sheetName = "Order lines", tableName = "Orders")
+    record PricedLine(
+        @ReportColumn String product,
+        @ReportColumn(totalFunction = TotalsRowFunction.SUM) int quantity,
+        @ReportColumn double unitPrice
+    ) {
+        @ReportColumn(columnType = ColumnType.FORMULA, totalFunction = TotalsRowFunction.SUM)
+        String amount() {
+            return "[@QUANTITY]*[@[UNIT PRICE]]";
+        }
+    }
+
+    @Report(sheetName = "Figures")
+    record Figure(
+        @ReportColumn String figure,
+        @ReportColumn(columnType = ColumnType.FORMULA) String value
+    ) {
+    }
+
+    /** Without annotations, every component is a column and the sheet is called "Product Review". */
+    static ReportGenerator plainRecords() {
+        return report(ProductReview.class, List.of(
+            new ProductReview("Keyboard", 4.5, LocalDate.of(2026, 1, 5)),
+            new ProductReview("Monitor", 3.8, LocalDate.of(2026, 1, 9))));
+    }
+
+    record ProductReview(String product, double averageRating, LocalDate lastReviewed) {
     }
 
     private static <T> ReportGenerator report(Class<T> reportClass, List<T> rows) {

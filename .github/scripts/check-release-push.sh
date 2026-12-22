@@ -4,18 +4,18 @@
 # upload. Any git error fails it too: a lookup that can't be made doesn't count as a pass.
 #
 # The dry-run push proves the credentials (the deploy key in the release workflow) authenticate and
-# reach GitHub's push endpoint. It sends no ref updates, so GitHub never evaluates master's ruleset: a
+# reach GitHub's push endpoint. It sends no ref updates, so GitHub never evaluates main's ruleset: a
 # deploy key that has lost its bypass still passes.
 #
-# Usage: check-release-push.sh <tag>   (run in the release checkout of master)
+# Usage: check-release-push.sh <tag>   (run in the release checkout of main)
 set -euo pipefail
 
 TAG="${1:?tag is required}"
 
 checked_out="$(git rev-parse HEAD)"
-remote_main="$(git ls-remote origin refs/heads/master | cut -f1)"
+remote_main="$(git ls-remote origin refs/heads/main | cut -f1)"
 if [[ "${remote_main}" != "${checked_out}" ]]; then
-  echo "::error::master on GitHub is at ${remote_main}, not at the checked-out ${checked_out}. This run published nothing. If no earlier run published the version either, run the release again from master."
+  echo "::error::main on GitHub is at ${remote_main}, not at the checked-out ${checked_out}. This run published nothing. If no earlier run published the version either, run the release again from main."
   exit 1
 fi
 
@@ -33,7 +33,7 @@ case "${tag_lookup}" in
     ;;
 esac
 
-if ! git push --dry-run origin HEAD:refs/heads/master; then
-  echo "::error::The release can't push to master with these credentials. This run published nothing."
+if ! git push --dry-run origin HEAD:refs/heads/main; then
+  echo "::error::The release can't push to main with these credentials. This run published nothing."
   exit 1
 fi

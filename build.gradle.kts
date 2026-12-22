@@ -13,14 +13,14 @@ release {
     // A name rather than a path, so it runs in every project. Publishing builds the Javadoc.
     buildTasks = listOf("build")
     git {
-        requireBranch = "master"
+        requireBranch = "main"
     }
 }
 
 val publishRelease = ":poi-workbook-helper:publishAndReleaseToMavenCentral"
 
 // The upload to Maven Central runs when the release build finishes, and only if every task in it succeeded, so this
-// stops the release before anything is published. Running it last narrows the window in which master can move before
+// stops the release before anything is published. Running it last narrows the window in which main can move before
 // the release plugin pushes.
 val checkReleasePush = tasks.register<Exec>("checkReleasePush") {
     description = "Fails the release if its commits and tag could not be pushed."

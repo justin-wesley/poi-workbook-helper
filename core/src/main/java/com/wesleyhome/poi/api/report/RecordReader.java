@@ -1,12 +1,10 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
+import com.wesleyhome.poi.api.internal.TableHeaderRules;
 import org.apache.poi.ss.SpreadsheetVersion;
-import org.apache.poi.ss.formula.FormulaParser;
-import org.apache.poi.ss.formula.FormulaType;
-import org.apache.poi.xssf.usermodel.XSSFEvaluationWorkbook;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -26,8 +24,7 @@ final class RecordReader<T> {
     private final Collection<ColumnConfiguration<T>> columns;
     /** False if the report writes its cells itself, so that only it knows what they will hold. */
     private final boolean writtenByColumnType;
-    /** Only there to read formulas. Null until the first one. */
-    private XSSFEvaluationWorkbook formulaWorkbook;
+    private final FormulaRules formulaRules = new FormulaRules();
 
     RecordReader(Collection<ColumnConfiguration<T>> columns, boolean writtenByColumnType) {
         this.columns = columns;
@@ -62,6 +59,21 @@ final class RecordReader<T> {
         return rows;
     }
 
+    /** Refuses what no cell of the totals row can hold. */
+    void checkTotals(Collection<Total> totals) {
+        for (Total total : totals) {
+            String problem = null;
+            if (total.label() != null) {
+                problem = TableHeaderRules.problemOfLabel(total.label()).map(text -> "has a label that " + text).orElse(null);
+            } else if (total.formula() != null) {
+                problem = formulaRules.problemOf(total.formula());
+            }
+            if (problem != null) {
+                throw new IllegalArgumentException("The totals row of the report " + problem);
+            }
+        }
+    }
+
     static void checkHeading(String what, String text) {
         if (text != null && text.length() > MAX_TEXT_LENGTH) {
             throw new IllegalArgumentException("The " + what + " of the report " + tooLong(text.length()));
@@ -81,7 +93,7 @@ final class RecordReader<T> {
         }
         ColumnType columnType = AbstractReportConfiguration.getColumnType(column, value);
         if (columnType == ColumnType.FORMULA) {
-            return problemOfFormula(value.toString());
+            return formulaRules.problemOf(value.toString());
         }
         long length = textLength(columnType, value);
         return length > MAX_TEXT_LENGTH ? tooLong(length) : null;
@@ -116,24 +128,5 @@ final class RecordReader<T> {
 
     private static String tooLong(long length) {
         return String.format("has %d characters, but a cell can hold only %d", length, MAX_TEXT_LENGTH);
-    }
-
-    private String problemOfFormula(String formula) {
-        // Whether a table exists is only known when the workbook is created.
-        if (formula.contains("[")) {
-            return null;
-        }
-        if (formulaWorkbook == null) {
-            XSSFWorkbook workbook = new XSSFWorkbook();
-            workbook.createSheet();
-            formulaWorkbook = XSSFEvaluationWorkbook.create(workbook);
-        }
-        try {
-            FormulaParser.parse(formula.startsWith("=") ? formula.substring(1) : formula, formulaWorkbook, FormulaType.CELL, 0);
-            return null;
-        } catch (RuntimeException e) {
-            // Not only FormulaParseException: a string of more than 255 characters, for one, throws something else.
-            return String.format("has a formula that cannot be read: '%s'. %s", formula, e.getMessage());
-        }
     }
 }

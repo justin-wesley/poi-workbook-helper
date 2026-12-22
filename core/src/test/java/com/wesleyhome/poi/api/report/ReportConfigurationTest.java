@@ -6,7 +6,6 @@ import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -197,7 +196,9 @@ class ReportConfigurationTest {
         assertThat(text(sheet, "B3")).isEqualTo("o");
     }
 
-    record NotAReport(@ReportColumn String name) {
+    static class NotAReport {
+        @ReportColumn
+        String name;
     }
 
     @Test
@@ -272,15 +273,5 @@ class ReportConfigurationTest {
     void writesHeadersOfTrickyPropertyNames() {
         assertThat(headers(sheetOf(Tricky.class, new Tricky(1, 2, 3, 4))))
             .containsExactly("HOME URL", "FIRST NAME", "MAX VALUE", "ISO8601 DATE");
-    }
-
-    @Report
-    record WithTotals(@ReportColumn String name, @ReportColumn(totalFunction = TotalsRowFunction.SUM) int count) {
-    }
-
-    @Test
-    void passesOnTheTotalFunctions() {
-        assertThat(new AnnotatedReportConfiguration<>(WithTotals.class).getTableConfiguration().getTotalRowFunctions())
-            .containsExactly(TotalsRowFunction.NONE, TotalsRowFunction.SUM);
     }
 }

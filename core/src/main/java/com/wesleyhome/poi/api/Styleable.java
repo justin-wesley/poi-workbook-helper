@@ -51,11 +51,17 @@ public interface Styleable<T extends Styleable<T>> {
     /** Fills the cell with a color. */
     T withBackgroundColor(IndexedColors color);
 
+    /** Fills the cell with a color. */
+    T withBackgroundColor(RgbColor color);
+
     /** Removes the background color, whatever an earlier style says. */
     T withNoBackgroundColor();
 
     /** Sets the color of the text. */
     T withFontColor(IndexedColors color);
+
+    /** Sets the color of the text. */
+    T withFontColor(RgbColor color);
 
     /**
      * Sets the height of the text in points, from 1 to 409. Excel uses 11 by default.
@@ -85,15 +91,30 @@ public interface Styleable<T extends Styleable<T>> {
     /** Draws the same line on all four sides. */
     T withAllBorders(BorderStyle borderStyle, IndexedColors color);
 
+    /** Draws the same line on all four sides. */
+    T withAllBorders(BorderStyle borderStyle, RgbColor color);
+
     /** Draws a line above the cell. */
     T withTopBorder(BorderStyle borderStyle, IndexedColors color);
+
+    /** Draws a line above the cell. */
+    T withTopBorder(BorderStyle borderStyle, RgbColor color);
 
     /** Draws a line below the cell. */
     T withBottomBorder(BorderStyle borderStyle, IndexedColors color);
 
+    /** Draws a line below the cell. */
+    T withBottomBorder(BorderStyle borderStyle, RgbColor color);
+
     /** Draws a line on the left of the cell. */
     T withLeftBorder(BorderStyle borderStyle, IndexedColors color);
 
+    /** Draws a line on the left of the cell. */
+    T withLeftBorder(BorderStyle borderStyle, RgbColor color);
+
     /** Draws a line on the right of the cell. */
     T withRightBorder(BorderStyle borderStyle, IndexedColors color);
+
+    /** Draws a line on the right of the cell. */
+    T withRightBorder(BorderStyle borderStyle, RgbColor color);
 }

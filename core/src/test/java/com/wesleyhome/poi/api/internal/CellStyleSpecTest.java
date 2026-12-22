@@ -14,8 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CellStyleSpecTest {
 
-    private static final CellStyleSpec RED = everything(HorizontalAlignment.LEFT, true, "0", IndexedColors.RED, 10, BorderStyle.THIN);
-    private static final CellStyleSpec BLUE = everything(HorizontalAlignment.RIGHT, false, "0.00", IndexedColors.BLUE, 20, BorderStyle.THICK);
+    private static final CellStyleSpec RED = everything(HorizontalAlignment.LEFT, true, "0", StyleColor.of(IndexedColors.RED), 10, BorderStyle.THIN);
+    private static final CellStyleSpec BLUE = everything(HorizontalAlignment.RIGHT, false, "0.00", StyleColor.of(IndexedColors.BLUE), 20, BorderStyle.THICK);
 
     @Test
     void takesEverythingThatTheUpperStyleSays() {
@@ -33,10 +33,10 @@ class CellStyleSpecTest {
     @Test
     void mergesTheStyleAndTheColorOfABorderSeparately() {
         CellStyleSpec thin = EMPTY.withBorders(Borders.EMPTY.withTop(new Border(BorderStyle.THIN, null)));
-        CellStyleSpec red = EMPTY.withBorders(Borders.EMPTY.withTop(new Border(null, IndexedColors.RED)));
+        CellStyleSpec red = EMPTY.withBorders(Borders.EMPTY.withTop(new Border(null, StyleColor.of(IndexedColors.RED))));
 
         assertThat(thin.merge(red)).isEqualTo(red.merge(thin))
-            .isEqualTo(EMPTY.withBorders(Borders.EMPTY.withTop(new Border(BorderStyle.THIN, IndexedColors.RED))));
+            .isEqualTo(EMPTY.withBorders(Borders.EMPTY.withTop(new Border(BorderStyle.THIN, StyleColor.of(IndexedColors.RED)))));
     }
 
     @Test
@@ -47,7 +47,7 @@ class CellStyleSpecTest {
         assertThat(RED.resolved()).isEqualTo(RED);
     }
 
-    private static CellStyleSpec everything(HorizontalAlignment alignment, boolean on, String format, IndexedColors color,
+    private static CellStyleSpec everything(HorizontalAlignment alignment, boolean on, String format, StyleColor color,
                                             int size, BorderStyle borderStyle) {
         Border border = new Border(borderStyle, color);
         return new CellStyleSpec(alignment, on, format, new Background(color), new Font(color, size, on, on, on),

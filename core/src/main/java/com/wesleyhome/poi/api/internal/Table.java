@@ -8,17 +8,29 @@ import org.apache.poi.ss.util.CellRangeAddress;
  * A finished table of a sheet.
  *
  * @param number counts the tables of the workbook in the order in which they were added
+ * @param name   the name that was chosen for it, or null
+ * @param range  the header and the data
+ * @param totals the row below that, or null if there is none
  */
-record Table(int number, CellRangeAddress range, TableConfiguration configuration) {
+record Table(int number, String name, CellRangeAddress range, TableConfiguration configuration, TotalsRow totals) {
 
     /** The table with these two cells as opposite corners. */
     static Table between(CellGenerator start, CellGenerator end, int number, TableConfiguration configuration) {
         CellRangeAddress range = new CellRangeAddress(Math.min(start.rowNum(), end.rowNum()), Math.max(start.rowNum(), end.rowNum()),
             Math.min(start.columnNum(), end.columnNum()), Math.max(start.columnNum(), end.columnNum()));
-        return new Table(number, range, configuration);
+        return new Table(number, configuration.getTableName(), range, configuration, null);
     }
 
-    String name() {
-        return "Table" + number;
+    Table withTotals(TotalsRow totals) {
+        return new Table(number, name, range, configuration, totals);
+    }
+
+    CellRangeAddress rangeWithTotals() {
+        return totals == null ? range
+            : new CellRangeAddress(range.getFirstRow(), totals.rowNum(), range.getFirstColumn(), range.getLastColumn());
+    }
+
+    boolean hasData(int rowNum) {
+        return rowNum > range.getFirstRow() && rowNum <= range.getLastRow();
     }
 }

@@ -3,7 +3,7 @@ name: Build Gradle project
 on:
   push:
     branches:
-      - 'master'
+      - 'main'
 
 permissions:
   contents: read

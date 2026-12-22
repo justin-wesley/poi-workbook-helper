@@ -110,6 +110,23 @@ public interface WorkbookCreator {
     }
 
     /**
+     * Ends the open table like {@link #endTable(TableConfiguration)}, with these colors, and with a totals row below this
+     * cell. The headers must have been written before. The next row that is created goes below the totals row, whose cells
+     * can be reached by their address, for example to style them. File formats without tables get the row as well.
+     *
+     * <p>The file has the values of the functions, unless they depend on formulas. These show as 0 or nothing until a
+     * program such as Excel calculates them. Creating the workbook fails if the totals row was overwritten, but only with
+     * {@link WorkbookType#EXCEL_OPEN}.
+     *
+     * @throws IllegalArgumentException if the table has no such column, no row below its header or no room for its totals,
+     *                                  or if Excel could not open a file with one of the labels
+     * @throws IllegalStateException if there are values already where the totals row goes
+     */
+    default CellGenerator endTable(TableStyle tableStyle, TableTotals totals) {
+        return endTable(new DefaultTableConfiguration(tableStyle, totals));
+    }
+
+    /**
      * Goes to the cell with a name like "B3", and creates it if necessary.
      *
      * @throws IllegalArgumentException if this is not the name of a cell between A1 and XFD1048576

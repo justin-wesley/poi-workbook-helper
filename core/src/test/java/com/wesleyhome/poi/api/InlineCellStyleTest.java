@@ -221,7 +221,7 @@ class InlineCellStyleTest {
 
     /** Calls the method with arguments that show. */
     private static Object callOn(Object target, Method method) throws ReflectiveOperationException {
-        Map<Class<?>, Object> arguments = Map.of(IndexedColors.class, IndexedColors.RED, BorderStyle.class, BorderStyle.THIN,
+        Map<Class<?>, Object> arguments = Map.of(IndexedColors.class, IndexedColors.RED, RgbColor.class, RgbColor.of(0x1F4E79), BorderStyle.class, BorderStyle.THIN,
             HorizontalAlignment.class, HorizontalAlignment.CENTER, int.class, 20);
         return method.invoke(target, Stream.of(method.getParameterTypes()).map(arguments::get).toArray());
     }

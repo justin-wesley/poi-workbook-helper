@@ -3,7 +3,10 @@ package com.wesleyhome.poi.api.report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 
 import java.beans.Introspector;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.*;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -20,8 +23,22 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
     private static final Pattern WORD_BREAK = Pattern.compile(
         "_+|(?<=[^\\p{Lu}\\p{Lt}_])(?=" + CAPITAL + ")|(?<=" + CAPITAL + ")(?=" + CAPITAL + "\\p{Ll})(?!" + CAPITAL + "s(?!\\p{Ll}))");
 
+    @ReportColumn
+    private static final Object UNANNOTATED = null;
+    private static final ReportColumn DEFAULTS = defaults();
+
+    private static ReportColumn defaults() {
+        try {
+            return AnnotatedProperty.class.getDeclaredField("UNANNOTATED").getAnnotation(ReportColumn.class);
+        } catch (NoSuchFieldException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /**
-     * One property per name, fields before methods and inherited members before the class's own. Fields are in
+     * The annotated properties of the class, or all components of a record without any.
+     *
+     * <p>One property per name, fields before methods and inherited members before the class's own. Fields are in
      * declaration order, but the JVM lists methods in no fixed order, so those are sorted by property name.
      * A subclass member replaces the inherited one, and a field wins over its getter.
      */
@@ -42,7 +59,21 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
         }
         List<AnnotatedProperty> properties = new ArrayList<>(fields.values());
         properties.addAll(methods.values());
-        return properties;
+        return properties.isEmpty() && reportClass.isRecord() ? componentsOf(reportClass) : properties;
+    }
+
+    private static List<AnnotatedProperty> componentsOf(Class<?> recordClass) {
+        return Stream.of(recordClass.getRecordComponents())
+            .map(component -> {
+                component.getAccessor().setAccessible(true);
+                return new AnnotatedProperty(component.getName(), DEFAULTS, component.getAccessor());
+            })
+            .collect(Collectors.toList());
+    }
+
+    /** Whether this is a component of a record without any annotated members. */
+    boolean isWithoutAnnotation() {
+        return annotation == DEFAULTS;
     }
 
     private static AnnotatedProperty of(String name, AccessibleObject member) {
@@ -97,14 +128,31 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
         }
     }
 
+    /** The type of column that suits every value, or DERIVED if the values can be of any type. */
+    ColumnType expectedType() {
+        Class<?> declared = member instanceof Field ? ((Field) member).getType() : ((Method) member).getReturnType();
+        Class<?> type = MethodType.methodType(declared).wrap().returnType();
+        if (type.isInterface() || type == Object.class) {
+            return ColumnType.DERIVED;
+        }
+        if (Number.class.isAssignableFrom(type)) {
+            return ColumnType.DECIMAL;
+        }
+        return type == LocalDate.class || type == LocalDateTime.class || Date.class.isAssignableFrom(type) ? ColumnType.DATE : ColumnType.TEXT;
+    }
+
     /**
      * The words of the name in capitals: "firstName" becomes "FIRST NAME", "homeURL" becomes "HOME URL", "URLPath" becomes
      * "URL PATH" and "MAX_VALUE" becomes "MAX VALUE".
      */
     String defaultHeader() {
+        return splitIntoWords(name).toUpperCase(Locale.ROOT);
+    }
+
+    /** Puts spaces between the words of a Java name, as in "Order Line" for "OrderLine". */
+    static String splitIntoWords(String name) {
         return WORD_BREAK.splitAsStream(name)
             .filter(word -> !word.isEmpty())
-            .map(word -> word.toUpperCase(Locale.ROOT))
             .collect(Collectors.joining(" "));
     }
 }

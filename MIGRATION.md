@@ -69,11 +69,18 @@ Most calls compile unchanged. These do not:
   cell.endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
   ```
 
-- **Moved out of the `internal` package**, to `com.wesleyhome.poi.api`:
+- **The totals functions of a table are written.** In 1.6, a list of functions in `DefaultTableConfiguration` had no
+  effect. In 2.0 it adds a totals row below the table, so the next row is one further down, and it throws if there is
+  something below the table already or if there are more functions than columns. Leave the list out for no totals row.
+- **`null` as a color** is ambiguous, because colors can also be an `RgbColor`. Leave the call out if it did nothing, or
+  write for example `withTopBorder(BorderStyle.THIN, (IndexedColors) null)` for a line in the default color.
+
+- **Moved to `com.wesleyhome.poi.api`**, out of the `internal` package unless another one is named:
 
   | 1.6.4 | 2.0 |
   | --- | --- |
   | `TableConfiguration`, `DefaultTableConfiguration` | the same names |
+  | `TotalsRowFunction`, from `com.wesleyhome.poi.api.report.annotations` | the same name |
   | `Hyperlink` with `getUrl()` and `getLinkText()` | the record `Link` with `address()` and `text()` |
   | `DefaultWorkbookGenerator.BuiltinStyles` | `BuiltInStyles`, where `alignName` is `alignment` |
 
@@ -106,8 +113,9 @@ Most calls compile unchanged. These do not:
   `getReportDescriptionDetail` and `getTableConfiguration`, which are public, instead.
 - **`hasReportDescriptionDetails()` is gone.** Return null from `getReportDescriptionDetail()` for a report without a
   description.
-- **`TotalsRowFunction` constants have no prefix**: `F_SUM` is `SUM`. `getFunctionEnum()` is gone. As before,
-  `totalFunction` has no effect.
+- **`TotalsRowFunction` constants have no prefix**: `F_SUM` is `SUM`. `getFunctionEnum()` is gone.
+- **`getTotalRowFunctions()` of `TableConfiguration` is gone.** It had no effect. Return the totals of a table from
+  `getTotals()`, such as `TableTotals.of(functions)` for a function per column.
 - **`createReportTitleStyle()` of `DefaultReportStyler` is gone.** Override `createStyles` instead.
 - **After `super.createStyles(styler)` of `DefaultReportStyler`, the styler holds no styling.** In 1.6 it held the
   title's, and `styler.withBackgroundColor(YELLOW).as("DATE")` had no effect. Now it replaces `DATE`, with its format,
@@ -169,11 +177,11 @@ These throw in `applyReport(...)`, before anything of the report is written.
   unless it is marked as raw. See [Links](#links).
 - **A text of more than 32,767 characters.** `create()` used to throw for these, without naming the property and the
   record.
-- **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Those with a `[` are only checked by
-  `createWorkbook()`, because the table that they refer to may be added later. It has to be on an earlier sheet: POI cannot
-  read a reference to the report's own table, or to another one on the same or a later sheet.
+- **A formula that cannot be read** in a `FORMULA` column. 1.6 wrote its text. Names, and formulas with a `[`, are only
+  checked by `createWorkbook()`, because the table that they refer to may be added later.
 - **A title or description style that does not exist** in the report. See [Named styles](#named-styles-belong-to-one-workbook).
 - **More records than there are rows** below the header in Excel, which has 1,048,576.
+- **A `totalFunction` that needs numbers on a column of texts, links, booleans or ZIP codes**, and `SUM` on dates.
 
 A report that overrides `applyStyleAndValueToCell` may write something else than the column holds, so its texts and
 formulas are only checked by `createWorkbook()`.
@@ -194,6 +202,12 @@ cell.withFormula("A1*10%");
 // With arguments nothing changes.
 cell.withFormula("A%d*10%%", 1);
 ```
+
+### Totals rows
+
+**`totalFunction` works.** 1.6 ignored it. Now the table has a totals row below the records, with "Total" in the first
+column without a function. Remove `totalFunction` if you do not want that row, or set the text with
+`@Report(totalsLabel = "Sum")`.
 
 ### Report columns
 

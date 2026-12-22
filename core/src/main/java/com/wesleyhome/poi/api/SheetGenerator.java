@@ -58,6 +58,14 @@ public interface SheetGenerator extends WorkbookCreator {
      */
     SheetGenerator autosize();
 
+    /**
+     * Colors the rows or columns of a range such as "A2:D20" in turn. A table has the colors of its {@link TableStyle}, and
+     * does not need this.
+     *
+     * @throws IllegalArgumentException if this is not a range of the sheet, or if it has nothing but header rows
+     */
+    SheetGenerator withBanding(String range, Banding banding);
+
     /** Hides a column, counted from 0. */
     SheetGenerator hide(int columnNum);
 }

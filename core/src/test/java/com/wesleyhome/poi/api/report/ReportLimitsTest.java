@@ -1,10 +1,15 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellGenerator;
+import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.TableConfiguration;
+import com.wesleyhome.poi.api.TableStyle;
+import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.report.CodedColumn.CodedReport;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
 import com.wesleyhome.test.jupiter.annotations.number.IntSource;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
@@ -96,7 +101,7 @@ class ReportLimitsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"SUM(1", "1+", "UNKNOWN_NAME+1", ""})
+    @ValueSource(strings = {"SUM(1", "1+", "UNKNOWN_NAME+", "SUM(UNKNOWN_NAME", ""})
     void namesTheRecordWithAFormulaThatCannotBeRead(String formula) {
         assertThatThrownBy(() -> apply(Formula.class, List.of(new Formula("1+1"), new Formula(formula))))
             .isInstanceOf(IllegalArgumentException.class)
@@ -284,6 +289,32 @@ class ReportLimitsTest {
             assertThat(recordsReadBeforeFailing(generator)).isZero();
         }
         assertThat(generate(generator).getSheetAt(0).getTables()).hasSize(1);
+    }
+
+    @GeneratedParametersTest
+    void leavesARowForTheTotals(boolean empty) {
+        List<String> records = empty ? List.of() : List.of("a");
+
+        assertThat(generate(endingAtRow(1_048_572).applyReport(records, totaled())).getSheetAt(0).getTables())
+            .extracting(ReportSheets::area).contains("A1048574:A1048576");
+        assertThatThrownBy(() -> endingAtRow(1_048_573).applyReport(records, totaled()))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("starts too low");
+        assertThat(recordsReadBeforeFailing(endingAtRow(1_048_572), totaled())).isEqualTo(2);
+    }
+
+    @Test
+    void countsTheTotalsRowOfTheReportAbove() {
+        assertThat(recordsReadBeforeFailing(endingAtRow(1_048_569).applyReport(List.of("a"), totaled()))).isEqualTo(2);
+        assertThat(recordsReadBeforeFailing(endingAtRow(1_048_570).applyReport(List.of("a"), totaled()))).isZero();
+    }
+
+    private static ReportConfiguration<String> totaled() {
+        return new CodedReport(new CodedColumn("A", "one", ColumnType.INTEGER, record -> 1)) {
+            @Override
+            public TableConfiguration getTableConfiguration() {
+                return new DefaultTableConfiguration(TableStyle.TABLE_STYLE_LIGHT_1, TableTotals.NONE.with("one", TotalsRowFunction.SUM));
+            }
+        };
     }
 
     /** A generator whose sheet is used up to the given row, without the time it takes to fill it. */
