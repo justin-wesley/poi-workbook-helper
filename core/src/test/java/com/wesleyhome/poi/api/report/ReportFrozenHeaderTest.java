@@ -79,7 +79,8 @@ class ReportFrozenHeaderTest {
         ReportGenerator generator = ReportGenerator.createReport(List.of(new Plain(1)), Plain.class);
 
         assertThatIllegalArgumentException().isThrownBy(() -> generator.applyReport(List.of(new Frozen(1)), Frozen.class))
-            .withMessage("The header of the report on sheet 'Orders' cannot be frozen, because another report is above it. Write it first, or to another sheet");
+            .withMessage("The header of the report on sheet 'Orders' cannot be frozen, because there are rows above the report. "
+                + "Write it first or to another sheet, or freeze the rows of the sheet with withFrozenRows");
         assertThat(generate(generator).getSheetAt(0).getTables()).hasSize(1);
     }
 }

@@ -170,6 +170,12 @@ A `description` in `@Report` adds a smaller line below the title. `totalFunction
 `@ReportColumn` too. To put several reports into one workbook, call `applyReport` for each of the others before
 `writeTo`.
 
+`ReportGenerator.into(workbook).applyReport(orders, Order.class)` adds a report to a `WorkbookGenerator` that also has sheets
+of your own. If it already has a sheet with the name of the report, the report starts below what is there. Afterwards,
+`workbook.nextRow()` goes to the row below the report. A report can use the named styles of the workbook, and formulas can
+refer to the tables and sheets of both. `nextToOtherSheets` in
+[`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java) shows it.
+
 ## File formats
 
 | `WorkbookType` | File | Notes |
@@ -178,7 +184,7 @@ A `description` in `@Report` adds a smaller line below the title. `totalFunction
 | `EXCEL_STREAM` | `.xlsx` | POI keeps only the latest rows in memory. Tables are left out. |
 | `EXCEL_BIN` | `.xls` | The format of Excel 97 to 2003. Tables are left out. |
 
-The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotated reports always use `EXCEL_OPEN`.
+The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports need `EXCEL_OPEN`.
 
 ## Good to know
 
@@ -212,8 +218,8 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - **Ranges without a table can have stripes.** `withBanding("A1:D20", Banding.rows(color).skippingHeaderRows(1))` colors
   every other row, also after sorting in Excel. It works in all file formats.
 - **Rows and columns can stay in view.** `sheet.withFrozenRows(1).withFrozenColumns(1)` freezes the top row and the first
-  column. `@Report(freezeHeader = true)` does it for the header of a report and what is above it. That report must be the
-  first one on its sheet.
+  column. `@Report(freezeHeader = true)` does it for the header of a report and what is above it. Nothing can be
+  above that report on its sheet.
 - **Cells can accept only certain values.** `sheet.withValidation("B2:B100", Validation.list("Open", "Closed"))` offers a list.
   Numbers, dates, the length of a text and formulas can be checked too. Excel checks what a user types, not what is written
   or pasted.
@@ -239,7 +245,7 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Annotat
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
-- [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, and several reports on one or more sheets.
+- [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, several reports on one or more sheets, and reports next to other sheets.
 
 ## Building
 

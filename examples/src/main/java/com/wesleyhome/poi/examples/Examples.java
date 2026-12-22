@@ -73,6 +73,7 @@ public final class Examples {
         save(ReportLayoutExamples.oneSheet(), directory.resolve("reports-on-one-sheet.xlsx"));
         save(ReportLayoutExamples.severalSheets(), directory.resolve("reports-on-several-sheets.xlsx"));
         save(ReportLayoutExamples.severalClasses(), directory.resolve("reports-of-several-classes.xlsx"));
+        save(ReportLayoutExamples.nextToOtherSheets(), directory.resolve("report-next-to-other-sheets.xlsx"));
         save(ReportLayoutExamples.emptyReport(), directory.resolve("report-empty.xlsx"));
     }
 
