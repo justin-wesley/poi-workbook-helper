@@ -46,6 +46,7 @@ public final class Examples {
         save(ReportColumnExamples.columnTypes(), directory.resolve("report-column-types.xlsx"));
         save(ReportColumnExamples.formatter(), directory.resolve("report-formatter.xlsx"));
         save(ReportColumnExamples.links(), directory.resolve("report-links.xlsx"));
+        save(ReportColumnExamples.linkEscaping(), directory.resolve("report-link-escaping.xlsx"));
         save(ReportColumnExamples.columnPlacement(), directory.resolve("report-column-placement.xlsx"));
         save(ReportColumnExamples.getters(), directory.resolve("report-getters.xlsx"));
         save(ReportColumnExamples.computedColumns(), directory.resolve("report-computed-columns.xlsx"));
