@@ -1,7 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

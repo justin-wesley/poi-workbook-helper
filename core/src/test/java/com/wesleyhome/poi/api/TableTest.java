@@ -1,7 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFSheet;

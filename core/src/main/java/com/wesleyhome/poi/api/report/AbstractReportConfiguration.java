@@ -2,8 +2,8 @@ package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.CellStyler;
-import com.wesleyhome.poi.api.internal.Hyperlink;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
+import com.wesleyhome.poi.api.Link;
+import com.wesleyhome.poi.api.TableConfiguration;
 
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -178,7 +178,7 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
         if (ColumnType.FORMULA.equals(columnType) && transformedValue != null) {
             return cg.withFormula(transformedValue.toString());
         }
-        if (ColumnType.TEXT.equals(columnType) && transformedValue != null && !(transformedValue instanceof Hyperlink)) {
+        if (ColumnType.TEXT.equals(columnType) && transformedValue != null && !(transformedValue instanceof Link)) {
             return cg.havingValue(ValueText.of(transformedValue));
         }
         return cg
@@ -212,7 +212,7 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
             return ColumnType.DECIMAL;
         } else if (value instanceof Boolean) {
             return ColumnType.BOOLEAN;
-        } else if (value instanceof Hyperlink) {
+        } else if (value instanceof Link) {
             return ColumnType.URL;
         }
         return ColumnType.TEXT;

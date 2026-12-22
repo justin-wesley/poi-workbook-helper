@@ -1,6 +1,6 @@
 package com.wesleyhome.poi.api.report;
 
-import com.wesleyhome.poi.api.internal.Hyperlink;
+import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.CellType;
@@ -42,10 +42,10 @@ class ReportFormatterTest {
         }
     }
 
-    static class Search implements Function<String, Hyperlink> {
+    static class Search implements Function<String, Link> {
         @Override
-        public Hyperlink apply(String value) {
-            return new Hyperlink("https://example.com/" + value, "Find " + value);
+        public Link apply(String value) {
+            return new Link("https://example.com/" + value, "Find " + value);
         }
     }
 

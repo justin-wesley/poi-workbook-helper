@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.Hyperlink;
 import org.apache.poi.ss.usermodel.Cell;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -77,7 +76,7 @@ class LinkAddressTest {
 
     private static Cell write(WorkbookType type, String address) {
         SheetGenerator generator = WorkbookGenerator.createSheet(type, "Links");
-        generator.cell("B3").havingValue(new Hyperlink(address, "link"));
+        generator.cell("B3").havingValue(new Link(address, "link"));
         return saveAndReopen(generator.createWorkbook()).getSheet("Links").getRow(2).getCell(1);
     }
 }

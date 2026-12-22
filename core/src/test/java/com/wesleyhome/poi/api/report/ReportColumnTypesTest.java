@@ -2,7 +2,7 @@ package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.internal.Hyperlink;
+import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
@@ -98,7 +98,7 @@ class ReportColumnTypesTest {
         entry(ColumnType.DECIMAL, 1.5),
         entry(ColumnType.CURRENCY, 1.5),
         entry(ColumnType.ACCOUNTING, 1.5),
-        entry(ColumnType.URL, new Hyperlink("https://example.com", "link")),
+        entry(ColumnType.URL, new Link("https://example.com", "link")),
         entry(ColumnType.DATE, MOMENT.toLocalDate()),
         entry(ColumnType.TIMESTAMP, MOMENT),
         entry(ColumnType.FRACTION, 1.5),
@@ -181,7 +181,7 @@ class ReportColumnTypesTest {
 
     @Test
     void keepsAHyperlinkInATextColumn() {
-        XSSFSheet sheet = sheetOf(Text.class, new Text(new Hyperlink("https://example.com", "A")));
+        XSSFSheet sheet = sheetOf(Text.class, new Text(new Link("https://example.com", "A")));
 
         assertThat(text(sheet, "A4")).isEqualTo("A");
         assertThat(cell(sheet, "A4").getHyperlink().getAddress()).isEqualTo("https://example.com");
@@ -244,7 +244,7 @@ class ReportColumnTypesTest {
 
     @Test
     void stylesDerivedHyperlinksAsLinks() {
-        XSSFSheet sheet = sheetOf(Derived.class, new Derived(new Hyperlink("https://example.com/a", "A")));
+        XSSFSheet sheet = sheetOf(Derived.class, new Derived(new Link("https://example.com/a", "A")));
 
         assertThat(cell(sheet, "A4").getHyperlink().getAddress()).isEqualTo("https://example.com/a");
         assertThat(text(sheet, "A4")).isEqualTo("A");

@@ -2,7 +2,7 @@ package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.CellStyler;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
+import com.wesleyhome.poi.api.TableConfiguration;
 
 import java.util.List;
 import java.util.Map;

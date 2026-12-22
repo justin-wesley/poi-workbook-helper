@@ -184,7 +184,7 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
             return DATE;
         } else if (cellValue instanceof Boolean) {
             return BOOLEAN;
-        } else if (cellValue instanceof Hyperlink) {
+        } else if (cellValue instanceof Link) {
             return URL;
         }
         return GeneratorCellType.STRING;
@@ -465,9 +465,9 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
     }
 
     private void applyHyperlink(Cell cell) {
-        Hyperlink value = (Hyperlink) cellValue;
-        cell.setCellValue(value.getLinkText());
-        String address = value.getUrl();
+        Link value = (Link) cellValue;
+        cell.setCellValue(value.text());
+        String address = value.address();
         if (address == null || address.isEmpty() || !((DefaultSheetGenerator) sheet()).addHyperlink()) {
             return;
         }

@@ -1,7 +1,7 @@
 package com.wesleyhome.poi.api.report;
 
 import com.google.common.base.CaseFormat;
-import com.wesleyhome.poi.api.internal.Hyperlink;
+import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.WordUtils;
@@ -78,12 +78,12 @@ public abstract class AbstractAnnotatedColumnConfiguration<T, M extends Member &
             return null;
         }
         String url = getUrl(value, formattedValue, linkText);
-        return StringUtils.isEmpty(url) ? linkText : new Hyperlink(url, linkText);
+        return StringUtils.isEmpty(url) ? linkText : new Link(url, linkText);
     }
 
     private String getUrl(T value, Object formattedValue, String linkText) {
         if (isNull(reportColumn.urlFormattingText())) {
-            return formattedValue instanceof Hyperlink ? ((Hyperlink) formattedValue).getUrl() : linkText;
+            return formattedValue instanceof Link ? ((Link) formattedValue).address() : linkText;
         }
         return REFERENCE.matcher(reportColumn.urlFormattingText()).replaceAll(reference -> {
             String propertyName = reference.group(2);

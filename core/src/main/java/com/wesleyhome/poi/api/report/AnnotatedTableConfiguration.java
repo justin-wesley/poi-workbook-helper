@@ -1,7 +1,7 @@
 package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.TableStyle;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
+import com.wesleyhome.poi.api.TableConfiguration;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;

@@ -1,6 +1,5 @@
 package com.wesleyhome.poi.api;
 
-import com.wesleyhome.poi.api.internal.Hyperlink;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.util.DefaultTempFileCreationStrategy;
 import org.apache.poi.util.TempFile;
@@ -35,7 +34,7 @@ class FailedWorkbookTest {
     @ValueSource(strings = {"http://x/a|b", "http://x/{a}", "C:\\My Docs\\a.txt"})
     void namesTheCellWithAnInvalidLink(String address) {
         SheetGenerator generator = WorkbookGenerator.createSheet("Report");
-        generator.cell("B3").havingValue(new Hyperlink(address, "link"));
+        generator.cell("B3").havingValue(new Link(address, "link"));
 
         assertThatIllegalArgumentException().isThrownBy(generator::createWorkbook)
             .withMessageContaining("Report").withMessageContaining("B3").withMessageContaining(address);

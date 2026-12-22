@@ -1,7 +1,7 @@
 package com.wesleyhome.poi.api.creator;
 
 import com.wesleyhome.poi.api.*;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
+import com.wesleyhome.poi.api.TableConfiguration;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.CellRangeAddress;

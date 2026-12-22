@@ -1,6 +1,6 @@
 package com.wesleyhome.poi.api.report;
 
-import com.wesleyhome.poi.api.internal.Hyperlink;
+import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.apache.poi.ss.usermodel.CellType;
@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ReportLinksTest {
 
     @Report(sheetName = "Links")
-    record Link(
+    record SearchLink(
         @ReportColumn(columnType = ColumnType.URL) String site,
         @ReportColumn(columnType = ColumnType.URL,
             urlFormattingText = "https://example.com/${section}/" + ReportColumn.THIS + "?again=${page}") String page,
@@ -31,7 +31,7 @@ class ReportLinksTest {
 
     @Test
     void usesTheValueAsAddressAndTextByDefault() {
-        XSSFSheet sheet = sheetOf(Link.class, new Link("https://example.com", "p", "s"));
+        XSSFSheet sheet = sheetOf(SearchLink.class, new SearchLink("https://example.com", "p", "s"));
 
         assertThat(text(sheet, "A4")).isEqualTo("https://example.com");
         assertThat(cell(sheet, "A4").getHyperlink().getAddress()).isEqualTo("https://example.com");
@@ -39,7 +39,7 @@ class ReportLinksTest {
 
     @Test
     void fillsInTheColumnItselfAndOtherColumns() {
-        XSSFSheet sheet = sheetOf(Link.class, new Link("x", "p$1", "s"));
+        XSSFSheet sheet = sheetOf(SearchLink.class, new SearchLink("x", "p$1", "s"));
 
         assertThat(text(sheet, "B4")).isEqualTo("p$1");
         assertThat(cell(sheet, "B4").getHyperlink().getAddress()).isEqualTo("https://example.com/s/p%241?again=p%241");
@@ -47,7 +47,7 @@ class ReportLinksTest {
 
     @Test
     void writesANullLinkAsABlankCell() {
-        XSSFSheet sheet = sheetOf(Link.class, new Link(null, null, "s"));
+        XSSFSheet sheet = sheetOf(SearchLink.class, new SearchLink(null, null, "s"));
 
         assertThat(cell(sheet, "A4").getCellType()).isEqualTo(CellType.BLANK);
         assertThat(cell(sheet, "B4").getCellType()).isEqualTo(CellType.BLANK);
@@ -56,7 +56,7 @@ class ReportLinksTest {
 
     @Test
     void writesAnEmptyLinkAsABlankCell() {
-        XSSFSheet sheet = sheetOf(Link.class, new Link("", "", "s"));
+        XSSFSheet sheet = sheetOf(SearchLink.class, new SearchLink("", "", "s"));
 
         assertThat(cell(sheet, "A4").getCellType()).isEqualTo(CellType.BLANK);
         assertThat(cell(sheet, "B4").getCellType()).isEqualTo(CellType.BLANK);
@@ -81,7 +81,7 @@ class ReportLinksTest {
 
     @Test
     void treatsANullReferencedColumnAsEmptyText() {
-        XSSFSheet sheet = sheetOf(Link.class, new Link("x", "p", null));
+        XSSFSheet sheet = sheetOf(SearchLink.class, new SearchLink("x", "p", null));
 
         assertThat(cell(sheet, "B4").getHyperlink().getAddress()).isEqualTo("https://example.com//p?again=p");
     }
@@ -174,12 +174,12 @@ class ReportLinksTest {
     }
 
     @Report(sheetName = "Hyperlinks")
-    record WithHyperlink(@ReportColumn Hyperlink link) {
+    record WithLink(@ReportColumn Link link) {
     }
 
     @Test
     void namesAHyperlinkWithoutAValidAddress() {
-        assertThatThrownBy(() -> sheetOf(WithHyperlink.class, new WithHyperlink(new Hyperlink("a|b", "text"))))
+        assertThatThrownBy(() -> sheetOf(WithLink.class, new WithLink(new Link("a|b", "text"))))
             .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'link'").hasMessageContaining("'a|b'");
     }
 
@@ -300,7 +300,7 @@ class ReportLinksTest {
     @ParameterizedTest
     @NullAndEmptySource
     void writesTheTextOfAHyperlinkWithoutAnAddress(String address) {
-        XSSFSheet sheet = sheetOf(WithHyperlink.class, new WithHyperlink(new Hyperlink(address, "text")));
+        XSSFSheet sheet = sheetOf(WithLink.class, new WithLink(new Link(address, "text")));
 
         assertThat(text(sheet, "A4")).isEqualTo("text");
         assertThat(cell(sheet, "A4").getHyperlink()).isNull();

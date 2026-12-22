@@ -4,7 +4,7 @@ import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.WorkbookGenerator;
-import com.wesleyhome.poi.api.internal.DefaultTableConfiguration;
+import com.wesleyhome.poi.api.DefaultTableConfiguration;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.List;

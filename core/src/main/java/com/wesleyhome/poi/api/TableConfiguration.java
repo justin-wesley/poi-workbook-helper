@@ -1,4 +1,4 @@
-package com.wesleyhome.poi.api.internal;
+package com.wesleyhome.poi.api;
 
 import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.report.annotations.TotalsRowFunction;

@@ -6,9 +6,9 @@ import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator;
 import com.wesleyhome.poi.api.internal.ExtendedCellStyle;
-import com.wesleyhome.poi.api.internal.Hyperlink;
+import com.wesleyhome.poi.api.Link;
 import com.wesleyhome.poi.api.internal.LinkAddressRules;
-import com.wesleyhome.poi.api.internal.TableConfiguration;
+import com.wesleyhome.poi.api.TableConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
@@ -88,8 +88,8 @@ public class DefaultReportGenerator implements ReportGenerator {
             int i = 0;
             for (ColumnConfiguration<T> column : columns) {
                 Object value = column.getColumnValue(record);
-                if (value instanceof Hyperlink) {
-                    checkAddress(column, (Hyperlink) value);
+                if (value instanceof Link) {
+                    checkAddress(column, (Link) value);
                 }
                 values[i++] = value;
             }
@@ -99,11 +99,11 @@ public class DefaultReportGenerator implements ReportGenerator {
     }
 
     /** The same check is made when the workbook is created, but that is too late to say where the address came from. */
-    private static void checkAddress(ColumnConfiguration<?> column, Hyperlink link) {
-        if (StringUtils.isEmpty(link.getUrl())) {
+    private static void checkAddress(ColumnConfiguration<?> column, Link link) {
+        if (StringUtils.isEmpty(link.address())) {
             return;
         }
-        LinkAddressRules.problemOf(link.getUrl()).ifPresent(problem -> {
+        LinkAddressRules.problemOf(link.address()).ifPresent(problem -> {
             throw new IllegalArgumentException(String.format("The link of property '%s' %s", column.getPropertyName(), problem));
         });
     }
