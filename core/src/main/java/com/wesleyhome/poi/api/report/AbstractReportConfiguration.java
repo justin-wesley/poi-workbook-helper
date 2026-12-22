@@ -2,8 +2,10 @@ package com.wesleyhome.poi.api.report;
 
 import com.wesleyhome.poi.api.CellGenerator;
 import com.wesleyhome.poi.api.CellStyler;
+import com.wesleyhome.poi.api.internal.Hyperlink;
 import com.wesleyhome.poi.api.internal.TableConfiguration;
 
+import java.math.BigInteger;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -136,12 +138,14 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
                 columnType = ColumnType.TIMESTAMP;
             } else if (transformedValue instanceof Date || transformedValue instanceof LocalDate) {
                 columnType = ColumnType.DATE;
-            } else if (transformedValue instanceof Integer) {
+            } else if (isWholeNumber(transformedValue)) {
                 columnType = ColumnType.INTEGER;
             } else if (transformedValue instanceof Number) {
                 columnType = ColumnType.DECIMAL;
             } else if (transformedValue instanceof Boolean) {
                 columnType = ColumnType.BOOLEAN;
+            } else if (transformedValue instanceof Hyperlink) {
+                columnType = ColumnType.URL;
             } else {
                 columnType = ColumnType.TEXT;
             }
@@ -165,22 +169,37 @@ public abstract class AbstractReportConfiguration<T> implements ReportConfigurat
             case URL:
                 styles.add(URL);
                 break;
+            case CURRENCY:
+                styles.add(CURRENCY);
+                break;
+            case ACCOUNTING:
+                styles.add(ACCOUNTING);
+                break;
+            case FRACTION:
+                styles.add(FRACTION);
+                break;
+            case SCI_NOTATION:
+                styles.add(SCI_NOTATION);
+                break;
             case TEXT:
             case FORMULA:
-            case CURRENCY:
-            case FRACTION:
-            case ACCOUNTING:
-            case SCI_NOTATION:
             case BOOLEAN:
-
             case DERIVED:
                 break;
         }
 
         CellGenerator cg = cellGenerator
             .usingStyles(styles);
+        if (ColumnType.FORMULA.equals(columnType) && transformedValue != null) {
+            return cg.withFormula(transformedValue.toString());
+        }
         return cg
             .havingValue(transformedValue);
+    }
+
+    private static boolean isWholeNumber(Object value) {
+        return value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte
+            || value instanceof BigInteger;
     }
 
     public void createStyles(CellStyler cellStyler) {

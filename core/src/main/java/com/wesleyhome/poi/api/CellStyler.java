@@ -29,6 +29,10 @@ public interface CellStyler {
 
     CellStyler withAccountingFormat();
 
+    CellStyler withFractionFormat();
+
+    CellStyler withScientificFormat();
+
     CellStyler withBackgroundColor(IndexedColors color);
 
     CellStyler withFontColor(IndexedColors color);
