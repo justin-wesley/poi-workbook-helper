@@ -309,7 +309,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator withFrozenRows(int rows) {
-        checkCanFreeze(rows, version().getLastRowIndex(), "rows");
+        // An .xls file has the number as a short, and Excel shows none of the rows with a larger one.
+        checkCanFreeze(rows, getWorkbookType() == WorkbookType.EXCEL_BIN ? Short.MAX_VALUE : version().getLastRowIndex(), "rows");
         this.frozenRows = rows;
         return this;
     }

@@ -56,12 +56,15 @@ class FrozenPanesTest {
     @CsvSource({
         "EXCEL_OPEN,   1048575, 16383",
         "EXCEL_STREAM, 1048575, 16383",
-        "EXCEL_BIN,    65535,   255"
+        "EXCEL_BIN,    32767,   255"
     })
     void leaveOneRowAndColumnToScroll(WorkbookType type, int maxRows, int maxColumns) {
         SheetGenerator sheet = WorkbookGenerator.createSheet(type, "Data").withFrozenRows(maxRows).withFrozenColumns(maxColumns);
 
-        assertThat(sheet.createWorkbook().getSheetAt(0).getPaneInformation().isFreezePane()).isTrue();
+        PaneInformation pane = saveAndReopen(sheet.createWorkbook()).getSheetAt(0).getPaneInformation();
+        assertThat(pane.isFreezePane()).isTrue();
+        // POI gives the number of an .xlsx file as a short, too.
+        assertThat(Short.toUnsignedInt(pane.getHorizontalSplitPosition())).isEqualTo(maxRows & 0xFFFF);
         assertThatIllegalArgumentException().isThrownBy(() -> sheet.withFrozenRows(maxRows + 1))
             .withMessage("Cannot freeze %d rows: a sheet of %s can have 0 to %d frozen rows", maxRows + 1, type, maxRows);
         assertThatIllegalArgumentException().isThrownBy(() -> sheet.withFrozenColumns(maxColumns + 1))

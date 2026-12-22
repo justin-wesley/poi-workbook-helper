@@ -84,7 +84,8 @@ public interface SheetGenerator extends WorkbookCreator {
      * Keeps this many rows at the top in view while the others scroll. The number replaces an earlier one, and 0 freezes no
      * rows. Freeze only what leaves room on a small screen: Excel cannot scroll to a frozen row that does not fit.
      *
-     * @throws IllegalArgumentException if this is negative, or leaves no row of the sheet to scroll
+     * @throws IllegalArgumentException if this is negative, leaves no row of the sheet to scroll, or is more than 32,767 in an
+     *                                  {@code .xls} file
      */
     SheetGenerator withFrozenRows(int rows);
 
