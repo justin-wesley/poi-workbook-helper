@@ -7,6 +7,8 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.AreaReference;
+import org.apache.poi.ss.util.CellAddress;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.CellReference;
 
 import java.util.stream.Stream;
@@ -18,6 +20,9 @@ public class Table {
     private int startCol;
     private int endRow;
     private int endCol;
+
+    /** Tables are named by their number, in the order in which they were added to the workbook. */
+    private int number;
 
     public Table(CellGenerator currentCell) {
         this.startRow = currentCell.rowNum();
@@ -31,6 +36,22 @@ public class Table {
 
     public boolean isValid() {
         return Stream.of(startRow, startCol, endRow, endCol).allMatch(i->i>=0);
+    }
+
+    void setNumber(int number) {
+        this.number = number;
+    }
+
+    String getName() {
+        return "Table" + number;
+    }
+
+    CellAddress getStart() {
+        return new CellAddress(startRow, startCol);
+    }
+
+    CellRangeAddress getRange() {
+        return new CellRangeAddress(startRow, endRow, startCol, endCol);
     }
 
     boolean hasRowsBelowHeader() {

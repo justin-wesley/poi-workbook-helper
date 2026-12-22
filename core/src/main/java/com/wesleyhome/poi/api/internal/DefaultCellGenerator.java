@@ -159,12 +159,12 @@ public class DefaultCellGenerator implements CellGenerator, Comparable<DefaultCe
 
     @Override
     public CellGenerator startTable() {
-        return this.rowGenerator.startTable();
+        return ((DefaultWorkbookGenerator) workbook()).startTable(this);
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        return this.rowGenerator.endTable(tableConfiguration);
+        return ((DefaultWorkbookGenerator) workbook()).endTable(this, tableConfiguration);
     }
 
     @Override

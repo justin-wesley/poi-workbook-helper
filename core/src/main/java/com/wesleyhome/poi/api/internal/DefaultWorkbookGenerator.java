@@ -7,6 +7,7 @@ import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.CellAddress;
 import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.streaming.SXSSFFormulaEvaluator;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
@@ -16,7 +17,6 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -49,6 +49,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     private CellStyler cellStyler;
     private Table currentTable;
     private SheetGenerator currentTableSheet;
+    private int tableCount;
     private Map<DefaultSheetGenerator, Map<Table, TableConfiguration>> tables;
 
     public DefaultWorkbookGenerator(WorkbookType workbookType) {
@@ -134,12 +135,15 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         if (currentTable != null) {
             throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before createWorkbook", currentTableSheet));
         }
+        if (sheets.isEmpty()) {
+            // Excel cannot open a file without a sheet.
+            sheet();
+        }
         Workbook workbook = createNewWorkbook();
 
         try {
-            AtomicInteger tableCount = new AtomicInteger(1);
             sheets.values()
-                .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of()), tableCount));
+                .forEach(sheetGen -> sheetGen.applySheet(workbook, tables.getOrDefault(sheetGen, Map.of())));
         } finally {
             cellStyleManager.release(workbook);
         }
@@ -213,32 +217,47 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         return this.sheets.values().stream().map(Object::toString).collect(Collectors.joining(","));
     }
 
-    // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
     @Override
     public CellGenerator startTable() {
-        if (currentTable != null) {
-            throw new IllegalStateException("A table is already open: call endTable before the next startTable");
-        }
-        CellGenerator currentCell = this.cell();
-        currentTable = new Table(currentCell);
-        currentTableSheet = currentCell.sheet();
-        return currentCell;
+        return sheet().startTable();
     }
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        if (currentTable == null) {
-            throw new IllegalStateException("There is no open table: call startTable before endTable");
+        return sheet().endTable(tableConfiguration);
+    }
+
+    // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
+    CellGenerator startTable(CellGenerator cell) {
+        if (currentTable != null) {
+            throw new IllegalStateException("A table is already open: call endTable before the next startTable");
         }
-        if (sheet() != currentTableSheet) {
-            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", currentTableSheet, sheet()));
+        currentTable = new Table(cell);
+        currentTableSheet = cell.sheet();
+        return cell;
+    }
+
+    CellGenerator endTable(CellGenerator cell, TableConfiguration tableConfiguration) {
+        checkTableCanEndOn(cell.sheet());
+        CellAddress start = currentTable.getStart();
+        if (cell.rowNum() < start.getRow() || cell.columnNum() < start.getColumn()) {
+            throw new IllegalArgumentException(String.format("The table on sheet '%s' starts at %s, so it cannot end at %s", currentTableSheet, start, cell.cellAddress()));
         }
-        CellGenerator currentCell = this.cell();
-        currentTable.setEndCell(currentCell);
-        tables.computeIfAbsent((DefaultSheetGenerator) currentCell.sheet(), s -> new LinkedHashMap<>())
+        currentTable.setEndCell(cell);
+        currentTable.setNumber(++tableCount);
+        tables.computeIfAbsent((DefaultSheetGenerator) cell.sheet(), s -> new LinkedHashMap<>())
             .put(currentTable, tableConfiguration);
         currentTable = null;
         currentTableSheet = null;
-        return currentCell;
+        return cell;
+    }
+
+    void checkTableCanEndOn(SheetGenerator sheet) {
+        if (currentTable == null) {
+            throw new IllegalStateException("There is no open table: call startTable before endTable");
+        }
+        if (sheet != currentTableSheet) {
+            throw new IllegalStateException(String.format("The open table was started on sheet '%s' but would end on sheet '%s'", currentTableSheet, sheet));
+        }
     }
 }

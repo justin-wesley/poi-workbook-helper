@@ -12,6 +12,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.IOException;
 import java.util.List;
@@ -50,6 +51,16 @@ class NavigationTest {
         assertThat(onlySheet(WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN))).isEqualTo("Sheet1");
         assertThat(onlySheet(WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN, "Named"))).isEqualTo("Named");
         assertThat(onlySheet(WorkbookGenerator.createSheet().withSheetName("Renamed"))).isEqualTo("Renamed");
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void createsAnEmptySheetWhenThereIsNone(WorkbookType type) {
+        Workbook workbook = saveAndReopen(WorkbookGenerator.createNewWorkbook(type).createWorkbook());
+
+        assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+        assertThat(workbook.getSheetName(0)).isEqualTo("Sheet1");
+        assertThat(workbook.getSheetAt(0).getPhysicalNumberOfRows()).isZero();
     }
 
     @Test
@@ -92,6 +103,24 @@ class NavigationTest {
         assertThat(cell.workbook().cell(1, 1)).isSameAs(cell);
         assertThat(cell.workbook().row().cell()).isSameAs(cell);
         assertThat(cell.workbook().row(1).cell()).isSameAs(cell);
+    }
+
+    @Test
+    void returnsItselfForItsOwnLevel() {
+        CellGenerator cell = WorkbookGenerator.createSheet().cell("B2");
+
+        assertThat(cell.row().row()).isSameAs(cell.row());
+        assertThat(cell.sheet().sheet()).isSameAs(cell.sheet());
+        assertThat(cell.workbook().workbook()).isSameAs(cell.workbook());
+    }
+
+    @Test
+    void sharesOneStylerInTheWholeWorkbook() {
+        CellGenerator cell = WorkbookGenerator.createSheet().cell("B2");
+
+        assertThat(cell.cellStyler()).isNotNull().isSameAs(cell.workbook().cellStyler());
+        assertThat(cell.row().cellStyler()).isSameAs(cell.workbook().cellStyler());
+        assertThat(cell.sheet().cellStyler()).isSameAs(cell.workbook().cellStyler());
     }
 
     @Test
