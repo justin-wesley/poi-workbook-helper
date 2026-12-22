@@ -1,5 +1,6 @@
 package com.wesleyhome.poi.api.internal;
 
+import org.apache.poi.openxml4j.exceptions.OpenXML4JRuntimeException;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.io.IOException;
@@ -13,7 +14,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** Saves finished workbooks. */
 public final class WorkbookWriter {
@@ -31,7 +34,7 @@ public final class WorkbookWriter {
             if (Files.exists(target) && !Files.isRegularFile(target)) {
                 // A device or a pipe, such as /dev/stdout, which must not be replaced by a file.
                 try (OutputStream out = Files.newOutputStream(target)) {
-                    workbook.write(out);
+                    save(workbook, out);
                 }
                 return;
             }
@@ -39,7 +42,7 @@ public final class WorkbookWriter {
             Path temporary = target.resolveSibling("~" + UUID.randomUUID() + ".tmp");
             try {
                 try (OutputStream out = Files.newOutputStream(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-                    workbook.write(out);
+                    save(workbook, out);
                 }
                 copyPermissions(target, temporary);
                 replace(temporary, target, file);
@@ -53,7 +56,68 @@ public final class WorkbookWriter {
     /** Writes and closes the workbook, and leaves the stream open. */
     public static void write(Workbook workbook, OutputStream out) throws IOException {
         try (workbook) {
-            workbook.write(out);
+            save(workbook, out);
+        }
+    }
+
+    /** POI reports an xlsx file that it cannot write as a runtime exception, often without saying why. */
+    private static void save(Workbook workbook, OutputStream out) throws IOException {
+        WatchedStream watched = new WatchedStream(out);
+        try {
+            workbook.write(watched);
+        } catch (OpenXML4JRuntimeException e) {
+            if (hasProgrammingError(e)) {
+                throw e;
+            }
+            IOException reason = watched.failure;
+            IOException failure = new IOException(reason == null ? e.getMessage() : reason.getMessage(), e);
+            if (reason != null) {
+                failure.addSuppressed(reason);
+            }
+            throw failure;
+        }
+    }
+
+    private static boolean hasProgrammingError(OpenXML4JRuntimeException failure) {
+        return Stream.iterate(failure.getCause(), Objects::nonNull, Throwable::getCause)
+            .anyMatch(RuntimeException.class::isInstance);
+    }
+
+    /** Remembers why it could not be written to, which POI only logs. */
+    private static class WatchedStream extends OutputStream {
+        private final OutputStream out;
+        private IOException failure;
+
+        WatchedStream(OutputStream out) {
+            this.out = out;
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            watch(() -> out.write(b));
+        }
+
+        @Override
+        public void write(byte[] bytes, int offset, int length) throws IOException {
+            watch(() -> out.write(bytes, offset, length));
+        }
+
+        @Override
+        public void flush() throws IOException {
+            watch(out::flush);
+        }
+
+        private void watch(Write write) throws IOException {
+            try {
+                write.run();
+            } catch (IOException e) {
+                failure = e;
+                throw e;
+            }
+        }
+
+        private interface Write {
+            void run() throws IOException;
         }
     }
 

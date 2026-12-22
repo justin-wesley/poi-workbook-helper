@@ -27,13 +27,18 @@ public interface WorkbookCreator {
      * Creates the workbook and saves it, in place of any file that is there. If anything fails, that file stays as it
      * was. Until the new one is complete, it has a temporary name in the same directory.
      *
-     * @throws IOException if the directory does not exist, or the file is open in a program that locks it, such as Excel
+     * @throws IOException if the directory does not exist, the disk is full, or the file is open in a program that locks it,
+     *                     such as Excel
      */
     default void writeTo(Path file) throws IOException {
         WorkbookWriter.write(createWorkbook(), file);
     }
 
-    /** Creates the workbook and writes it to the stream, which stays open. */
+    /**
+     * Creates the workbook and writes it to the stream, which stays open.
+     *
+     * @throws IOException if writing to the stream fails
+     */
     default void writeTo(OutputStream out) throws IOException {
         WorkbookWriter.write(createWorkbook(), out);
     }

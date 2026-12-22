@@ -2,11 +2,13 @@ package com.wesleyhome.poi.api;
 
 import com.wesleyhome.poi.api.creator.WorkbookCreator;
 import com.wesleyhome.poi.api.internal.WorkbookWriter;
+import com.wesleyhome.test.jupiter.annotations.GeneratedParametersTest;
+import com.wesleyhome.test.jupiter.annotations.number.IntSource;
+import org.apache.poi.openxml4j.exceptions.OpenXML4JRuntimeException;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.util.DefaultTempFileCreationStrategy;
 import org.apache.poi.util.TempFile;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -18,7 +20,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystemException;
@@ -38,6 +44,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIOException;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatRuntimeException;
 import static org.junit.jupiter.api.Assumptions.abort;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -99,34 +106,75 @@ class WriteTest {
         assertThat(missing).doesNotExist();
     }
 
-    /** A workbook that fails after a part of it was written, as on a full disk. */
-    private static class HalfWorkbook extends XSSFWorkbook {
-        private boolean closed;
+    /** Fails after so many bytes, as on a full disk or when a client disconnects. */
+    private static class FailingStream extends FilterOutputStream {
+        private final Exception failure;
+        private int bytesLeft;
 
-        @Override
-        protected void commit() throws IOException {
-            throw new IOException("disk full");
+        FailingStream(OutputStream out, int bytesLeft, Exception failure) {
+            super(out);
+            this.bytesLeft = bytesLeft;
+            this.failure = failure;
         }
 
         @Override
-        public void close() throws IOException {
-            closed = true;
-            super.close();
+        public void write(int b) throws IOException {
+            if (bytesLeft-- <= 0) {
+                if (failure instanceof IOException e) {
+                    throw e;
+                }
+                throw (RuntimeException) failure;
+            }
+            super.write(b);
         }
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void leavesTheFileAsItWasIfWritingFailsHalfway(boolean exists) throws IOException {
+    /** A workbook with one cell that writes to the {@link FailingStream}, whichever stream it is given. */
+    private static Workbook failingWorkbook(WorkbookType type, int bytes, Exception failure, AtomicBoolean closed) {
+        Workbook workbook = WorkbookGenerator.createSheet(type).nextCell().havingValue("saved").createWorkbook();
+        return (Workbook) Proxy.newProxyInstance(WriteTest.class.getClassLoader(), new Class<?>[]{Workbook.class}, (proxy, method, arguments) -> {
+            closed.compareAndSet(false, method.getName().equals("close"));
+            try {
+                return method.getName().equals("write")
+                    ? method.invoke(workbook, new FailingStream((OutputStream) arguments[0], bytes, failure))
+                    : method.invoke(workbook, arguments);
+            } catch (InvocationTargetException e) {
+                throw e.getCause();
+            }
+        });
+    }
+
+    @GeneratedParametersTest
+    void throwsTheIOExceptionOfTheStream(WorkbookType type, @IntSource(values = {0, 100, 1500, 2500}) int bytes) {
+        IOException full = new IOException("disk full");
+        CellGenerator cell = WorkbookGenerator.createSheet(type).nextCell().havingValue("saved");
+
+        assertThatIOException().isThrownBy(() -> cell.writeTo(new FailingStream(new ByteArrayOutputStream(), bytes, full)))
+            .withMessage("disk full").satisfies(e -> assertThat(e == full || e.getCause() instanceof OpenXML4JRuntimeException).isTrue());
+    }
+
+    @GeneratedParametersTest
+    void doesNotHideAProgrammingErrorInTheStream(WorkbookType type, @IntSource(values = {0, 100, 1500, 2500}) int bytes) {
+        RuntimeException bug = new IllegalStateException("bug");
+        CellGenerator cell = WorkbookGenerator.createSheet(type).nextCell().havingValue("saved");
+
+        assertThatRuntimeException().isThrownBy(() -> cell.writeTo(new FailingStream(new ByteArrayOutputStream(), bytes, bug)))
+            .satisfies(e -> assertThat(e == bug || e.getCause() == bug).isTrue());
+    }
+
+    @GeneratedParametersTest
+    void leavesTheFileAsItWasIfWritingFailsHalfway(WorkbookType type, @IntSource(values = {0, 100, 1500, 2500}) int bytes, boolean exists)
+        throws IOException {
         Path file = directory.resolve("half.xlsx");
         if (exists) {
             Files.writeString(file, "before");
         }
-        HalfWorkbook workbook = new HalfWorkbook();
+        AtomicBoolean closed = new AtomicBoolean();
+        Workbook workbook = failingWorkbook(type, bytes, new IOException("disk full"), closed);
 
-        assertThatIOException().isThrownBy(() -> WorkbookWriter.write(workbook, file)).withMessage("disk full");
+        assertThatIOException().isThrownBy(() -> WorkbookWriter.write(workbook, file));
 
-        assertThat(workbook.closed).isTrue();
+        assertThat(closed).isTrue();
         if (exists) {
             assertThat(file).hasContent("before");
             Files.delete(file);
