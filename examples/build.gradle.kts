@@ -6,10 +6,23 @@ plugins {
 dependencies {
     implementation(project(":poi-workbook-helper"))
     implementation(project(":poi-workbook-helper-kotlin"))
+
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.assertj.core)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 application {
     mainClass = "com.wesleyhome.poi.examples.Examples"
+}
+
+// The website shows the code of these tests, and draws the sheets in this file.
+tasks.test {
+    val demo = rootProject.layout.projectDirectory.file("website/data/demo.json").asFile
+    inputs.file(demo).withPropertyName("websiteDemo").withPathSensitivity(PathSensitivity.NONE)
+    systemProperty("website.demo", demo.path)
+    systemProperty("website.created", layout.buildDirectory.file("website/demo.json").get().asFile.path)
 }
 
 val exampleWorkbooks = layout.buildDirectory.dir("workbooks")
