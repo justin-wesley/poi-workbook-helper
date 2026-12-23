@@ -1,5 +1,5 @@
 import MarkdownIt from 'markdown-it'
-import { REPOSITORY } from './links.mjs'
+import { MAIN, REPOSITORY } from './links.mjs'
 
 const SECTIONS = ['Highlights', 'Upgrade notes', 'Added', 'Changed', 'Fixed', 'Build and docs']
 const CLOSING = 'Earlier versions'
@@ -70,16 +70,51 @@ function bullets(body) {
   })
 }
 
+const plainText = children =>
+  children.map(({ type, content }) => (type === 'softbreak' ? ' ' : type === 'image' ? '' : content)).join('')
+
+/** The entries go to GitHub's release notes and to this site as well, where only whole addresses lead to the same place. */
+function checkLinks(version, body, labels) {
+  for (const { children } of markdown.parse(body, {}).filter(({ type }) => type === 'inline')) {
+    const text = plainText(children)
+    const fail = problem => {
+      const entry = text.length > 80 ? `${text.slice(0, 80)}…` : text
+      throw new Error(`CHANGELOG.md: in [${version}], the entry "${entry}" ${problem}`)
+    }
+    if (children.some(({ type }) => type === 'image')) fail('has an image. Write a link to it instead')
+    for (const token of children.filter(({ type }) => type === 'link_open')) {
+      const href = token.attrGet('href')
+      if (/^https:\/\//i.test(href)) continue
+      const isOnlyPath = !/^[a-z][a-z0-9+.-]*:/i.test(href)
+      const whole = isOnlyPath ? `the whole address, such as ${new URL(href, `${MAIN}CHANGELOG.md`)}` : 'an address that starts with https://'
+      fail(`links to ${href}. Write ${whole}`)
+    }
+    // What is left of brackets is no link, or needs a definition, which the release notes on GitHub don't have.
+    const brackets = plainText(children.map(token => (token.type === 'code_inline' ? { content: 'code' } : token)))
+    const [, label] = [...brackets.matchAll(/\[([^\]]+)]/g)].find(([, name]) => labels.has(name)) ?? []
+    if (label !== undefined || /][[(]/.test(brackets)) {
+      fail(`has ${label ? `[${label}]` : 'brackets'} without an address. Write links as [text](https://…), and put other brackets into backticks`)
+    }
+  }
+}
+
+const isDate = text => {
+  const date = new Date(`${text}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
+}
+
 function parseVersion({ heading, body }, links) {
   const match = heading.match(/^\[(\d+\.\d+\.\d+(?:[.-][0-9A-Za-z]+)*)] - (\d{4}-\d{2}-\d{2})$/)
   if (!match) {
     throw new Error(`CHANGELOG.md: expected "## [<version>] - <yyyy-mm-dd>", but found "## ${heading}"`)
   }
   const [, version, date] = match
-  return { version, date, link: links.get(version) ?? null, ...parseEntries(version, body) }
+  if (!isDate(date)) throw new Error(`CHANGELOG.md: [${version}] has the date ${date}, which does not exist`)
+  return { version, date, link: links.get(version) ?? null, ...parseEntries(version, body, links) }
 }
 
-function parseEntries(version, body) {
+function parseEntries(version, body, links) {
+  checkLinks(version, body, links)
   const { before, blocks } = splitAt(body, '### ')
   // A list there would be entries whose section is missing.
   if (/^[-*] /m.test(before)) {
@@ -102,11 +137,9 @@ function parseEntries(version, body) {
     }
     return { intro, sections: render(blocks), news: lines }
   }
-  const news = blocks
-    .flatMap(({ body: entries }) => bullets(entries))
-    .filter(({ title }) => title !== null)
-    .slice(0, FALLBACK_COUNT)
-    .map(({ title }) => ({ title, text: '' }))
+  const entries = blocks.flatMap(({ body: list }) => bullets(list))
+  const titled = entries.filter(({ title }) => title !== null).map(({ title }) => ({ title, text: '' }))
+  const news = (titled.length > 0 ? titled : entries).slice(0, FALLBACK_COUNT)
   return { intro, sections: render(blocks), news }
 }
 
@@ -121,7 +154,7 @@ export function parseChangelog(text) {
   const { blocks } = splitAt(text.replace(/\r\n/g, '\n').replace(/^\[[^\]]+]: .*$/gm, ''), '## ')
   const unreleased = blocks.find(({ heading }) => heading === '[Unreleased]')
   if (!unreleased) throw new Error('CHANGELOG.md has no "## [Unreleased]" section')
-  const { news } = parseEntries('Unreleased', unreleased.body)
+  const { news } = parseEntries('Unreleased', unreleased.body, links)
 
   const closing = blocks.find(({ heading }) => heading === CLOSING)
   const versions = blocks

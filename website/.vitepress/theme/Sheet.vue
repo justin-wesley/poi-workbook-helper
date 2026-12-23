@@ -6,7 +6,7 @@ defineProps({ sheet: { type: Object, required: true } })
   <div class="excel">
     <div class="file">orders.xlsx</div>
     <div class="scroll" tabindex="0" role="region" aria-label="The sheet that the code creates">
-      <table class="sheet">
+      <table class="sheet" :style="sheet.look">
         <caption class="hidden">
           The sheet “{{ sheet.name }}” in Excel. Its title is above an Excel table, whose headers have filter buttons.
         </caption>

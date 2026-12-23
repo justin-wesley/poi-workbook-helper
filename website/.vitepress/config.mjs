@@ -1,5 +1,8 @@
+import fs from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { BASE } from '../lib/links.mjs'
+
+const [, darkColors] = fs.readFileSync(new URL('./theme/style.css', import.meta.url), 'utf8').match(/^\.dark \{([^}]+)}/m)
 
 export default defineConfig({
   base: BASE,
@@ -9,7 +12,10 @@ export default defineConfig({
   lang: 'en',
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}favicon.svg` }],
-    // These buttons do nothing without JavaScript. The page then shows the Kotlin code and Gradle.
-    ['noscript', {}, '<style>.theme, .bar, .seg, .copy { display: none !important; }</style>']
+    // Without JavaScript, the buttons do nothing, and the page shows the Kotlin code and Gradle. Only a script adds the class `dark`.
+    ['noscript', {}, `<style>
+      .theme, .bar, .seg, .copy { display: none !important; }
+      @media (prefers-color-scheme: dark) { :root:root {${darkColors}} }
+    </style>`]
   ]
 })

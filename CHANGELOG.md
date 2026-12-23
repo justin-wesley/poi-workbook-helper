@@ -2,7 +2,7 @@
 
 Notable changes to poi-workbook-helper. Each pull request adds its entry under `[Unreleased]`; the
 release workflow renames that section to the released version and uses it as the GitHub release
-notes. After the first release, each GitHub release also lists its pull requests by label.
+notes, so links need their whole `https://` address. After the first release, each GitHub release also lists its pull requests by label.
 
 Sections, when they have entries: **Upgrade notes** (anything that can break or change an existing
 build or workbook, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and docs**. A version can

@@ -84,12 +84,40 @@ test('without Highlights, uses the bold titles of the first four top-level entri
   assert.ok(news.every(({ text }) => text === ''))
 })
 
-test('a version without bold titles has no news', () => {
-  assert.deepEqual(fixed('- plain').news, [])
+test('without bold titles, uses the first four entries', () => {
+  const { news } = only('### Added\n\n- One `a`\n\n### Fixed\n\n- Two\n- Three\n- Four\n- Five')
+  assert.deepEqual(news.map(({ title }) => title), [null, null, null, null])
+  assert.deepEqual(news.map(({ text }) => text), ['One <code>a</code>', 'Two', 'Three', 'Four'])
+})
+
+for (const [name, entry, message] of [
+  ['a relative link', 'More in [the start page](docs/api-site.md).',
+    /the entry "More in the start page\." links to docs\/api-site\.md\. Write the whole address, such as https:\/\/github\.com\/wesleyhome-com\/poi-workbook-helper\/blob\/main\/docs\/api-site\.md$/],
+  ['a link to an anchor', 'See [above](#tables)', /links to #tables\. .*blob\/main\/CHANGELOG\.md#tables$/],
+  ['an http link', 'See [it](http://example.com)', /links to http:\/\/example\.com\. Write an address that starts with https/],
+  ['an http address', 'See http://example.com', /starts with https/],
+  ['an image', 'A ![chart](https://example.com/a.png)', /has an image/],
+  ['a reference link', 'See [docs][d]', /has \[d] without an address\. Write links as \[text]\(https/],
+  ['a short reference link', 'See [d]', /has \[d] without an address/],
+  ['a reference link without a definition', 'See [`docs`][none]', /brackets without an address/],
+  ['a link that is not one', 'See [docs](javascript:x)', /brackets without an address/]
+]) {
+  const text = body => changelog(body).replace('[2.0.0]:', '[d]: https://example.com/d\n[2.0.0]:')
+  test(`refuses ${name}, also in [Unreleased] and above the first section`, () => {
+    assert.throws(() => parseChangelog(text(`### Fixed\n\n- ${entry}`)), message)
+    assert.throws(() => parseChangelog(text(`${entry}\n\n### Fixed\n\n- One`)), /in \[Unreleased]/)
+    assert.throws(() => parseChangelog(text(`## [2.0.0] - 2026-01-02\n\n### Fixed\n\n- ${entry}`)), /in \[2\.0\.0]/)
+  })
+}
+
+test('accepts whole addresses, and brackets in code', () => {
+  assert.equal(fixed('- [a](https://example.com), `cells[1][2]`, `[Unreleased]` and a [note]').sections.length, 1)
 })
 
 for (const [name, text, message] of [
   ['a version without a date', changelog('## [2.0.0]\n\n### Fixed\n\n- One'), /expected "## \[<version>] - <yyyy-mm-dd>"/],
+  ['a month that does not exist', changelog('## [2.0.0] - 2026-13-45'), /\[2\.0\.0] has the date 2026-13-45/],
+  ['a day that does not exist', changelog('## [2.0.0] - 2026-02-30'), /has the date 2026-02-30/],
   ['an unknown section', changelog('## [2.0.0] - 2026-01-02\n\n### Fixes\n\n- One'), /has a section "Fixes"/],
   ['an entry outside a section', changelog('## [2.0.0] - 2026-01-02\n\n- One'), /entries before its first/],
   ['a version twice', changelog(...Array(2).fill('## [2.0.0] - 2026-01-02\n\n### Fixed\n\n- One')), /two sections for \[2\.0\.0]/],

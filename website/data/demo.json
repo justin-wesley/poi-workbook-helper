@@ -3,6 +3,7 @@
     "sheet": "Order",
     "table": "A3:D6",
     "style": "TableStyleMedium6",
+    "fontSizes": {"title": 28, "cells": 11},
     "totals": false,
     "merged": ["A1:D1"],
     "rows": [
@@ -18,6 +19,7 @@
     "sheet": "Order",
     "table": "A3:E6",
     "style": "TableStyleMedium6",
+    "fontSizes": {"title": 28, "cells": 11},
     "totals": false,
     "merged": ["A1:E1"],
     "rows": [
@@ -33,6 +35,7 @@
     "sheet": "Order",
     "table": "A3:E7",
     "style": "TableStyleMedium6",
+    "fontSizes": {"title": 28, "cells": 11},
     "totals": true,
     "merged": ["A1:E1"],
     "rows": [

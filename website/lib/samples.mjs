@@ -24,6 +24,11 @@ export function withNewLines(steps) {
   })
 }
 
+/** The colors that Excel shows for the table styles that data/demo.json has, in its current default theme. */
+const STYLE_COLORS = {
+  TableStyleMedium6: { '--style': '#a02b93', '--band': '#f2ceef' }
+}
+
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
 function area(reference) {
@@ -32,12 +37,15 @@ function area(reference) {
 }
 
 /** The rows of a sheet in data/demo.json as the page draws them, filled up with empty ones to `height`. */
-export function drawnSheet({ table, totals, merged, rows }, height) {
+export function drawnSheet({ table, style, fontSizes, totals, merged, rows }, height) {
+  const colors = STYLE_COLORS[style]
+  if (!colors) throw new Error(`Look up in Excel which colors ${style} has, and add them to STYLE_COLORS`)
   const width = rows[0].length
   const { top, bottom } = area(table)
   const merges = merged.map(area)
   const filled = [...rows, ...Array.from({ length: height - rows.length }, () => Array(width).fill(''))]
   return {
+    look: { ...colors, '--title-size': `${(fontSizes.title / fontSizes.cells).toFixed(3)}em` },
     letters: [...LETTERS.slice(0, width)],
     rows: filled.map((texts, index) => {
       const number = index + 1

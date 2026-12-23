@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import samples from '../lib/samples.data.mjs'
+import { sourceUrl } from '../lib/project.mjs'
 import { drawnSheet, markedLines, withNewLines } from '../lib/samples.mjs'
 
 const added = (language, step) => samples.load().code[language][step].filter(({ isNew }) => isNew).map(({ text }) => text.trim())
@@ -35,9 +36,25 @@ test('the code is without imports and markers', () => {
   assert.equal(code.java[0][0].text, '@Report(title = "January orders")')
 })
 
+const LOOK = { style: 'TableStyleMedium6', fontSizes: { title: 28, cells: 11 } }
+
+test('draws only table styles whose colors are known', () => {
+  const sheet = { ...LOOK, table: 'A1:A2', totals: false, merged: [], rows: [['A'], ['1']] }
+  assert.deepEqual(drawnSheet(sheet, 2).look, { '--style': '#a02b93', '--band': '#f2ceef', '--title-size': '2.545em' })
+  assert.throws(() => drawnSheet({ ...sheet, style: 'TableStyleMedium2' }, 2), /which colors TableStyleMedium2 has/)
+})
+
+test('links to the files with the imports, of the tag in a release', () => {
+  const { sources } = samples.load()
+  assert.match(sources.java[2], /\/blob\/(main|v[\d.]+)\/examples\/src\/test\/java\/.+\/TotalsReport\.java$/)
+  assert.match(sources.brokenTable, /\/kotlin\/BrokenTable\.kt$/)
+  assert.match(sourceUrl('a/B.java', '1.0.0'), /\/blob\/v1\.0\.0\/a\/B\.java$/)
+  assert.match(sourceUrl('a/B.java', '1.0.1-SNAPSHOT'), /\/blob\/main\/a\/B\.java$/)
+})
+
 test('draws the title, the headers, the stripes and the totals', () => {
   const sheet = drawnSheet({
-    table: 'A2:B5', totals: true, merged: ['A1:B1'],
+    ...LOOK, table: 'A2:B5', totals: true, merged: ['A1:B1'],
     rows: [['Orders', ''], ['Item', 'Price'], ['A', '$1'], ['B', '$2'], ['Total', '$3']]
   }, 6)
   const classes = sheet.rows.map(({ cells }) => ['title', 'head', 'band', 'sum'].filter(name => cells[0][name]).join())

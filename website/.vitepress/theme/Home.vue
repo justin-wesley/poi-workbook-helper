@@ -7,6 +7,7 @@ import { RELEASES } from '../../lib/links.mjs'
 import { memory } from '../../lib/memory.mjs'
 import CodeBox from './CodeBox.vue'
 import Demo from './Demo.vue'
+import SourceLink from './SourceLink.vue'
 
 const { version, date, isFirst, news } = data.shown
 const FEATURES = {
@@ -66,6 +67,7 @@ const dependency = computed(() => TOOLS[tool.value])
     </div>
     <div class="box">
       <pre tabindex="0"><code>{{ samples.streamed }}</code></pre>
+      <p class="after"><SourceLink :url="samples.sources.streamed" /></p>
       <h3>Memory that was enough for 500,000 rows of 10 cells</h3>
       <dl class="bars">
         <div v-for="{ name, megabytes } in memory.bars" :key="name">
@@ -86,7 +88,10 @@ const dependency = computed(() => TOOLS[tool.value])
       </p>
     </div>
     <div>
-      <div class="box"><pre tabindex="0"><code>{{ samples.broken.code }}</code></pre></div>
+      <div class="box">
+        <pre tabindex="0"><code>{{ samples.broken.code }}</code></pre>
+        <p class="after"><SourceLink :url="samples.sources.brokenTable" /></p>
+      </div>
       <div class="box">
         <pre tabindex="0"><code class="err">{{ samples.broken.exception }}:
 {{ samples.broken.message }}</code></pre>
@@ -122,9 +127,9 @@ const dependency = computed(() => TOOLS[tool.value])
         <a :href="`${RELEASES}#v${version}`">{{ isFirst ? 'Everything it can do' : 'All release notes' }}</a>
       </div>
     </div>
-    <ul class="notes">
-      <li v-for="{ title, text } in news" :key="title">
-        <strong v-html="title"></strong>
+    <ul v-if="news.length > 0" class="notes">
+      <li v-for="({ title, text }, index) in news" :key="index">
+        <strong v-if="title" v-html="title"></strong>
         <span v-if="text" v-html="text"></span>
       </li>
     </ul>

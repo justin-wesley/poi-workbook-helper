@@ -439,6 +439,7 @@ npm run assemble
 
 `npm run dev` shows the pages while you change them, without the API documentation. Pull requests have the whole site as the artifact `site`.
 
+- `bash .github/scripts/rehearse-release-site.sh` builds it as the next release would, into `build/release-site`. Pull requests do this too.
 - The version comes from `gradle.properties`, and the release notes and highlights from the [changelog](CHANGELOG.md). Before the first release, the
   home page shows a preview of `[Unreleased]`.
 - The code on the home page is in the [tests of the examples](examples/src/test), between `website:start` and `website:end`. They run it, and compare

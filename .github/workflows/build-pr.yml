@@ -69,6 +69,9 @@ jobs:
           name: site
           path: build/site
           retention-days: 7
+      # The release's tag cannot be changed any more, so what would break its site has to fail here.
+      - name: Build the website as the next release would
+        run: bash .github/scripts/rehearse-release-site.sh
 
   # Only for the classes that changed. mutation-tests.yml runs them for the whole library after the merge.
   mutation-tests:

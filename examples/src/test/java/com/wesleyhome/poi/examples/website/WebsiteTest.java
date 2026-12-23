@@ -102,14 +102,20 @@ class WebsiteTest {
                     "sheet": %s,
                     "table": %s,
                     "style": %s,
+                    "fontSizes": {"title": %d, "cells": %d},
                     "totals": %s,
                     "merged": [%s],
                     "rows": [
                 %s
                     ]
                   }""".formatted(quoted(sheet.getSheetName()), quoted(table.getArea().formatAsString()), quoted(table.getStyleName()),
+                fontSize(sheet, sheet.getMergedRegion(0).getFirstRow()), fontSize(sheet, table.getStartRowIndex() + 1),
                 table.getTotalsRowCount() == 1, merged.stream().map(WebsiteTest::quoted).collect(Collectors.joining(", ")), String.join(",\n", rows));
         }
+    }
+
+    private static int fontSize(XSSFSheet sheet, int row) {
+        return sheet.getRow(row).getCell(0).getCellStyle().getFont().getFontHeightInPoints();
     }
 
     private static String textOf(Cell cell, FormulaEvaluator evaluator) {

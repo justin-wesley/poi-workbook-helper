@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { data } from '../../lib/samples.data.mjs'
 import Sheet from './Sheet.vue'
+import SourceLink from './SourceLink.vue'
 
 const STEPS = [
   {
@@ -49,6 +50,9 @@ const code = computed(() => data.code[language.value][step.value])
       <div class="result"><Sheet :sheet="data.sheets[step]" /></div>
     </div>
 
-    <p class="why" aria-live="polite">{{ STEPS[step].why }}</p>
+    <div class="why">
+      <p aria-live="polite">{{ STEPS[step].why }}</p>
+      <SourceLink :url="data.sources[language][step]" />
+    </div>
   </section>
 </template>
