@@ -72,6 +72,12 @@ public final class com/wesleyhome/poi/kotlin/SheetScope {
 	public static synthetic fun row$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public final fun skipRows (I)V
 	public static synthetic fun skipRows$default (Lcom/wesleyhome/poi/kotlin/SheetScope;IILjava/lang/Object;)V
+	public final fun streamRows (Ljava/lang/Iterable;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
+	public final fun streamRows (Lkotlin/sequences/Sequence;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun streamRows$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Ljava/lang/Iterable;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public static synthetic fun streamRows$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Lkotlin/sequences/Sequence;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+	public final fun streamRowsFrom (Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
+	public static synthetic fun streamRowsFrom$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
 	public final fun table (Ljava/lang/String;Lcom/wesleyhome/poi/api/TableStyle;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun table$default (Lcom/wesleyhome/poi/kotlin/SheetScope;Ljava/lang/String;Lcom/wesleyhome/poi/api/TableStyle;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public final fun validation (Ljava/lang/String;Lcom/wesleyhome/poi/api/Validation;)V
