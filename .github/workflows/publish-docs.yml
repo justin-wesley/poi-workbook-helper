@@ -71,6 +71,8 @@ jobs:
           distribution: 'corretto'
 
       - name: Build the site
+        # Below the job's own limit, which would cancel the run instead of failing the step.
+        timeout-minutes: 15
         run: ./gradlew apiSite --no-daemon
 
       - name: Upload the site
@@ -82,8 +84,8 @@ jobs:
         id: ready
         run: echo "ready=true" >> "$GITHUB_OUTPUT"
 
-      - name: Say what to do
-        if: failure()
+      - name: Say what to do after a release
+        if: failure() && inputs.after_release
         env:
           VERSION: ${{ inputs.version }}
         run: |
@@ -97,6 +99,7 @@ jobs:
     timeout-minutes: 15
     continue-on-error: ${{ inputs.after_release == true }}
     permissions:
+      contents: read
       pages: write
       id-token: write
     # Only accepts runs from main.
@@ -104,12 +107,25 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # Again, because this job can be run again on its own, when a newer version is online.
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+          REPLACE_NEWER: ${{ inputs.replace_newer }}
+        run: bash .github/scripts/check-docs-version.sh "${VERSION}" "${REPLACE_NEWER}"
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
 
-      - name: Say what to do
-        if: failure()
+      - name: Say what to do after a release
+        if: failure() && inputs.after_release
         env:
           VERSION: ${{ inputs.version }}
         run: |
