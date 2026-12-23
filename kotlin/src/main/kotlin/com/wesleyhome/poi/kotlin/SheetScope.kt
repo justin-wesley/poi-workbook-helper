@@ -96,7 +96,7 @@ public class SheetScope internal constructor(
      * Adds a table below the last row. The next row goes below the table and its totals. A table without rows gets a blank one,
      * because Excel needs it.
      *
-     * Only [EXCEL_OPEN][com.wesleyhome.poi.api.WorkbookType.EXCEL_OPEN] has tables. The other types write the cells only.
+     * [EXCEL_BIN][com.wesleyhome.poi.api.WorkbookType.EXCEL_BIN] has no tables, so only the cells are written there.
      *
      * @param name for formulas such as `SUM(Sales[Amount])`
      * @param style the colors, or null for the default ones

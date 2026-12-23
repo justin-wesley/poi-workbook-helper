@@ -6,12 +6,13 @@ import com.wesleyhome.poi.api.SheetGenerator;
 import com.wesleyhome.poi.api.TableStyle;
 import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.WorkbookType;
 import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.List;
 
-/** Excel tables, with striped rows and filter buttons. Only WorkbookType.EXCEL_OPEN supports them. */
+/** Excel tables, with striped rows and filter buttons. WorkbookType.EXCEL_BIN does not have them. */
 final class TableExamples {
 
     private TableExamples() {
@@ -73,6 +74,20 @@ final class TableExamples {
             sheet.nextRow().generateCells(sale, CellGenerator::havingValue).nextCell().withFormula("[@Quantity]*[@[Unit price]]");
         }
         sheet.endTable(new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_2).withName("Sales"));
+        return workbook.createWorkbook();
+    }
+
+    /** A table can be longer than what POI keeps in memory. The formula in the other sheet does not need the rows either. */
+    static Workbook streamedTable() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook(WorkbookType.EXCEL_STREAM);
+        workbook.sheet("Summary").nextCell().havingValue("Highest").nextCell().withFormula("MAX(Readings[Value])");
+        SheetGenerator sheet = workbook.sheet("Readings");
+        sheet.startTable().generateCells(List.of("Number", "Value", "Doubled"), CellGenerator::havingValue);
+        for (int i = 1; i <= 5000; i++) {
+            sheet.nextRow().generateCells(List.of(i, i * 37 % 1000), CellGenerator::havingValue).nextCell().withFormula("[@Value]*2");
+        }
+        sheet.endTable(new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_4).withName("Readings")
+            .withTotals(TableTotals.labeled("Average").with("Value", TotalsRowFunction.AVERAGE).with("Doubled", TotalsRowFunction.AVERAGE)));
         return workbook.createWorkbook();
     }
 

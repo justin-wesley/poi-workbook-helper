@@ -326,7 +326,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         return sheet().endTable(tableConfiguration);
     }
 
-    // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
+    // EXCEL_BIN has no tables, and leaves them out when the sheet is written.
     CellGenerator startTable(CellGenerator cell) {
         checkNotWriting("start a table");
         if (tableStart != null) {

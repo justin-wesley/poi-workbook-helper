@@ -2,8 +2,10 @@ package com.wesleyhome.poi.api;
 
 import org.apache.poi.ss.usermodel.Workbook;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -16,11 +18,17 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 /** Tables that Excel would refuse to open. */
+@ParameterizedClass
+@EnumSource(value = WorkbookType.class, names = "EXCEL_BIN", mode = EnumSource.Mode.EXCLUDE)
 class InvalidTableTest {
 
     private static final TableConfiguration TABLE = new DefaultTableConfiguration(null);
 
-    private final SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
+    private final SheetGenerator sheet;
+
+    InvalidTableTest(WorkbookType type) {
+        sheet = WorkbookGenerator.createSheet(type, "Data");
+    }
 
     static Stream<Arguments> headers() {
         return Stream.of(

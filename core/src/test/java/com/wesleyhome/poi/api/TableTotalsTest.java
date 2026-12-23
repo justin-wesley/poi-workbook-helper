@@ -79,11 +79,10 @@ class TableTotalsTest {
         assertThat(convertToCell(table.getXSSFSheet(), "C5").getCellFormula()).isEqualTo("SUBTOTAL(109,Table1[Amount])");
     }
 
-    /** These have no tables, but the row is as useful there. */
-    @ParameterizedTest
-    @EnumSource(value = WorkbookType.class, names = "EXCEL_OPEN", mode = EnumSource.Mode.EXCLUDE)
-    void areWrittenInFormatsWithoutTables(WorkbookType type) {
-        SheetGenerator sheet = sales(type);
+    /** It has no tables, but the row is as useful there. */
+    @Test
+    void areWrittenInTheOldFormat() {
+        SheetGenerator sheet = sales(WorkbookType.EXCEL_BIN);
         sheet.endTable(TABLE_STYLE_MEDIUM_2, AMOUNTS);
 
         Sheet written = reopened(sheet);
@@ -551,11 +550,10 @@ class TableTotalsTest {
         }
     }
 
-    /** Formats without tables do not care about what is in this row. */
-    @ParameterizedTest
-    @EnumSource(value = WorkbookType.class, names = "EXCEL_OPEN", mode = EnumSource.Mode.EXCLUDE)
-    void leaveAnotherFormulaInTheirPlaceAlone(WorkbookType type) {
-        SheetGenerator sheet = WorkbookGenerator.createSheet(type);
+    /** Without a table, it does not matter what is in this row. */
+    @Test
+    void leaveAnotherFormulaInTheirPlaceAloneInTheOldFormat() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN);
         sheet.startTable().havingValue("a").nextRow().nextCell().endTable(TABLE_STYLE_MEDIUM_2, TableTotals.NONE.with(0, AVERAGE));
         sheet.cell("A3").withFormula("1+1");
 

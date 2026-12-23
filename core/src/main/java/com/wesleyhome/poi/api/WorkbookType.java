@@ -8,7 +8,9 @@ public enum WorkbookType {
     EXCEL_OPEN("xlsx"),
     /**
      * The format of Excel since 2007, of which POI keeps only the latest rows in memory. The generators keep all of them, except those of
-     * {@link SheetGenerator#streamRows}. Tables are left out.
+     * {@link SheetGenerator#streamRows}. Supports everything as well.
+     * Only this type can have formulas with LET, LAMBDA or names that the workbook does not have yet. The first two need the form of the
+     * file, such as {@code _xlfn.LET(_xlpm.x,1,_xlpm.x+1)}.
      */
     EXCEL_STREAM("xlsx");
 

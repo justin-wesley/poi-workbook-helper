@@ -145,6 +145,12 @@ cell.havingValue("2026").startTable();
 
 **Tables cannot overlap or contain merged cells.**
 
+**Tables of `EXCEL_STREAM` must follow these rules, too.** 1.6 left them out of the file, so it did not matter what was in them.
+
+**Formulas of `EXCEL_STREAM` are checked.** 1.6 wrote anything, such as `SUM(1,2`, and Excel did not open the file. Most of these throw
+now. Formulas that only Excel can read are still written, such as those with `LET`, `LAMBDA`, another workbook, or a name that you add to the
+created workbook. Some unusual ones are refused although Excel would open them, for example `(A1):(B2)`, or more than 128 nested parentheses.
+
 **Merged cells cannot hide a value or formula.** 1.6 wrote it to the file, where only the first of the merged cells shows, but
 formulas such as `SUM(A1:C1)` still used it. Leave the value out, or merge fewer cells. If it is meant for formulas only, put
 it into a column that you `hide`. Blank cells and empty texts can stay under merged cells, with their borders.
@@ -393,6 +399,8 @@ same name for different looks, and a report cannot use a name of another one.
 
 ### Values, columns and tables
 
+- **Streamed workbooks have tables.** 1.6 ignored `startTable()` and `endTable(...)` for `EXCEL_STREAM`. Now the file has the
+  table, with its colors, stripes and filter buttons. Remove both calls for plain cells.
 - **`havingValue` follows the new value.** After `havingValue(true)`, `havingValue("true")` writes text, where 1.6 wrote
   a boolean. After `havingValue("x")` or a formula, a number is written as a number, where 1.6 wrote text or a formula.
 - **Dates without a number format** look like dates. 1.6 showed `46037` for January 15, 2026. If you want that number, use

@@ -99,8 +99,8 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
      * An unsigned number or object of another value class in a data class needs a function with `@ReportColumn` that returns it
      * as another type.
      *
-     * @throws IllegalArgumentException if Excel could not open the report, an annotation is wrong, or the workbook is not an
-     * [EXCEL_OPEN][WorkbookType.EXCEL_OPEN] one, because the others have no tables
+     * @throws IllegalArgumentException if Excel could not open the report, an annotation is wrong, or the workbook is an
+     * [EXCEL_BIN][WorkbookType.EXCEL_BIN] one, which has no tables
      */
     public inline fun <reified T : Any> report(records: Iterable<T>) {
         report(records, T::class.java)

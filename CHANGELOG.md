@@ -45,6 +45,10 @@ covers these with examples, for code written for 1.6.
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
   merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
   ended without a start.
+- **Streamed workbooks have tables** (#22). `EXCEL_STREAM` left them out. Now the files have their colors, stripes and filter
+  buttons, and tables that Excel refuses throw. Remove `startTable()` and `endTable(...)` for plain cells.
+- **Most formulas that Excel cannot read throw in streamed workbooks, too** (#22), such as `SUM(1,2`. `EXCEL_STREAM` wrote them, and Excel
+  did not open the file. Formulas with `LET`, `LAMBDA` or a name that the workbook does not have yet are still written there.
 - **Values under merged cells throw.** Nobody saw them, but formulas still used them. Remove the value, or merge fewer cells.
   Cells without a value can stay, for example for a border (#19).
 - **A value whose `toString()` goes to a sheet, row or cell of its own workbook throws** in `createWorkbook()`, because nothing can
@@ -74,6 +78,8 @@ covers these with examples, for code written for 1.6.
 - `streamRows(orders, (row, order) -> ...)` on sheets, for very large ones: the rows are generated while the workbook is written, and
   none of them is kept. With `EXCEL_STREAM`, the memory does not grow with the number of rows. `streamRowsFrom` takes a function that opens a
   `Stream`, which is closed afterwards (#21).
+- Tables in streamed workbooks: with `EXCEL_STREAM`, files have the same tables, totals rows, calculated columns and reports as with
+  `EXCEL_OPEN`, and formulas can refer to tables (#22).
 - `ReportGenerator.into(workbook)` writes reports into a workbook that has other sheets and rows as well (#14).
 - Reports on Kotlin data classes, which work like records (#14).
 - Frozen rows and columns: `withFrozenRows(1)` and `withFrozenColumns(1)` on sheets, and `@Report(freezeHeader = true)` (#12).
@@ -128,7 +134,8 @@ covers these with examples, for code written for 1.6.
 - A `java.sql.Time` shows as `13:45`, and is no longer on a day in 1970 (#15).
 - A `Date` or `Calendar` that is changed after `havingValue`, or for the next record of a report, does not change cells that already
   have it (#15).
-- A formula that POI cannot read fails with an `IllegalArgumentException` that names the formula, cell and sheet (#8).
+- A formula that POI cannot read fails with an `IllegalArgumentException` that names the formula, cell and sheet (#8). With
+  `EXCEL_STREAM`, formulas that only Excel can read are still written (#22).
 - Autosized columns with formulas have room for at least 1,234,567.89, because only Excel knows the results. They showed `###` (#8).
 - `autosize` is much faster, because POI only measures the widest cells of a column: a workbook of 10,000 rows and 20 columns
   takes about a third of the time. The widths are the same but for rounding, at most 2/256 of a character. Texts with

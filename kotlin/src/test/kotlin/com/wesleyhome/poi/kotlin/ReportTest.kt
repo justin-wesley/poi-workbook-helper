@@ -42,6 +42,21 @@ class ReportTest {
     }
 
     @Test
+    fun `a streamed workbook has the same reports and tables`() {
+        fun written(type: WorkbookType) = workbook(type) {
+            report(visits)
+            sheet("Other") { table("Other") { header("a"); row { formula("SUM(Visits[DAYS])") }; totals { sum("a") } } }
+        }.reopen()
+
+        val streamed = written(WorkbookType.EXCEL_STREAM)
+        val inMemory = written(WorkbookType.EXCEL_OPEN)
+
+        assertThat(streamed.flatMap { (it as XSSFSheet).tables }.map { it.ctTable.xmlText() }).hasSize(2)
+            .isEqualTo(inMemory.flatMap { (it as XSSFSheet).tables }.map { it.ctTable.xmlText() })
+        assertThat(streamed.map { it.contents() }).isEqualTo(inMemory.map { it.contents() })
+    }
+
+    @Test
     fun `a class or a configuration can say what is in the report`() {
         val byType = sheet { report(cities) }.contents()
 
