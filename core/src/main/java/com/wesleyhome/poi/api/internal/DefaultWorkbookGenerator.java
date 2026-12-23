@@ -374,10 +374,13 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     /** Runs the function that writes this row. */
     void writeStreamedRow(DefaultRowGenerator row, Runnable function) {
+        CellStyleManager outer = cellStyleManager;
         streamedRow = row;
+        cellStyleManager = row.cellStyleManager();
         try {
             function.run();
         } finally {
+            cellStyleManager = outer;
             streamedRow = null;
         }
     }
@@ -402,8 +405,8 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
      */
     public void checkNotWriting(String what) {
         if (streamedRow != null) {
-            throw new IllegalStateException(String.format("The function of streamRows can only write its own row, which is row %d of sheet '%s'. It cannot %s",
-                streamedRow.rowNum() + 1, streamedRow.sheet(), what));
+            throw new IllegalStateException(String.format("%s can only write its own row, which is row %d of sheet '%s'. It cannot %s",
+                streamedRow.streamed().wording().writer, streamedRow.rowNum() + 1, streamedRow.sheet(), what));
         }
         if (writing) {
             throw new IllegalStateException("Nothing can change the workbook while it is being created, so this cannot " + what);
@@ -419,9 +422,9 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         if (writing) {
             checkNotWriting(String.format("change row %d of sheet '%s'", row.rowNum() + 1, row.sheet()));
         }
-        if (row.isStreamed()) {
-            throw new IllegalStateException(String.format("Row %d of sheet '%s' is written already. It can only be changed inside the function of streamRows",
-                row.rowNum() + 1, row.sheet()));
+        if (row.streamed() != null) {
+            throw new IllegalStateException(String.format("Row %d of sheet '%s' is written already. It can only be changed %s",
+                row.rowNum() + 1, row.sheet(), row.streamed().wording().whenChangeable));
         }
     }
 
