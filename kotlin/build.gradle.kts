@@ -40,8 +40,7 @@ dokka {
 }
 
 tasks.withType<DokkaGenerateTask>().configureEach {
-    // To Dokka, only their paths are inputs.
-    inputs.files(apiLinks.map { it.packageList }).withPropertyName("packageLists").withPathSensitivity(PathSensitivity.NONE)
+    needPackageLists(apiLinks)
 }
 
 // For the test that compiles sources with mistakes. The module itself must not depend on the compiler or its newer stdlib.

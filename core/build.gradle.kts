@@ -30,7 +30,8 @@ val siteJavadoc = tasks.register<Javadoc>("siteJavadoc") {
     title = "${project.name} $version API"
     val links = listOf(jdkApi(), poiApi())
     val stylesheet = rootProject.file("docs/javadoc.css")
-    inputs.files(links.map { it.packageList } + stylesheet).withPathSensitivity(PathSensitivity.NONE).withPathSensitivity(PathSensitivity.NONE)
+    needPackageLists(links)
+    inputs.file(stylesheet).withPathSensitivity(PathSensitivity.NONE)
     (options as StandardJavadocDocletOptions).apply {
         links.forEach { linksOffline(it.site, it.packageList.parent) }
         addFileOption("-add-stylesheet", stylesheet)
