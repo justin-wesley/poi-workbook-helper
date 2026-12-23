@@ -72,9 +72,11 @@ public interface SheetGenerator extends WorkbookCreator {
      *         .withTotals(TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM)));
      * }</pre>
      *
-     * <p>It has all columns whose headers follow each other, whichever cell is the current one, unless {@code endTable} is called on a cell,
-     * which is then in the last column. It ends at the last streamed row of each workbook, and only its totals row comes below. If there are
-     * no items, it gets a blank row, because Excel needs one.
+     * <p>It has all columns whose headers follow each other, whichever cell is the current one. If {@code endTable} is called on a cell, the
+     * table has the columns from the one where it was started to that of the cell instead, and the upper one of the two cells is in the header.
+     *
+     * <p>The table ends at the last streamed row of each workbook, and only its totals row comes below. If there are no items, it gets a blank
+     * row, because Excel needs one.
      *
      * <p>Creating the workbook fails with an {@link IllegalArgumentException} if there are more items than rows left on the sheet, and with an
      * {@link IllegalStateException} if the items return the same iterator, or an iterator of the same stream, as for an earlier workbook. Other

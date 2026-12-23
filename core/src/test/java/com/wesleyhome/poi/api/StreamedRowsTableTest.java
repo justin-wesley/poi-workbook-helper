@@ -18,6 +18,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.TableStyle.TABLE_STYLE_MEDIUM_2;
 import static com.wesleyhome.poi.api.WorkbookDescription.describe;
@@ -141,26 +142,34 @@ class StreamedRowsTableTest {
         }
     }
 
-    /** The same table once with and once without streamed rows, for a type with tables. */
+    /** The same table once with and once without streamed rows, also in the second workbook. */
     private static void assertSame(Consumer<SheetGenerator> normal, Consumer<SheetGenerator> streamed) {
-        List<List<String>> written = new ArrayList<>();
-        for (Consumer<SheetGenerator> way : List.of(normal, streamed)) {
-            SheetGenerator sheet = WorkbookGenerator.createSheet(WorkbookType.EXCEL_STREAM, "Data").autosize();
-            sheet.nextRow().generateCells(List.of("a", "b"), CellGenerator::havingValue);
-            sheet.cell("A1").startTable();
-            way.accept(sheet);
-            written.add(written(sheet.workbook()));
+        for (WorkbookType type : WorkbookType.values()) {
+            List<WorkbookGenerator> workbooks = Stream.of(normal, streamed).map(way -> {
+                SheetGenerator sheet = WorkbookGenerator.createSheet(type, "Data").autosize();
+                sheet.nextRow().generateCells(List.of("a", "b"), CellGenerator::havingValue);
+                sheet.cell("A1").startTable();
+                way.accept(sheet);
+                return sheet.workbook();
+            }).toList();
+            List<String> expected = written(workbooks.get(0));
+            assertThat(written(workbooks.get(1))).as("%s", type).isEqualTo(expected);
+            assertThat(written(workbooks.get(1))).as("the next workbook, %s", type).isEqualTo(expected);
         }
-        assertThat(written.get(1)).isEqualTo(written.get(0));
     }
 
     private static void number(RowGenerator row, Integer number) {
-        row.nextCell().havingValue(number).nextCell().withFormula("[@a]*2");
+        row.nextCell().withDateFormat().havingValue(LocalDate.of(2026, 3, number)).nextCell().withCurrencyFormat()
+            .withFormula(timesA(row, 2));
+    }
+
+    private static String timesA(RowGenerator row, int factor) {
+        return (row.getWorkbookType() == WorkbookType.EXCEL_BIN ? "A" + (row.rowNum() + 1) : "[@a]") + "*" + factor;
     }
 
     @Test
     void canHaveNormalRowsAboveTheStreamedOnes() {
-        TableConfiguration table = named("Items").withTotals(TableTotals.NONE.with("a", TotalsRowFunction.SUM).with("b", TotalsRowFunction.SUM));
+        TableConfiguration table = named("Items").withTotals(TableTotals.NONE.with("a", TotalsRowFunction.MAX).with("b", TotalsRowFunction.SUM));
         for (List<Integer> items : List.of(List.of(2, 3), List.<Integer>of())) {
             assertSame(sheet -> {
                 number(sheet.nextRow(), 1);
@@ -169,6 +178,33 @@ class StreamedRowsTableTest {
             }, sheet -> {
                 number(sheet.nextRow(), 1);
                 sheet.streamRows(items, StreamedRowsTableTest::number).endTable(table);
+            });
+        }
+    }
+
+    @Test
+    void givesATotalTheFormatOfTheFirstRowIfItsColumnHasNoValues() {
+        TableConfiguration table = named("Items").withTotals(TableTotals.NONE.with("a", TotalsRowFunction.SUM).with("b", TotalsRowFunction.SUM));
+        BiConsumer<RowGenerator, Integer> writeRow = (row, item) -> {
+            if (item == 1) {
+                row.nextCell().withCurrencyFormat().nextCell();
+            } else {
+                row.nextCell().withDateFormat().nextCell().withDateFormat();
+            }
+        };
+        for (List<Integer> items : List.of(List.of(1), List.of(1, 2), List.of(2, 1), List.of(2))) {
+            assertSame(sheet -> {
+                items.forEach(item -> writeRow.accept(sheet.nextRow(), item));
+                sheet.endTable(table);
+            }, sheet -> sheet.streamRows(items, writeRow).endTable(table));
+            // The first row is a normal one.
+            assertSame(sheet -> {
+                sheet.nextRow().nextCell().withNumberFormat("0.0%").nextCell();
+                items.forEach(item -> writeRow.accept(sheet.nextRow(), item));
+                sheet.endTable(table);
+            }, sheet -> {
+                sheet.nextRow().nextCell().withNumberFormat("0.0%").nextCell();
+                sheet.streamRows(items, writeRow).endTable(table);
             });
         }
     }
@@ -198,7 +234,7 @@ class StreamedRowsTableTest {
     @Test
     void knowsAColumnWhoseRowsDoNotAllHaveTheSameFormula() {
         BiConsumer<RowGenerator, Integer> writeRow = (row, item) -> row.nextCell().havingValue(item)
-            .nextCell().withFormula(item == 150 ? "[@a]*3" : "[@a]*2");
+            .nextCell().withFormula(timesA(row, item == 150 ? 3 : 2));
         List<Integer> items = IntStream.rangeClosed(1, 200).boxed().toList();
         assertSame(sheet -> {
             items.forEach(item -> writeRow.accept(sheet.nextRow(), item));
@@ -219,6 +255,17 @@ class StreamedRowsTableTest {
             assertThat(start.sheet()).isSameAs(sheet);
             assertThat(tableRanges(sheet)).containsExactly(i == 0 ? "B2:B3" : "B2:C3");
         }
+    }
+
+    @Test
+    void hasItsHeaderInTheRowOfACellAboveTheStart() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
+        sheet.cell("A1").havingValue("a").nextCell().havingValue("b");
+        sheet.cell("A2").havingValue("first").startTable();
+        sheet.streamRows(List.of(1), (row, item) -> row.nextCell().havingValue(item));
+        sheet.cell("B1").endTable(named("Items"));
+
+        assertThat(tableRanges(sheet)).containsExactly("A1:B3");
     }
 
     @Test

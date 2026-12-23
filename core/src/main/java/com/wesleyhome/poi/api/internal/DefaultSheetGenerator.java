@@ -614,13 +614,15 @@ public class DefaultSheetGenerator implements SheetGenerator {
         }
     }
 
+    /** Notes the cells that {@link #lastValue} would find: those with a value, or else that of the first row below the header. */
     private void noteLastValues(DefaultRowGenerator row, Map<Integer, DefaultCellGenerator> lastValues) {
         if (streamedTable == null || streamedTable.totals() == null) {
             return;
         }
+        boolean isFirst = row.rowNum() == streamedTable.range().getFirstRow() + 1;
         for (Integer column : streamedTable.totals().totals().keySet()) {
             DefaultCellGenerator cell = row.existingCell(column);
-            if (cell != null && cell.hasValue()) {
+            if (cell != null && (isFirst || cell.hasValue())) {
                 lastValues.put(column, cell);
             }
         }
@@ -641,7 +643,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
             writeOwnRow(table.totals().rowNum(), row -> {
                 fillTotalsRow(row, table.range(), table.totals().totals());
                 table.totals().totals().forEach((column, total) -> inheritFormat(row.existingCell(column), total,
-                    Optional.ofNullable(lastValues.get(column)).orElseGet(() -> lastValue(table, column, streamedRows.firstRow()))));
+                    Optional.ofNullable(lastValues.get(column)).orElseGet(() -> lastValue(table, column, streamedRows.firstRow() - 1))));
             }, finishedRow);
         }
     }
