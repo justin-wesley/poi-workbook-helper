@@ -2,6 +2,7 @@ package com.wesleyhome.poi.examples;
 
 import com.wesleyhome.poi.api.CellStyler;
 import com.wesleyhome.poi.api.TableStyle;
+import com.wesleyhome.poi.api.TotalsRowFunction;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration;
 import com.wesleyhome.poi.api.report.ReportGenerator;
@@ -63,6 +64,18 @@ final class ReportLayoutExamples {
 
     @Report(sheetName = "Tickets", freezeHeader = true)
     record Ticket(int number, String subject) {
+    }
+
+    /**
+     * Records that are read and written one after the other, and are never all in memory. This could be a query of a database. The
+     * stream is opened for each workbook, and closed after its last record.
+     */
+    static ReportGenerator streamedRecords() {
+        return ReportGenerator.createStreamedReportFrom(() -> IntStream.rangeClosed(1, 20_000).mapToObj(day -> new Reading(day, day * 37 % 1000 / 10.0)), Reading.class);
+    }
+
+    @Report(sheetName = "Readings", freezeHeader = true)
+    record Reading(@ReportColumn int number, @ReportColumn(totalFunction = TotalsRowFunction.AVERAGE) double temperature) {
     }
 
     /** Every report keeps the look of its own styler, also when stylers use the same style names. */
