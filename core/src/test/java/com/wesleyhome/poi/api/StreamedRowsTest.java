@@ -199,6 +199,62 @@ class StreamedRowsTest {
         }
     }
 
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void canAutosizeAColumnThatHasAWidth(WorkbookType type) {
+        String longText = "a text that is much longer than its header";
+        List<BiConsumer<RowGenerator, String>> writers = List.of(
+            (row, text) -> row.nextCell().cellWidth(3).autosize().havingValue(text),
+            (row, text) -> row.nextCell().autosize().cellWidth(3).havingValue(text),
+            // Only the short text after the long one asks for it.
+            (row, text) -> {
+                CellGenerator cell = row.nextCell().cellWidth(3).havingValue(text);
+                if (!text.equals(longText)) {
+                    cell.autosize();
+                }
+            });
+        for (BiConsumer<RowGenerator, String> writer : writers) {
+            for (List<String> texts : List.of(List.of(longText, "x"), List.of("x"))) {
+                for (String above : List.of("h", longText)) {
+                    SheetGenerator normal = WorkbookGenerator.createSheet(type, "Data").autosize();
+                    normal.nextRow().nextCell().cellWidth(4).havingValue(above);
+                    texts.forEach(text -> writer.accept(normal.nextRow(), text));
+
+                    AtomicBoolean autosized = new AtomicBoolean(true);
+                    SheetGenerator streamed = WorkbookGenerator.createSheet(type, "Data").autosize();
+                    streamed.nextRow().nextCell().cellWidth(4).havingValue(above);
+                    streamed.streamRows(texts, (row, text) -> {
+                        if (autosized.get()) {
+                            writer.accept(row, text);
+                        } else {
+                            row.nextCell().cellWidth(3).havingValue(text);
+                        }
+                    });
+
+                    int expected = reopen(normal).getColumnWidth(0);
+                    assertThat(reopen(streamed).getColumnWidth(0)).isEqualTo(expected).isNotEqualTo(3 * 256);
+                    assertThat(reopen(streamed).getColumnWidth(0)).isEqualTo(expected);
+                    autosized.set(false);
+                    assertThat(reopen(streamed).getColumnWidth(0)).isEqualTo(3 * 256);
+                }
+            }
+        }
+    }
+
+    @Test
+    void cannotBeWrittenByTheTextOfAValue() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
+        sheet.nextRow().nextCell().havingValue(new Object() {
+            @Override
+            public String toString() {
+                return "rows: " + sheet.row(0).rowNum();
+            }
+        });
+
+        assertThatIllegalStateException().isThrownBy(sheet::createWorkbook)
+            .withMessage("Nothing can change the workbook while it is being created, so this cannot go to row 1 of sheet 'Data'");
+    }
+
     static Stream<Arguments> waysOutOfTheRow() {
         return Stream.of(
             arguments("add another row", (Consumer<RowGenerator>) RowGenerator::nextRow),

@@ -47,6 +47,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final Set<Integer> hiddenColumns = new TreeSet<>();
     /** Only for the workbook that is being written. */
     private final Set<Integer> columnsHiddenByStreamedRows = new TreeSet<>();
+    /** Only for the workbook that is being written. */
+    private final Set<Integer> columnsAutosizedByStreamedRows = new TreeSet<>();
     private final List<Table> tables = new ArrayList<>();
     private final List<Band> bands = new ArrayList<>();
     private final Map<CellRangeAddress, DefaultValidation> validations = new LinkedHashMap<>();
@@ -324,8 +326,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
     @Override
     public SheetGenerator autosize(int... columnNums) {
         for (int columnNum : columnNums) {
-            // A streamed row can ask for what will be done anyway.
-            if (!workbookGenerator.isWriting() || !autosizeAll && !autosizeColumns.contains(columnNum)) {
+            // A streamed row can only ask for a column that is measured anyway.
+            if (streamedRow() != null && (autosizeAll || autosizeColumns.contains(columnNum))) {
+                this.columnsAutosizedByStreamedRows.add(columnNum);
+            } else {
                 checkCanAutosize();
                 this.autosizeColumns.add(columnNum);
             }
@@ -350,12 +354,19 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final class AutosizedColumns {
         private final Set<Integer> columns = new TreeSet<>(autosizeColumns);
         private final Set<Integer> columnsWithWidth = new HashSet<>();
+        /** Also those with a width, because a later streamed row can still ask for them. */
+        private final Set<Integer> measured = new HashSet<>(autosizeColumns);
 
         void addThoseOf(Collection<DefaultRowGenerator> rows) {
             if (autosizeAll) {
                 rows.forEach(row -> row.collectColumns(columns, columnsWithWidth));
+                if (streamedRows != null) {
+                    measured.addAll(columnsWithWidth);
+                }
                 columns.removeAll(columnsWithWidth);
                 columns.addAll(autosizeColumns);
+                columns.addAll(columnsAutosizedByStreamedRows);
+                measured.addAll(columns);
             }
         }
     }
@@ -503,9 +514,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
         this.writtenTables = writtenTables;
         hyperlinkCount = 0;
         columnsHiddenByStreamedRows.clear();
+        columnsAutosizedByStreamedRows.clear();
         AutosizedColumns autosized = new AutosizedColumns();
         autosized.addThoseOf(rows.values());
-        ColumnSizer columnSizer = new ColumnSizer(autosized.columns);
+        ColumnSizer columnSizer = new ColumnSizer(autosized.measured);
         List<Table> tablesWithTotals = tables.stream().filter(table -> table.totals() != null).toList();
         tablesWithTotals.forEach(this::inheritFormats);
         List<TotalsRow.Calculation> calculations = tablesWithTotals.stream().map(TotalsRow.Calculation::new).toList();
@@ -521,7 +533,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
                 row.measure(row.applyRow(sheet), columnSizer);
             });
         }
-        columnSizer.apply(sheet);
+        columnSizer.apply(sheet, autosized.columns);
         bands.forEach(band -> band.banding().applyTo(sheet, band.range()));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
         columnsHiddenByStreamedRows.forEach(colNum -> sheet.setColumnHidden(colNum, true));

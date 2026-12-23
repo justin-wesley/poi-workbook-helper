@@ -26,7 +26,7 @@ final class ColumnSizer {
     private static final int MAX_COLUMN_WIDTH = 255 * 256;
     /** Room for 1,234,567.89, because the result of most formulas is only known to Excel. */
     private static final double FORMULA_CHARACTERS = 12;
-    private final Set<Integer> columns;
+    private final Set<Integer> measuredColumns;
     private final Map<Group, Widest> widestCells = new HashMap<>();
     private final Map<Integer, TextWidths> fonts = new HashMap<>();
     private final DataFormatter formatter = new DataFormatter();
@@ -35,8 +35,8 @@ final class ColumnSizer {
     /** Null until the first text is measured, because this loads the fonts. */
     private Float digitWidth;
 
-    ColumnSizer(Set<Integer> columns) {
-        this.columns = columns;
+    ColumnSizer(Set<Integer> measuredColumns) {
+        this.measuredColumns = measuredColumns;
     }
 
     /** Cells of which the one with the widest text is the widest. */
@@ -64,7 +64,7 @@ final class ColumnSizer {
     /** Takes a finished cell into account. The text of merged cells is spread over their columns. */
     void add(Cell cell, int cellsToMerge) {
         for (int column = cell.getColumnIndex(); column <= cell.getColumnIndex() + cellsToMerge; column++) {
-            if (columns.contains(column)) {
+            if (measuredColumns.contains(column)) {
                 add(column, cell, cellsToMerge);
             }
         }
@@ -132,13 +132,13 @@ final class ColumnSizer {
         };
     }
 
-    /** Sizes the columns after all cells were added. */
-    void apply(Sheet sheet) {
+    /** Sizes these of the measured columns after all cells were added. */
+    void apply(Sheet sheet, Set<Integer> columns) {
         if (columns.isEmpty()) {
             return;
         }
         widestCells.forEach((group, widest) -> {
-            if (widest.cell != null) {
+            if (widest.cell != null && columns.contains(group.column())) {
                 measure(group.column(), widest.cell, group.cellsToMerge());
             }
         });
