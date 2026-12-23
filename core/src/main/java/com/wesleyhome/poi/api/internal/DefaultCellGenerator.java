@@ -160,7 +160,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
     @Override
     public CellGenerator mergeWithNextXCells(int numberOfCellsToMerge) {
         this.cellsToMerge = numberOfCellsToMerge;
-        rowGenerator.noteMergedCells();
+        rowGenerator.noteMergedCells(numberOfCellsToMerge);
         return this;
     }
 
@@ -168,8 +168,17 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
         return cellWidth != null;
     }
 
-    int getCellsToMerge() {
+    public int getCellsToMerge() {
         return cellsToMerge;
+    }
+
+    /** The last of the merged cells, or this one. */
+    int lastColumn() {
+        return columnNum + cellsToMerge;
+    }
+
+    CellRangeAddress mergedCells() {
+        return new CellRangeAddress(rowNum(), rowNum(), columnNum, lastColumn());
     }
 
     @Override
@@ -380,10 +389,9 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     /** Merges cells after all cells of the row were written, because the others may be generated as well. */
     void applyMerge(Row row) {
-        int lastColumn = columnNum + cellsToMerge;
         // POI's own check compares every merged range with all others of the sheet. The row has done that already.
-        row.getSheet().addMergedRegionUnsafe(new CellRangeAddress(rowNum(), rowNum(), columnNum, lastColumn));
-        cellStyleManager().applyMergedCellStyle(row, columnNum, lastColumn, look());
+        row.getSheet().addMergedRegionUnsafe(mergedCells());
+        cellStyleManager().applyMergedCellStyle(row, columnNum, lastColumn(), look());
     }
 
     private void applyHyperlink(Cell cell) {
@@ -408,6 +416,11 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
     @Override
     public boolean hasValue() {
         return cellValue != null;
+    }
+
+    /** Whether the value is something else than an empty text. */
+    boolean hasText() {
+        return hasValue() && !text().isEmpty();
     }
 
     boolean hasDate() {

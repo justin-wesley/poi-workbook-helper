@@ -18,7 +18,7 @@ public class DefaultRowGenerator implements RowGenerator {
     private CellGenerator workingCell;
     private NavigableMap<Integer, DefaultCellGenerator> cells;
     private int startColumn;
-    private boolean canHaveMergedCells;
+    private int mostCellsToMerge;
 
     public DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum) {
         this.sheetGenerator = sheetGenerator;
@@ -136,19 +136,18 @@ public class DefaultRowGenerator implements RowGenerator {
         return last;
     }
 
-    void noteMergedCells() {
-        canHaveMergedCells = true;
+    void noteMergedCells(int cellsToMerge) {
+        mostCellsToMerge = Math.max(mostCellsToMerge, cellsToMerge);
     }
 
-    /** Says whether the cell has a value or is one of several merged ones. */
+    /** Says whether the cell has a value, or merged cells that start on its left cover it. */
     boolean isTaken(int columnNum) {
         DefaultCellGenerator cell = cells.get(columnNum);
         if (cell != null && cell.hasValue()) {
             return true;
         }
-        // Looking through all cells on the left for each cell of a long row takes too long.
-        return canHaveMergedCells && cells.headMap(columnNum, true).values().stream()
-            .anyMatch(left -> left.getCellsToMerge() > 0 && left.columnNum() + left.getCellsToMerge() >= columnNum);
+        // Looking through all cells on the left for each cell of a long row would take too long.
+        return cells.subMap(columnNum - mostCellsToMerge, columnNum).values().stream().anyMatch(left -> left.lastColumn() >= columnNum);
     }
 
     /** Returns the cell, or null if it was not created yet. */
@@ -176,29 +175,27 @@ public class DefaultRowGenerator implements RowGenerator {
             row.setHeightInPoints(this.rowHeight);
         }
         cells.forEach((colNum, cellGen) -> cellGen.applyCell(row));
-        int lastMergedColumn = -1;
+        mergeCells(row);
+        return row;
+    }
+
+    private void mergeCells(Row row) {
+        DefaultCellGenerator merged = null;
         for (DefaultCellGenerator cell : cells.values()) {
+            // Blank cells are fine, for example for a border.
+            if (merged != null && cell.columnNum() <= merged.lastColumn() && (cell.getCellsToMerge() > 0 || cell.hasText())) {
+                throw ((DefaultSheetGenerator) sheetGenerator).hiddenCell(cell, merged);
+            }
             if (cell.getCellsToMerge() > 0) {
-                if (cell.columnNum() <= lastMergedColumn) {
-                    throw new IllegalStateException(String.format("The merged cells on sheet '%s' that start at %s overlap others", sheet.getSheetName(), cell.cellAddress()));
-                }
                 cell.applyMerge(row);
-                lastMergedColumn = cell.columnNum() + cell.getCellsToMerge();
+                merged = cell;
             }
         }
-        return row;
     }
 
     /** Takes the finished row into account for the widths of the columns. */
     void measure(Row row, ColumnSizer columnSizer) {
-        int lastMergedColumn = -1;
-        for (DefaultCellGenerator cell : cells.values()) {
-            // A cell below merged ones does not show.
-            if (cell.columnNum() > lastMergedColumn) {
-                columnSizer.add(row.getCell(cell.columnNum()), cell.getCellsToMerge());
-                lastMergedColumn = cell.columnNum() + cell.getCellsToMerge();
-            }
-        }
+        cells.forEach((columnNum, cell) -> columnSizer.add(row.getCell(columnNum), cell.getCellsToMerge()));
     }
 
     @Override
