@@ -75,6 +75,6 @@ needs Java 17, and the module for Kotlin needs Kotlin 2.2 or newer. The
 
 - Apache POI 6.0.1 is the only dependency of the Java library.
 - Runnable [examples](https://github.com/wesleyhome-com/poi-workbook-helper/tree/main/examples/src/main).
-- The [API documentation](https://wesleyhome-com.github.io/poi-workbook-helper/) of both modules.
+- The [API documentation](https://wesleyhome-com.github.io/poi-workbook-helper/api/) of both modules.
 
 [Unreleased]: https://github.com/wesleyhome-com/poi-workbook-helper/commits/main

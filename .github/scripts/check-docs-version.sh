@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decides whether the API documentation of a version may go online, where it replaces that of any other
+# Decides whether the documentation of a version may go online, where it replaces that of any other
 # version, and fails before anything is built if not.
 #
 # Only final versions (X.Y.Z) with a tag may, and only from main, because the github-pages environment

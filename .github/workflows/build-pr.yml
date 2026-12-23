@@ -17,6 +17,9 @@ jobs:
     steps:
       - name: Checkout project sources
         uses: actions/checkout@v7
+        with:
+          # Neither the build nor the packages from npm get the token of this job.
+          persist-credentials: false
       - name: Test the scripts
         run: |
           for test in .github/scripts/test/*-test.sh; do
@@ -32,6 +35,23 @@ jobs:
       - name: Run build with Gradle Wrapper
         # The tests also run if the documentation fails, and the other way round.
         run: ./gradlew build javadoc apiSite --no-daemon --continue
+      - name: Set up Node
+        if: ${{ !cancelled() }}
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: website/.node-version
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Test and build the website
+        if: ${{ !cancelled() }}
+        working-directory: website
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+      - name: Put the website and the API documentation together
+        working-directory: website
+        run: npm run assemble
       - name: Keep reports and example workbooks
         if: always()
         uses: actions/upload-artifact@v7
@@ -43,11 +63,11 @@ jobs:
             examples/build/workbooks
           retention-days: 7
       # To download and look at. Nothing is published.
-      - name: Keep the API documentation
+      - name: Keep the site
         uses: actions/upload-artifact@v7
         with:
-          name: api-site
-          path: build/api-site
+          name: site
+          path: build/site
           retention-days: 7
 
   # Only for the classes that changed. mutation-tests.yml runs them for the whole library after the merge.

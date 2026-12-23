@@ -300,6 +300,8 @@ public class StreamedRowsQuickStart {
   would have none of these rows.
 - **Only `EXCEL_STREAM` keeps the memory flat**, except for links and merged cells, which POI keeps. The other types can use `streamRows`
   too, but POI has their whole workbook in memory. `EXCEL_STREAM` needs a temporary file instead, with about 50 to 70 bytes for a cell with a number or a short text.
+- **For 500,000 rows of ten short texts**, a heap of 24 MB was enough as a streamed report, and 832 MB with normal rows in an `EXCEL_STREAM` workbook. This was measured
+  on JDK 17.0.17 with [`MemoryComparison`](examples/src/test/java/com/wesleyhome/poi/examples/website/MemoryComparison.java).
 
 In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amount) }` in a `sheet` block, also for a `Sequence`.
 In a `table` block, it goes below the `header`, and `totals` can follow.
@@ -402,18 +404,18 @@ Needs a JDK 17 or newer to start Gradle, which downloads JDK 17 for the build it
 This also runs the [examples](examples/src/main/java/com/wesleyhome/poi/examples), which write their
 workbooks to `examples/build/workbooks`.
 
-## API documentation
+## Documentation site
 
 From 1.0.0 on, each final release [puts its documentation](#releasing) at
-<https://wesleyhome-com.github.io/poi-workbook-helper/>. Before that release, nothing is there. For any other version, build it yourself:
+<https://wesleyhome-com.github.io/poi-workbook-helper/>, with the API documentation in [api](https://wesleyhome-com.github.io/poi-workbook-helper/api/).
+Before that release, nothing is there. For any other version, build the API documentation yourself:
 
 ```
 ./gradlew apiSite
 ```
 
 writes the Javadoc of the library and the documentation of the Kotlin module to `build/api-site`, linked with each other, the JDK
-and POI. It fails if a link leads nowhere. Pull requests have it as the artifact `api-site`. The start page is
-[docs/api-site.md](docs/api-site.md).
+and POI. It fails if a link leads nowhere. The start page is [docs/api-site.md](docs/api-site.md).
 
 The menu and the search of the Kotlin pages need a web server, such as the one of JDK 18 or newer, with the absolute path of the folder:
 
@@ -422,6 +424,26 @@ jwebserver -d /path/to/poi-workbook-helper/build/api-site
 ```
 
 Or open `index.html` in a browser from IntelliJ IDEA, which has a server as well.
+
+The home page and the release notes are in [website](website), a [VitePress](https://vitepress.dev) site for the version of
+[.node-version](website/.node-version) of Node. After `./gradlew apiSite`, this writes the whole site to `build/site`, with the API documentation in
+`api`, and fails if one of its links leads nowhere:
+
+```
+cd website
+npm ci --ignore-scripts
+npm test
+npm run build
+npm run assemble
+```
+
+`npm run dev` shows the pages while you change them, without the API documentation. Pull requests have the whole site as the artifact `site`.
+
+- The version comes from `gradle.properties`, and the release notes and highlights from the [changelog](CHANGELOG.md). Before the first release, the
+  home page shows a preview of `[Unreleased]`.
+- The code on the home page is in the [tests of the examples](examples/src/test), between `website:start` and `website:end`. They run it, and compare
+  its workbooks with [demo.json](website/data/demo.json), which the page draws.
+- The site expects to be at `/poi-workbook-helper/`. For a domain of its own, change `BASE` in [links.mjs](website/lib/links.mjs).
 
 The packages of the other sites are in [gradle/package-lists](gradle/package-lists), so that the build does not need these sites.
 After an update to another minor version of POI, `apiSite` says which file to save there. A new package of the library goes into
@@ -458,7 +480,7 @@ Set up once:
   protected, deploy keys must be allowed to bypass that.
 - The secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` and `SIGNING_KEY_PASSWORD`, which the
   snapshots use as well.
-- GitHub Pages, with GitHub Actions as its source, for the [API documentation](#api-documentation). Its environment
+- GitHub Pages, with GitHub Actions as its source, for the [documentation site](#documentation-site). Its environment
   `github-pages` only needs to accept `main`.
 - The labels that `pr-changelog.yml` asks for: `build`, `documentation`, `dependencies`, `breaking` and
   `skip-changelog`, next to GitHub's own `bug` and `enhancement`.
@@ -474,9 +496,9 @@ For each release:
    `gradle.properties` without `-SNAPSHOT`, and `main` moves on to the next patch version.
 4. Update open pull requests from `main`, or their changelog entries can end up in the released section.
 
-A final release then puts its documentation on the [API site](https://wesleyhome-com.github.io/poi-workbook-helper/), instead of that
+A final release then puts its documentation on the [site](https://wesleyhome-com.github.io/poi-workbook-helper/), instead of that
 of the version before. If this fails, the release is still complete, and the run stays green with a red job `docs`. Run
-**Publish API Documentation** from `main` with the version once the cause is fixed. It also publishes an older version again,
+**Publish Documentation** from `main` with the version once the cause is fixed. It also publishes an older version again,
 but replaces a newer one only if you tick `replace_newer`.
 
 If the run fails, look on the [Central portal](https://central.sonatype.com/publishing/deployments) first. If the version
@@ -489,4 +511,4 @@ is published there, do not run the release again, but finish it by hand. The log
 3. Set `version` to the next snapshot and commit.
 4. Push the tag, and bring both commits to `main`, with a merge if it has moved on.
 5. Create the GitHub release from the tag, with that section of the changelog, and close the milestone.
-6. Run **Publish API Documentation** with the version, unless it is a pre-release.
+6. Run **Publish Documentation** with the version, unless it is a pre-release.
