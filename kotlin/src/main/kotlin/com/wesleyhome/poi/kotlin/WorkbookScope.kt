@@ -7,6 +7,7 @@ import com.wesleyhome.poi.api.WorkbookGenerator
 import com.wesleyhome.poi.api.WorkbookType
 import com.wesleyhome.poi.api.report.ReportConfiguration
 import com.wesleyhome.poi.api.report.ReportGenerator
+import java.util.stream.Stream
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind.EXACTLY_ONCE
 import kotlin.contracts.contract
@@ -102,9 +103,8 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
      * @throws IllegalArgumentException if Excel could not open the report, an annotation is wrong, or the workbook is an
      * [EXCEL_BIN][WorkbookType.EXCEL_BIN] one, which has no tables
      */
-    public inline fun <reified T : Any> report(records: Iterable<T>) {
+    public inline fun <reified T : Any> report(records: Iterable<T>): Unit =
         report(records, T::class.java)
-    }
 
     /** Adds a report on this class, see the function without it. */
     public fun <T : Any> report(records: Iterable<T>, reportClass: Class<T>) {
@@ -114,6 +114,73 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
     /** Adds a report whose sheet, columns and look the configuration describes, see the function without it. */
     public fun <T : Any> report(records: Iterable<T>, configuration: ReportConfiguration<T>) {
         ReportGenerator.into(generator).applyReport(records, configuration)
+    }
+
+    /**
+     * Adds a [report] whose records are read while the workbook is written, one after the other, and not kept. For very many records. In an
+     * [EXCEL_STREAM][WorkbookType.EXCEL_STREAM] workbook, the memory does not grow with their number, except for links, which POI keeps.
+     *
+     * ```
+     * workbook(WorkbookType.EXCEL_STREAM) { streamedReport(orders) }.writeTo(file)
+     * ```
+     *
+     * **The records are read later**, each time that a workbook is created, by `createWorkbook()` or `writeTo(...)`, so what they come from
+     * must still be open. The properties and formatters run then too. A record that cannot be written fails then, after others are written
+     * already. What is wrong with the report itself still fails here.
+     *
+     * Nothing can follow on its sheet, also no other report. It can go below others, and other sheets can have more.
+     *
+     * Creating the workbook fails with an [IllegalStateException] if the records return the same iterator as for an earlier workbook. Other
+     * sources that can be read only once are not noticed: a second workbook would then have none of the records.
+     *
+     * @param records must start from the beginning for each workbook
+     * @throws IllegalArgumentException if Excel could not open the report, whatever its records are, an annotation is wrong, or the workbook
+     * is an [EXCEL_BIN][WorkbookType.EXCEL_BIN] one, which has no tables
+     * @throws IllegalStateException if the sheet has streamed rows already
+     */
+    public inline fun <reified T : Any> streamedReport(records: Iterable<T>): Unit =
+        streamedReport(records, T::class.java)
+
+    /** Adds a report on this class, see the function without it. */
+    public fun <T : Any> streamedReport(records: Iterable<T>, reportClass: Class<T>) {
+        ReportGenerator.into(generator).applyStreamedReport(records, reportClass)
+    }
+
+    /** Adds a report whose sheet, columns and look the configuration describes, see the function without it. */
+    public fun <T : Any> streamedReport(records: Iterable<T>, configuration: ReportConfiguration<T>) {
+        ReportGenerator.into(generator).applyStreamedReport(records, configuration)
+    }
+
+    /** Adds a report on the records of a sequence, see the function for an [Iterable]. */
+    public inline fun <reified T : Any> streamedReport(records: Sequence<T>): Unit =
+        streamedReport(records.asIterable(), T::class.java)
+
+    /** Adds a report on the records of a sequence, see the function for an [Iterable]. */
+    public fun <T : Any> streamedReport(records: Sequence<T>, configuration: ReportConfiguration<T>) {
+        streamedReport(records.asIterable(), configuration)
+    }
+
+    /**
+     * Adds a report on the records of a stream that has to be closed, such as the result of a database query, as [streamedReport] does.
+     *
+     * ```
+     * streamedReportFrom({ repository.streamAll() })
+     * ```
+     *
+     * @param streams is asked for a new stream each time that a workbook is created. It must open the source itself. The stream is closed
+     * after its last record, and also if anything fails.
+     */
+    public inline fun <reified T : Any> streamedReportFrom(noinline streams: () -> Stream<out T>): Unit =
+        streamedReportFrom(streams, T::class.java)
+
+    /** Adds a report on this class, see the function without it. */
+    public fun <T : Any> streamedReportFrom(streams: () -> Stream<out T>, reportClass: Class<T>) {
+        ReportGenerator.into(generator).applyStreamedReportFrom(streams, reportClass)
+    }
+
+    /** Adds a report whose sheet, columns and look the configuration describes, see the function without it. */
+    public fun <T : Any> streamedReportFrom(streams: () -> Stream<out T>, configuration: ReportConfiguration<T>) {
+        ReportGenerator.into(generator).applyStreamedReportFrom(streams, configuration)
     }
 
     internal fun nameOf(style: Style): String {

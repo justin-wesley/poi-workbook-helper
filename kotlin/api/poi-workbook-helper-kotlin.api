@@ -165,6 +165,11 @@ public final class com/wesleyhome/poi/kotlin/WorkbookScope {
 	public final fun report (Ljava/lang/Iterable;Lcom/wesleyhome/poi/api/report/ReportConfiguration;)V
 	public final fun report (Ljava/lang/Iterable;Ljava/lang/Class;)V
 	public final fun sheet (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/WorkbookSheet;
+	public final fun streamedReport (Ljava/lang/Iterable;Lcom/wesleyhome/poi/api/report/ReportConfiguration;)V
+	public final fun streamedReport (Ljava/lang/Iterable;Ljava/lang/Class;)V
+	public final fun streamedReport (Lkotlin/sequences/Sequence;Lcom/wesleyhome/poi/api/report/ReportConfiguration;)V
+	public final fun streamedReportFrom (Lkotlin/jvm/functions/Function0;Lcom/wesleyhome/poi/api/report/ReportConfiguration;)V
+	public final fun streamedReportFrom (Lkotlin/jvm/functions/Function0;Ljava/lang/Class;)V
 	public final fun style (Ljava/lang/String;Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;)Lcom/wesleyhome/poi/kotlin/Style;
 	public static synthetic fun style$default (Lcom/wesleyhome/poi/kotlin/WorkbookScope;Ljava/lang/String;Lcom/wesleyhome/poi/kotlin/Style;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lcom/wesleyhome/poi/kotlin/Style;
 }
