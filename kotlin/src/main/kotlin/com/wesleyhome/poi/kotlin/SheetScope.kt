@@ -5,12 +5,15 @@ package com.wesleyhome.poi.kotlin
 import com.wesleyhome.poi.api.Banding
 import com.wesleyhome.poi.api.CellNameHelper
 import com.wesleyhome.poi.api.PrintSetup
+import com.wesleyhome.poi.api.RowGenerator
 import com.wesleyhome.poi.api.SheetGenerator
 import com.wesleyhome.poi.api.TableStyle
 import com.wesleyhome.poi.api.Validation
 import com.wesleyhome.poi.api.WorkbookType
 import org.apache.poi.ss.SpreadsheetVersion
 import java.util.BitSet
+import java.util.function.BiConsumer
+import java.util.stream.Stream
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind.EXACTLY_ONCE
 import kotlin.contracts.contract
@@ -84,6 +87,7 @@ public class SheetScope internal constructor(
 
     /** Where the next block goes: below the last one, and below the rows that reports and the Java API have added. */
     private fun nextRow(): Int {
+        generator.checkNotWriting("add anything else to sheet '${sheet.name}'")
         val rowBelowAll = generator.rowBelowAll
         return if (rowBelowAll > lastOwnRow + 1) maxOf(rowAfterBlocks, rowBelowAll) else rowAfterBlocks
     }
@@ -107,6 +111,85 @@ public class SheetScope internal constructor(
         } finally {
             table.close()
             rowAfterBlocks = table.nextRow
+        }
+    }
+
+    /**
+     * Adds a row for each item, without keeping these rows in memory. For very large sheets. In an
+     * [EXCEL_STREAM][WorkbookType.EXCEL_STREAM] workbook, the memory does not grow with the number of rows, except for links and
+     * merged cells, which POI keeps. The other types can use this as well, but POI keeps their whole workbook in memory.
+     *
+     * ```
+     * workbook(WorkbookType.EXCEL_STREAM) {
+     *     sheet("Orders") {
+     *         row { cells("Name", "Amount") }
+     *         streamRows(orders) { order -> cell(order.name); cell(order.amount) { currency() } }
+     *     }
+     * }.writeTo(file)
+     * ```
+     *
+     * **The [block] does not run now**, but each time that a workbook is created, by `createWorkbook()` or `writeTo(...)`. The items are
+     * read then too, so what they come from must still be open. An exception of the block or the items passes through these functions.
+     *
+     * The block can only write its own row, and cannot define styles. What the items come from cannot change the workbook at all.
+     * Nothing can come below these rows. A cell at an address must be above them. A table cannot contain them yet.
+     *
+     * Creating the workbook fails with an [IllegalArgumentException] if there are more items than rows left on the sheet, and with an
+     * [IllegalStateException] if the items return the same iterator, or an iterator of the same stream, as for an earlier workbook.
+     * Other sources that can be read only once are not noticed: a second workbook would then have none of these rows.
+     *
+     * @param items must start from the beginning for each workbook
+     * @param from the column of the first cell
+     * @throws IllegalStateException if there is a cell below already, or the sheet has streamed rows
+     */
+    public fun <T> streamRows(items: Iterable<T>, from: String = "A", block: RowScope.(T) -> Unit) {
+        val write = writerOf(from, block)
+        generator.streamRows(items, write)
+    }
+
+    /** Adds a row for each item of a sequence, such as the lines of a file, see the function for an [Iterable]. */
+    public fun <T> streamRows(items: Sequence<T>, from: String = "A", block: RowScope.(T) -> Unit) {
+        streamRows(items.asIterable(), from, block)
+    }
+
+    /**
+     * Adds a row for each item of a stream that has to be closed, such as the result of a database query, as [streamRows] does.
+     *
+     * ```
+     * streamRowsFrom({ repository.streamAll() }) { order -> cell(order.name) }
+     * ```
+     *
+     * @param streams is asked for a new stream each time that a workbook is created. It must open the source itself, as
+     * `{ Files.lines(file) }` does. With `reader::lines` of a reader that is open already, a second workbook would have none of these
+     * rows. The stream is closed after its last item, and also if anything fails.
+     * @param from the column of the first cell
+     * @throws IllegalStateException if there is a cell below already, or the sheet has streamed rows
+     */
+    public fun <T> streamRowsFrom(streams: () -> Stream<out T>, from: String = "A", block: RowScope.(T) -> Unit) {
+        val write = writerOf(from, block)
+        generator.streamRowsFrom(streams, write)
+    }
+
+    private fun <T> writerOf(from: String, block: RowScope.(T) -> Unit): BiConsumer<RowGenerator, T> {
+        val column = columnIndex(from)
+        val firstRow = nextRow()
+        val rowBelowAll = generator.rowBelowAll
+        check(rowBelowAll <= firstRow) {
+            "Row $rowBelowAll of sheet '${sheet.name}' has a cell already, but the rows from ${firstRow + 1} on would be streamed. Write that cell in the block of its row"
+        }
+        // The Java API streams right below the last row that it has.
+        if (rowBelowAll < firstRow) generator.row(firstRow - 1)
+        // So that nothing goes above the streamed rows by itself, wherever those of the last workbook ended.
+        rowAfterBlocks = firstRow
+        return BiConsumer { row, item ->
+            workbook.inSheet(this) {
+                try {
+                    RowScope(this, row, column, tableEnd = null).block(item)
+                } finally {
+                    // Nothing of these rows can stay in memory.
+                    takenColumns.remove(row.rowNum())
+                }
+            }
         }
     }
 
@@ -164,6 +247,7 @@ public class SheetScope internal constructor(
     /** Fails if one of the cells was written before, or is outside the sheet. */
     internal fun take(row: Int, column: Int, width: Int) {
         checkFits(row, column, width)
+        generator.checkAboveStreamedRows(row)
         lastOwnRow = maxOf(lastOwnRow, row)
         val columns = takenColumns.getOrPut(row, ::BitSet)
         for (taken in column until column + width) {

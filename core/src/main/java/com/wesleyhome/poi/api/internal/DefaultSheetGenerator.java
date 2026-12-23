@@ -24,7 +24,11 @@ import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTTableColumn;
 import org.openxmlformats.schemas.spreadsheetml.x2006.main.STTotalsRowFunction;
 
 import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 public class DefaultSheetGenerator implements SheetGenerator {
     /** Excel refuses to open a file with more links on one sheet. */
@@ -41,12 +45,18 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private final Set<Integer> autosizeColumns = new TreeSet<>();
     private boolean autosizeAll;
     private final Set<Integer> hiddenColumns = new TreeSet<>();
+    /** Only for the workbook that is being written. */
+    private final Set<Integer> columnsHiddenByStreamedRows = new TreeSet<>();
+    /** Only for the workbook that is being written. */
+    private final Set<Integer> columnsAutosizedByStreamedRows = new TreeSet<>();
     private final List<Table> tables = new ArrayList<>();
     private final List<Band> bands = new ArrayList<>();
     private final Map<CellRangeAddress, DefaultValidation> validations = new LinkedHashMap<>();
     private DefaultPrintSetup printSetup;
     private int frozenRows;
     private int frozenColumns;
+    /** Those below all other rows, or null. */
+    private StreamedRows<?> streamedRows;
     private int hyperlinkCount;
     /** Of the workbook that is being written. */
     private WrittenTables writtenTables;
@@ -62,6 +72,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator withSheetName(String sheetName) {
+        workbookGenerator.checkNotWriting("rename a sheet");
         workbookGenerator.moveToName(this, sheetName);
         setName(sheetName);
         return this;
@@ -78,12 +89,13 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     /** Says whether no row was created yet. */
     public boolean isEmpty() {
-        return rows.isEmpty();
+        return rows.isEmpty() && streamedRows == null;
     }
 
     @Override
     public SheetGenerator withStartRow(int rowNum) {
-        if (!rows.isEmpty()) {
+        workbookGenerator.checkNotWriting("change the start row");
+        if (!isEmpty()) {
             throw new IllegalArgumentException("Rows have already been generated. This must be called before any rows are created");
         }
         startRowNum = rowNum;
@@ -112,7 +124,49 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public RowGenerator row(int rowNum) {
+        if (workbookGenerator.isWriting()) {
+            DefaultRowGenerator streamed = streamedRow();
+            if (streamed != null && streamed.rowNum() == rowNum) {
+                return streamed;
+            }
+            workbookGenerator.checkNotWriting(String.format("go to row %d of sheet '%s'", rowNum + 1, sheetName));
+        }
+        checkAboveStreamedRows(rowNum);
         return workingRow = rows.computeIfAbsent(rowNum, rn -> new DefaultRowGenerator(this, rn));
+    }
+
+    @Override
+    public <T> SheetGenerator streamRows(Iterable<T> items, BiConsumer<RowGenerator, ? super T> writeRow) {
+        return streamRows(new StreamedRows.Items<>(items, workbookGenerator.usedIterators()), writeRow);
+    }
+
+    @Override
+    public <T> SheetGenerator streamRowsFrom(Supplier<? extends Stream<? extends T>> streams, BiConsumer<RowGenerator, ? super T> writeRow) {
+        return streamRows(new StreamedRows.Streams<T>(streams), writeRow);
+    }
+
+    private <T> SheetGenerator streamRows(StreamedRows.Source<T> source, BiConsumer<RowGenerator, ? super T> writeRow) {
+        Objects.requireNonNull(writeRow, "writeRow");
+        workbookGenerator.checkNotWriting("stream other rows");
+        workbookGenerator.checkNoOpenTable("streamRows");
+        if (streamedRows != null) {
+            throw new IllegalStateException(String.format("The sheet '%s' has streamed rows already. Nothing can come after them, so write all items in one call", sheetName));
+        }
+        streamedRows = new StreamedRows<>(nextRowNum(), source, writeRow);
+        return this;
+    }
+
+    /** Fails if nothing can be added to the sheet, because its last rows are not known before the workbook is written. */
+    public void checkCanAddRows() {
+        checkAboveStreamedRows(nextRowNum());
+    }
+
+    /** Fails for a row that only {@link #streamRows} can write, unless its function is running. */
+    public void checkAboveStreamedRows(int rowNum) {
+        if (streamedRows != null && streamedRow() == null && rowNum >= streamedRows.firstRow()) {
+            throw new IllegalStateException(String.format("Row %d of sheet '%s' cannot be written, because the rows from %d on belong to streamRows, "
+                + "which must come last on its sheet", rowNum + 1, sheetName, streamedRows.firstRow() + 1));
+        }
     }
 
     int lastHeaderColumn(CellGenerator tableStart) {
@@ -140,6 +194,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
             }));
         }
         TotalsRow totalsRow = new TotalsRow(range.getLastRow() + 1, totals);
+        checkAboveStreamedRows(totalsRow.rowNum());
         for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
             DefaultCellGenerator below = existingCell(totalsRow.rowNum(), column);
             if (below != null && below.hasValue()) {
@@ -169,7 +224,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
      * first of several merged cells is not taken before it has a value.
      */
     public boolean isTaken(int rowNum, int columnNum) {
-        DefaultRowGenerator row = rows.get(rowNum);
+        DefaultRowGenerator row = existingRow(rowNum);
         return row != null && row.isTaken(columnNum) || tableAt(rowNum, columnNum) != null;
     }
 
@@ -195,8 +250,19 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     /** Returns the cell, or null if it was not created yet. */
     private DefaultCellGenerator existingCell(int rowNum, int columnNum) {
-        DefaultRowGenerator row = rows.get(rowNum);
+        DefaultRowGenerator row = existingRow(rowNum);
         return row == null ? null : row.existingCell(columnNum);
+    }
+
+    private DefaultRowGenerator existingRow(int rowNum) {
+        DefaultRowGenerator streamed = streamedRow();
+        return streamed != null && streamed.rowNum() == rowNum ? streamed : rows.get(rowNum);
+    }
+
+    /** The row of this sheet whose function is running, or null. */
+    private DefaultRowGenerator streamedRow() {
+        DefaultRowGenerator streamed = workbookGenerator.streamedRow();
+        return streamed != null && streamed.sheet() == this ? streamed : null;
     }
 
     @Override
@@ -209,6 +275,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public RowGenerator nextRow() {
+        workbookGenerator.checkNotWriting("add another row");
         return row(nextRowNum());
     }
 
@@ -259,31 +326,54 @@ public class DefaultSheetGenerator implements SheetGenerator {
     @Override
     public SheetGenerator autosize(int... columnNums) {
         for (int columnNum : columnNums) {
-            this.autosizeColumns.add(columnNum);
+            // A streamed row can only ask for a column that is measured anyway.
+            if (streamedRow() != null && (autosizeAll || autosizeColumns.contains(columnNum))) {
+                this.columnsAutosizedByStreamedRows.add(columnNum);
+            } else {
+                checkCanAutosize();
+                this.autosizeColumns.add(columnNum);
+            }
         }
         return this;
     }
 
     @Override
     public SheetGenerator autosize() {
-        this.autosizeAll = true;
+        if (!autosizeAll) {
+            checkCanAutosize();
+            this.autosizeAll = true;
+        }
         return this;
     }
 
-    private Set<Integer> columnsToAutosize() {
-        if (!autosizeAll) {
-            return autosizeColumns;
+    private void checkCanAutosize() {
+        workbookGenerator.checkNotWriting("autosize a column. Call autosize before streamRows");
+    }
+
+    /** The columns to autosize, which streamed rows can still add to. */
+    private final class AutosizedColumns {
+        private final Set<Integer> columns = new TreeSet<>(autosizeColumns);
+        private final Set<Integer> columnsWithWidth = new HashSet<>();
+        /** Also those with a width, because a later streamed row can still ask for them. */
+        private final Set<Integer> measured = new HashSet<>(autosizeColumns);
+
+        void addThoseOf(Collection<DefaultRowGenerator> rows) {
+            if (autosizeAll) {
+                rows.forEach(row -> row.collectColumns(columns, columnsWithWidth));
+                if (streamedRows != null) {
+                    measured.addAll(columnsWithWidth);
+                }
+                columns.removeAll(columnsWithWidth);
+                columns.addAll(autosizeColumns);
+                columns.addAll(columnsAutosizedByStreamedRows);
+                measured.addAll(columns);
+            }
         }
-        Set<Integer> columns = new TreeSet<>();
-        Set<Integer> columnsWithWidth = new HashSet<>();
-        rows.values().forEach(row -> row.collectColumns(columns, columnsWithWidth));
-        columns.removeAll(columnsWithWidth);
-        columns.addAll(autosizeColumns);
-        return columns;
     }
 
     @Override
     public SheetGenerator withBanding(String range, Banding banding) {
+        workbookGenerator.checkNotWriting("add banding");
         Objects.requireNonNull(range, "range");
         Objects.requireNonNull(banding, "banding");
         CellRangeAddress cells = parseRangeOfSheet(range);
@@ -294,6 +384,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator withValidation(String range, Validation validation) {
+        workbookGenerator.checkNotWriting("add a validation");
         Objects.requireNonNull(range, "range");
         DefaultValidation given = (DefaultValidation) Objects.requireNonNull(validation, "validation");
         CellRangeAddress cells = parseRangeOfSheet(range);
@@ -306,6 +397,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator withPrintSetup(PrintSetup printSetup) {
+        workbookGenerator.checkNotWriting("change the print setup");
         DefaultPrintSetup given = (DefaultPrintSetup) Objects.requireNonNull(printSetup, "printSetup");
         given.ranges().forEach(range -> checkFits(range, range.formatAsString()));
         this.printSetup = given;
@@ -343,6 +435,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator withFrozenRows(int rows) {
+        workbookGenerator.checkNotWriting("freeze rows");
         // An .xls file has the number as a short, and Excel shows none of the rows with a larger one.
         checkCanFreeze(rows, getWorkbookType() == WorkbookType.EXCEL_BIN ? Short.MAX_VALUE : version().getLastRowIndex(), "rows");
         this.frozenRows = rows;
@@ -351,6 +444,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator withFrozenColumns(int columns) {
+        workbookGenerator.checkNotWriting("freeze columns");
         checkCanFreeze(columns, version().getLastColumnIndex(), "columns");
         this.frozenColumns = columns;
         return this;
@@ -369,7 +463,12 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public SheetGenerator hide(int columnNum) {
-        this.hiddenColumns.add(columnNum);
+        if (streamedRow() != null) {
+            this.columnsHiddenByStreamedRows.add(columnNum);
+        } else {
+            workbookGenerator.checkNotWriting("hide a column of sheet '" + sheetName + "'");
+            this.hiddenColumns.add(columnNum);
+        }
         return this;
     }
 
@@ -414,7 +513,11 @@ public class DefaultSheetGenerator implements SheetGenerator {
     void applySheet(Sheet sheet, WrittenTables writtenTables) {
         this.writtenTables = writtenTables;
         hyperlinkCount = 0;
-        ColumnSizer columnSizer = new ColumnSizer(columnsToAutosize());
+        columnsHiddenByStreamedRows.clear();
+        columnsAutosizedByStreamedRows.clear();
+        AutosizedColumns autosized = new AutosizedColumns();
+        autosized.addThoseOf(rows.values());
+        ColumnSizer columnSizer = new ColumnSizer(autosized.measured);
         List<Table> tablesWithTotals = tables.stream().filter(table -> table.totals() != null).toList();
         tablesWithTotals.forEach(this::inheritFormats);
         List<TotalsRow.Calculation> calculations = tablesWithTotals.stream().map(TotalsRow.Calculation::new).toList();
@@ -424,9 +527,16 @@ public class DefaultSheetGenerator implements SheetGenerator {
             // Last, because the results can be the widest of their columns.
             row.measure(written, columnSizer);
         }
-        columnSizer.apply(sheet);
+        if (streamedRows != null) {
+            writeStreamedRows(streamedRows, row -> {
+                autosized.addThoseOf(List.of(row));
+                row.measure(row.applyRow(sheet), columnSizer);
+            });
+        }
+        columnSizer.apply(sheet, autosized.columns);
         bands.forEach(band -> band.banding().applyTo(sheet, band.range()));
         hiddenColumns.forEach(colNum -> sheet.setColumnHidden(colNum, true));
+        columnsHiddenByStreamedRows.forEach(colNum -> sheet.setColumnHidden(colNum, true));
         if (frozenRows > 0 || frozenColumns > 0) {
             sheet.createFreezePane(frozenColumns, frozenRows);
         }
@@ -435,6 +545,26 @@ public class DefaultSheetGenerator implements SheetGenerator {
         }
         if (sheet instanceof HSSFSheet) {
             ArrayConstants.correct((HSSFSheet) sheet);
+        }
+    }
+
+    /** Generates one row after the other, and keeps none of them. */
+    private <T> void writeStreamedRows(StreamedRows<T> streamed, Consumer<DefaultRowGenerator> finishedRow) {
+        RowGenerator rowBefore = workingRow;
+        int lastRow = version().getLastRowIndex();
+        PrimitiveIterator.OfInt rowNums = IntStream.rangeClosed(streamed.firstRow(), lastRow).iterator();
+        try {
+            streamed.source().forEach(item -> {
+                if (!rowNums.hasNext()) {
+                    throw new IllegalArgumentException(String.format("streamRows has more items than fit on sheet '%s', which ends at row %d", sheetName, lastRow + 1));
+                }
+                DefaultRowGenerator row = new DefaultRowGenerator(this, rowNums.nextInt(), true);
+                workingRow = row;
+                workbookGenerator.writeStreamedRow(row, () -> streamed.writeRow().accept(row, item));
+                finishedRow.accept(row);
+            });
+        } finally {
+            workingRow = rowBefore;
         }
     }
 

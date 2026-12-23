@@ -20,6 +20,9 @@ public interface WorkbookCreator {
     /**
      * Creates the workbook with everything that was generated so far. The caller closes it. For a file that needs
      * nothing more from POI, {@link #writeTo(Path)} is shorter.
+     *
+     * <p>Until it is complete, nothing can change what it is created from. The {@code toString()} of a value cannot even go to a sheet, row or
+     * cell of this workbook, and throws an {@link IllegalStateException} if it does.
      */
     Workbook createWorkbook();
 

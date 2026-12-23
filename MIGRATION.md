@@ -170,6 +170,9 @@ sheet.cell("D1").havingValue(42);
 style. The style may still be defined after the cell that uses it. On `CellStyler`, `usingStyle` and `usingStyles` throw
 right away. Look out for names that 1.6 joined, see [Styles on cells](#styles-on-cells).
 
+**A value whose `toString()` goes to a sheet, row or cell of its own workbook**, such as `sheet("Data")` or `cell("A1")`, throws,
+because nothing can change the workbook while it is being created. Get what it needs before.
+
 **A font size below 1 or above 409** throws in `withFontSize(...)`. Excel does not open such a file.
 
 **Two sheet names that become the same in Excel** throw in `sheet(...)`. Excel ignores case, does not allow some

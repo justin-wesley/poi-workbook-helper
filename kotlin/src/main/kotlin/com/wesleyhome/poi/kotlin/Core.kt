@@ -23,6 +23,12 @@ internal fun SheetGenerator.startsMergedCells(row: Int, column: Int): Boolean = 
 /** How many cells on the right of this one are merged with it. */
 internal val CellGenerator.mergedCells: Int get() = maxOf((this as DefaultCellGenerator).cellsToMerge, 0)
 
+/** Fails if the row belongs to streamed rows, unless their block is running. */
+internal fun SheetGenerator.checkAboveStreamedRows(row: Int): Unit = (this as DefaultSheetGenerator).checkAboveStreamedRows(row)
+
+/** Fails while a workbook is created. [what] completes the message "it cannot ...". */
+internal fun SheetGenerator.checkNotWriting(what: String): Unit = (workbook() as DefaultWorkbookGenerator).checkNotWriting(what)
+
 /** Runs an action that starts and ends a table, and leaves none open if it fails. */
 internal fun SheetGenerator.withoutOpenTable(action: () -> Unit) {
     val name = (this as DefaultSheetGenerator).givenName()

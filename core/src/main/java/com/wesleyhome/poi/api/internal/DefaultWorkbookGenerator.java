@@ -33,10 +33,15 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     private final Map<String, DefaultSheetGenerator> sheetsByName = new HashMap<>();
     private DefaultSheetGenerator workingSheet;
     /** For new rows. Each row keeps the one that it started with. */
-    private CellStyleManager cellStyleManager = new CellStyleManager();
+    private CellStyleManager cellStyleManager = new CellStyleManager(this::checkNotWriting);
     /** The cell where the open table was started, or null if no table is open. */
     private CellGenerator tableStart;
     private int tableCount;
+    /** Whether {@link #createWorkbook()} is running. */
+    private boolean writing;
+    /** The row whose function is running, see {@link SheetGenerator#streamRows}, or null. */
+    private DefaultRowGenerator streamedRow;
+    private final StreamedRows.UsedIterators usedIterators = new StreamedRows.UsedIterators();
     /** By {@link SheetNames#toComparable}. */
     private final Set<String> chosenTableNames = new HashSet<>();
 
@@ -52,6 +57,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
      * @param owner what the styles belong to, for messages, such as "report"
      */
     public void inStyleScope(String owner, Runnable action) {
+        checkNotWriting("write a " + owner);
         CellStyleManager outer = cellStyleManager;
         cellStyleManager = outer.newScope(owner);
         try {
@@ -139,6 +145,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public DefaultSheetGenerator sheet(String sheetName) {
+        checkNotWriting("go to the sheet '" + sheetName + "'");
         DefaultSheetGenerator sheet = sheetsByName.get(comparable(sheetName));
         if (sheet == null) {
             sheet = new DefaultSheetGenerator(this, sheetName);
@@ -204,7 +211,18 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public Workbook createWorkbook() {
+        checkNotWriting("create another workbook");
         checkNoOpenTable("createWorkbook");
+        writing = true;
+        try {
+            return writeWorkbook();
+        } finally {
+            writing = false;
+            cellStyleManager.finishWorkbook();
+        }
+    }
+
+    private Workbook writeWorkbook() {
         // Excel cannot open a file without a sheet. The generator must not keep this one, or it would join later sheets.
         List<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets;
         Workbook workbook = createNewWorkbook();
@@ -227,8 +245,6 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
                 e.addSuppressed(closing);
             }
             throw e;
-        } finally {
-            cellStyleManager.finishWorkbook();
         }
         return workbook;
     }
@@ -312,6 +328,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
     CellGenerator startTable(CellGenerator cell) {
+        checkNotWriting("start a table");
         if (tableStart != null) {
             throw new IllegalStateException("A table is already open: call endTable before the next startTable");
         }
@@ -347,6 +364,59 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     public void checkNoOpenTable(String method) {
         if (tableStart != null) {
             throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before %s", tableStart.sheet(), method));
+        }
+    }
+
+    /** Runs the function that writes this row. */
+    void writeStreamedRow(DefaultRowGenerator row, Runnable function) {
+        streamedRow = row;
+        try {
+            function.run();
+        } finally {
+            streamedRow = null;
+        }
+    }
+
+    StreamedRows.UsedIterators usedIterators() {
+        return usedIterators;
+    }
+
+    boolean isWriting() {
+        return writing;
+    }
+
+    DefaultRowGenerator streamedRow() {
+        return streamedRow;
+    }
+
+    /**
+     * Refuses changes while a workbook is created, which would be lost, or only be in the next one. What generates streamed rows runs then, and
+     * so does the {@code toString()} of values.
+     *
+     * @param what completes the message "it cannot ..."
+     */
+    public void checkNotWriting(String what) {
+        if (streamedRow != null) {
+            throw new IllegalStateException(String.format("The function of streamRows can only write its own row, which is row %d of sheet '%s'. It cannot %s",
+                streamedRow.rowNum() + 1, streamedRow.sheet(), what));
+        }
+        if (writing) {
+            throw new IllegalStateException("Nothing can change the workbook while it is being created, so this cannot " + what);
+        }
+    }
+
+    /** Refuses changes to a row that is written already. */
+    void checkCanChange(DefaultRowGenerator row) {
+        if (row == streamedRow) {
+            return;
+        }
+        // Every change of a cell comes here, so nothing is formatted before it is needed.
+        if (writing) {
+            checkNotWriting(String.format("change row %d of sheet '%s'", row.rowNum() + 1, row.sheet()));
+        }
+        if (row.isStreamed()) {
+            throw new IllegalStateException(String.format("Row %d of sheet '%s' is written already. It can only be changed inside the function of streamRows",
+                row.rowNum() + 1, row.sheet()));
         }
     }
 

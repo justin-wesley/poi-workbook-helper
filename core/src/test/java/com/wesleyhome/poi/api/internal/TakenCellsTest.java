@@ -6,6 +6,7 @@ import com.wesleyhome.poi.api.TableTotals;
 import com.wesleyhome.poi.api.WorkbookGenerator;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -51,5 +52,20 @@ class TakenCellsTest {
             assertThat(takenIn(row)).containsExactly(1, 2);
         }
         assertThat(takenIn(3)).isEmpty();
+    }
+
+    @Test
+    void areAlsoKnownInAStreamedRow() throws IOException {
+        sheet.cell("A1").havingValue("above");
+        sheet.streamRows(List.of("item"), (row, item) -> {
+            row.cell(2).havingValue(item).mergeWithNextXCells(1);
+
+            assertThat(takenIn(1)).containsExactly(2, 3);
+            assertThat(takenIn(0)).containsExactly(0);
+            assertThat(sheet.startsMergedCells(1, 2)).isTrue();
+        });
+
+        sheet.createWorkbook().close();
+        assertThat(takenIn(1)).isEmpty();
     }
 }

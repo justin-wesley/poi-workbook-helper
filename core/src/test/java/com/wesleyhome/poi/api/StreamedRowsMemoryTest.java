@@ -1,0 +1,51 @@
+package com.wesleyhome.poi.api;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.IntStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class StreamedRowsMemoryTest {
+    private static final int ROWS = 100_000;
+
+    /** Runs in a program of its own, whose heap has about a third of the room that the generators of so many cells need. */
+    static final class ManyRows {
+        public static void main(String[] args) throws IOException {
+            SheetGenerator sheet = WorkbookGenerator.createSheet(WorkbookType.EXCEL_STREAM, "Data").autosize();
+            sheet.streamRowsFrom(() -> IntStream.range(0, ROWS).boxed(), (row, i) ->
+                row.generateCells(IntStream.range(0, 10).mapToObj(column -> "Text " + i + " " + column).toList(), CellGenerator::havingValue));
+            sheet.writeTo(Path.of(args[0]));
+        }
+    }
+
+    @Test
+    // Mutation tests would start the program many times.
+    @Tag("slow")
+    void doesNotGrowWithTheNumberOfRows(@TempDir Path directory) throws IOException, InterruptedException {
+        Path file = directory.resolve("many-rows.xlsx");
+        Path output = directory.resolve("output.txt");
+        ProcessBuilder program = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+            "-Xmx64m", "-Djava.awt.headless=true", "-Djava.io.tmpdir=" + directory, ManyRows.class.getName(), file.toString())
+            .redirectErrorStream(true).redirectOutput(output.toFile());
+        program.environment().put("CLASSPATH", System.getProperty("java.class.path"));
+
+        int exitCode = program.start().waitFor();
+
+        assertThat(exitCode).as(() -> readString(output)).isZero();
+        assertThat(file).isNotEmptyFile();
+    }
+
+    private static String readString(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException e) {
+            return e.toString();
+        }
+    }
+}

@@ -29,6 +29,8 @@ public class CellStyleManager {
 
     /** Has the names that this one does not define, or null. */
     private final CellStyleManager parent;
+    /** Refuses changes at the wrong time. Takes what would be done, for the message. */
+    private final Consumer<String> check;
     /** What the names are valid in, for messages. */
     private final String owner;
     private final Map<String, CellStyleSpec> namedStyles = new HashMap<>();
@@ -50,8 +52,9 @@ public class CellStyleManager {
     private record CellLook(CellStyleManager names, String defaultFormat, List<String> styleNames, CellStyleSpec inlineStyle) {
     }
 
-    CellStyleManager() {
+    CellStyleManager(Consumer<String> check) {
         parent = null;
+        this.check = check;
         owner = "workbook";
         styleNames = new HashMap<>();
         cellStyles = new WeakHashMap<>();
@@ -63,6 +66,7 @@ public class CellStyleManager {
     private CellStyleManager(CellStyleManager parent, String owner) {
         this.parent = parent;
         this.owner = owner;
+        check = parent.check;
         styleNames = parent.styleNames;
         cellStyles = parent.cellStyles;
         fonts = parent.fonts;
@@ -133,6 +137,7 @@ public class CellStyleManager {
     }
 
     void saveStyle(String styleName, CellStyleSpec style) {
+        check.accept("define the style '" + styleName + "'. Define it before");
         namedStyles.put(styleName, style);
     }
 

@@ -7,6 +7,7 @@ import com.wesleyhome.poi.api.TableStyle
 import com.wesleyhome.poi.api.TotalsRowFunction
 import com.wesleyhome.poi.api.Validation
 import com.wesleyhome.poi.api.WorkbookGenerator
+import com.wesleyhome.poi.api.WorkbookType
 import com.wesleyhome.poi.api.report.AnnotatedReportConfiguration
 import com.wesleyhome.poi.api.report.ColumnType
 import com.wesleyhome.poi.api.report.annotations.CalculatedColumn
@@ -22,6 +23,7 @@ import org.apache.poi.ss.usermodel.PaperSize
 import java.nio.file.Path
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 /** Writes one workbook for each function below. */
@@ -34,6 +36,7 @@ fun writeKotlinExamples(directory: Path) {
         "status" to status(mapOf("Shop" to true, "Mail" to false, "Search" to null)),
         "calendar" to calendar(YearMonth.of(2026, 12)),
         "java-api" to mixed(),
+        "streamed-rows" to log(generateSequence(1) { it + 1 }.take(20_000).map { Event(LocalDateTime.of(2026, 1, 1, 0, 0).plusMinutes(it.toLong()), "Event $it") }),
     )
     for ((name, workbook) in workbooks) workbook.writeTo(directory.resolve("kotlin-$name.xlsx"))
     val orders = listOf(Order("A 1", "Ada", 3, 19.99), Order("A 2", null, 1, 249.0))
@@ -246,5 +249,22 @@ fun mixed(): WorkbookGenerator = workbook {
             cell("strange border") { generator.withLeftBorder(BorderStyle.DOUBLE, IndexedColors.RED) }
         }
         generator.withPrintSetup(PrintSetup.portrait().withScale(80))
+    }
+}
+
+data class Event(val time: LocalDateTime, val text: String)
+
+/** Many rows, which are read and written one after the other, and are never all in memory. */
+fun log(events: Sequence<Event>): WorkbookGenerator = workbook(WorkbookType.EXCEL_STREAM) {
+    val head = style("head") { bold() }
+    sheet("Log") {
+        freeze(rows = 1)
+        autosize()
+        row { cells("Time", "Event", styles = listOf(head)) }
+        // The block runs when the workbook is written.
+        streamRows(events) { event ->
+            cell(event.time)
+            cell(event.text)
+        }
     }
 }

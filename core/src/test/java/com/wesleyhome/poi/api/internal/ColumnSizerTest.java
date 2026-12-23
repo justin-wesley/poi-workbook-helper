@@ -182,7 +182,7 @@ class ColumnSizerTest {
             throw new AssertionError(method + " was called");
         });
 
-        assertThatCode(() -> new ColumnSizer(Set.of()).apply(withoutFonts)).doesNotThrowAnyException();
+        assertThatCode(() -> new ColumnSizer(Set.of()).apply(withoutFonts, Set.of())).doesNotThrowAnyException();
     }
 
     @Test

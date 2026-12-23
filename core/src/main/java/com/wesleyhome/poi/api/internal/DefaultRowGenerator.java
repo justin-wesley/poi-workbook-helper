@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 public class DefaultRowGenerator implements RowGenerator {
     private final SheetGenerator sheetGenerator;
     private final int rowNum;
+    private final boolean streamed;
     private final CellStyleManager cellStyleManager;
     private Float rowHeight;
     private CellGenerator workingCell;
@@ -21,11 +22,26 @@ public class DefaultRowGenerator implements RowGenerator {
     private int mostCellsToMerge;
 
     public DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum) {
+        this(sheetGenerator, rowNum, false);
+    }
+
+    /** @param streamed whether the row is only used while the workbook is written, see {@link SheetGenerator#streamRows} */
+    DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum, boolean streamed) {
         this.sheetGenerator = sheetGenerator;
         this.rowNum = rowNum;
+        this.streamed = streamed;
         this.cellStyleManager = ((DefaultWorkbookGenerator) sheetGenerator.workbook()).cellStyleManager();
         this.cells = new TreeMap<>();
         this.startColumn = 0;
+    }
+
+    boolean isStreamed() {
+        return streamed;
+    }
+
+    /** Fails if a change would be lost, because the row is written already. */
+    void checkCanChange() {
+        ((DefaultWorkbookGenerator) workbook()).checkCanChange(this);
     }
 
     /** The named styles for the cells of this row. */
@@ -35,6 +51,7 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public RowGenerator withStartColumn(int columnNum) {
+        checkCanChange();
         if (!cells.isEmpty()) {
             throw new IllegalArgumentException("Must call this before creating cells");
         }
@@ -117,6 +134,7 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellGenerator cell(int columnNum) {
+        checkCanChange();
         DefaultCellGenerator cell = cells.computeIfAbsent(columnNum, colNum-> new DefaultCellGenerator(this, colNum));
         this.workingCell = cell;
         return cell;
@@ -200,6 +218,7 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public RowGenerator height(float rowHeight) {
+        checkCanChange();
         this.rowHeight = rowHeight;
         return this;
     }

@@ -72,14 +72,19 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
         contract { callsInPlace(block, EXACTLY_ONCE) }
         val generator = generator.sheet(name)
         val scope = sheets.getOrPut(generator) { SheetScope(this, generator, WorkbookSheet(name)) }
+        inSheet(scope) { scope.block() }
+        return scope.sheet
+    }
+
+    internal inline fun inSheet(scope: SheetScope, block: () -> Unit) {
+        contract { callsInPlace(block, EXACTLY_ONCE) }
         val outer = currentSheet
         currentSheet = scope
         try {
-            scope.block()
+            block()
         } finally {
             currentSheet = outer
         }
-        return scope.sheet
     }
 
     /**
