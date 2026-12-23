@@ -14,7 +14,7 @@ writes workbooks; it does not read them.
 
 ## Adding it to a project
 
-It needs Java 17 or newer and brings Apache POI 6.0.1 with `poi-ooxml-lite`. If your own code uses Excel schema classes (`org.openxmlformats…`)
+It needs Java 17 or newer and brings Apache POI 6.0.1 with `poi-ooxml-lite`. It does not work with older versions of POI, so do not pin one. If your own code uses Excel schema classes (`org.openxmlformats…`)
 that are missing there, add `poi-ooxml-full` and exclude `poi-ooxml-lite`, because both contain the same classes.
 
 There is no release yet. Every change on `main` publishes a snapshot to Maven Central's snapshot repository, which has
@@ -339,7 +339,7 @@ for many records, because it has its price:
   `RgbColor.of("#1F4E79")`. The `.xls` format has only 56 colors, so there it becomes the nearest one.
 - **Tables need proper headers.** The top row of a table must hold different texts, ignoring case, of at most 255
   characters each, and there must be at least one row below it. A table cannot contain merged cells.
-  `createWorkbook()` fails otherwise.
+  `createWorkbook()` fails otherwise. For a date or number as a header, use its text, as in `havingValue(year.toString())`.
 - **Merged cells show only the first of them.** `createWorkbook()` fails if one of the others has a value other than an empty
   text, because nobody could see it, but formulas would still use it.
 - **A totals row goes below the table.** `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`

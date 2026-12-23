@@ -18,7 +18,7 @@ needs Java 17, and the module for Kotlin needs Kotlin 2.2 or newer. The
 
 - **Reports from records and data classes.** One call turns a list of them into a titled Excel table, with a format for each type of value.
 - **Totals and calculated columns.** Tables and reports can have totals rows, and columns that Excel calculates.
-- **Streaming for very large files.** Rows and records are read while the file is written, so the memory does not grow with their number.
+- **Streaming for very large files.** With `EXCEL_STREAM`, rows and records are read while the file is written, so the memory does not grow with their number.
 - **A Kotlin DSL.** Nested blocks describe sheets, rows, tables and reports, in a module of its own.
 
 ### Added
@@ -28,7 +28,7 @@ needs Java 17, and the module for Kotlin needs Kotlin 2.2 or newer. The
 - Builders for workbooks, sheets, rows and cells that follow each other, so that there are no indexes to count. Cells can also be reached
   by address, such as `cell("B2")`.
 - Values of all common types. Dates and times look like dates without a format, and links are written with `Link`.
-- Formulas, which are checked when the workbook is created. A mistake is reported with the formula, the cell and the sheet.
+- Formulas. One that cannot be read is reported with the formula, the cell and the sheet when the workbook is created.
 - Merged cells, column widths, `autosize()`, hidden columns, and frozen rows and columns.
 - Rules for what a user can enter: lists, numbers, dates, text lengths and formulas, with `withValidation`.
 - Print setup: paper size, scale, margins, print area, repeated rows and columns, gridlines, header and footer, with `withPrintSetup`.
@@ -61,9 +61,9 @@ needs Java 17, and the module for Kotlin needs Kotlin 2.2 or newer. The
 - `.xlsx` files, streamed `.xlsx` files, and `.xls` files, which have no tables and no reports.
 - `writeTo(path)` creates, saves and closes the workbook, and replaces a file only by a complete one. `createWorkbook()` returns the POI
   `Workbook` for everything else.
-- `streamRows` and `createStreamedReport` read their items while the workbook is written and keep none of them, so that the memory does not grow with
-  the number of rows. Tables, totals rows and calculated columns work there as well.
-- What Excel would not open is refused with an exception that says what is wrong and where, such as tables with duplicate headers, overlapping
+- `streamRows` and `createStreamedReport` read their items while the workbook is written and keep none of them. In an
+  `EXCEL_STREAM` workbook, the memory then does not grow with the number of rows, except for links and merged cells. Tables, totals rows and calculated columns work there as well.
+- Much of what Excel would not open is refused with an exception that says what is wrong and where, such as tables with duplicate headers, overlapping
   tables, and texts or formulas that are too long.
 
 #### Kotlin

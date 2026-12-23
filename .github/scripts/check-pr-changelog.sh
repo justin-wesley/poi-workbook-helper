@@ -17,7 +17,8 @@ has_label() {
 unreleased() {
   awk -v wanted="${2:-}" '
     /^## / { inside = index($0, "## [Unreleased]") == 1; in_wanted = 0; next }
-    !inside { next }
+    # The link definitions at the end of the file belong to no section.
+    !inside || /^\[[^]]+\]: / { next }
     wanted == "" { print; next }
     /^### / { in_wanted = ($0 == "### " wanted); next }
     in_wanted { print }
