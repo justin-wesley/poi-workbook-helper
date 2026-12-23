@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: 'Version to release, e.g. 2.1.0. Blank: the version in gradle.properties, without -SNAPSHOT'
+        description: 'Version to release, e.g. 1.1.0. Blank: the version in gradle.properties, without -SNAPSHOT'
         required: false
         default: ''
         type: string
       next_version:
-        description: 'Version main moves to afterwards, e.g. 2.2.0-SNAPSHOT. Blank: the next patch version, or 2.1.0-SNAPSHOT after a pre-release such as 2.1.0-RC1'
+        description: 'Version main moves to afterwards, e.g. 1.2.0-SNAPSHOT. Blank: the next patch version, or 1.1.0-SNAPSHOT after a pre-release such as 1.1.0-RC1'
         required: false
         default: ''
         type: string
@@ -140,9 +140,10 @@ jobs:
             SECTION="${VERSION}"
           fi
           NOTES="$(bash .github/scripts/changelog-section.sh "${SECTION}" "${RUNNER_TEMP}/CHANGELOG.md")"
-          ARGS=(--verify-tag --title "${TAG}" --generate-notes --notes "${NOTES}")
+          ARGS=(--verify-tag --title "${TAG}" --notes "${NOTES}")
+          # The first release has no list of pull requests, which GitHub would start wherever it sees fit.
           if [[ -n "${PREVIOUS_TAG}" ]]; then
-            ARGS+=(--notes-start-tag "${PREVIOUS_TAG}")
+            ARGS+=(--generate-notes --notes-start-tag "${PREVIOUS_TAG}")
           fi
           if [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             ARGS+=(--latest)

@@ -42,8 +42,9 @@ if ! has_label skip-changelog && ! has_label dependencies \
   problems+=("Add an entry to CHANGELOG.md under ## [Unreleased], in the section it belongs to: Upgrade notes, Added, Changed, Fixed or Build and docs. If the change needs no entry, label the pull request skip-changelog.")
 fi
 
+upgrade_notes="$(unreleased "${HEAD}" "Upgrade notes")"
 if has_label breaking \
-  && [[ "$(unreleased "${BASE}" "Upgrade notes")" == "$(unreleased "${HEAD}" "Upgrade notes")" ]]; then
+  && [[ -z "${upgrade_notes//[[:space:]]/}" || "${upgrade_notes}" == "$(unreleased "${BASE}" "Upgrade notes")" ]]; then
   problems+=("The pull request is labeled breaking, so add an entry under ### Upgrade notes in ## [Unreleased] that says what users have to change.")
 fi
 
