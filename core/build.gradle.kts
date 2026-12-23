@@ -29,11 +29,11 @@ val siteJavadoc = tasks.register<Javadoc>("siteJavadoc") {
     setDestinationDir(layout.buildDirectory.dir("docs/site-javadoc").get().asFile)
     title = "${project.name} $version API"
     val links = listOf(jdkApi(), poiApi())
-    val darkColors = rootProject.file("docs/javadoc-dark.css")
-    inputs.files(links.map { it.packageList } + darkColors).withPathSensitivity(PathSensitivity.NONE)
+    val stylesheet = rootProject.file("docs/javadoc.css")
+    inputs.files(links.map { it.packageList } + stylesheet).withPathSensitivity(PathSensitivity.NONE).withPathSensitivity(PathSensitivity.NONE)
     (options as StandardJavadocDocletOptions).apply {
         links.forEach { linksOffline(it.site, it.packageList.parent) }
-        addFileOption("-add-stylesheet", darkColors)
+        addFileOption("-add-stylesheet", stylesheet)
         header = "<a href=\"{@docRoot}/../index.html\">POI Workbook Helper</a>"
     }
 }
