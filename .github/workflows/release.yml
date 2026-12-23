@@ -151,6 +151,20 @@ jobs:
           fi
           gh release create "${TAG}" "${ARGS[@]}"
 
+  # Nothing waits for it, and a failure shows on its jobs without failing the run. It gets none of the secrets.
+  # The site only has final versions.
+  docs:
+    needs: [versions, release]
+    if: ${{ !contains(needs.versions.outputs.release_version, '-') }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publish-docs.yml
+    with:
+      version: ${{ needs.versions.outputs.release_version }}
+      after_release: true
+
   close-milestone:
     needs: [versions, release]
     runs-on: ubuntu-latest

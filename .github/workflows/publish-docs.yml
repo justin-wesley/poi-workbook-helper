@@ -1,0 +1,133 @@
+name: Publish API Documentation
+
+# release.yml calls this after a final release. By hand it publishes the documentation of a released version again.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'Released version, e.g. 2.0.0'
+        required: true
+        type: string
+      after_release:
+        description: 'A failure shows on its job, but does not fail the run, because the release is published by then'
+        required: true
+        type: boolean
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Released version to publish again, e.g. 2.0.0. Its tag is checked out and documented.'
+        required: true
+        type: string
+      replace_newer:
+        description: 'Publish it even if it is older than the latest release, whose documentation it then replaces'
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+# One at a time, so that the check for a newer version still holds when the site goes online.
+concurrency:
+  group: pages-site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Not set by hand, where the run has nothing else to report.
+    continue-on-error: ${{ inputs.after_release == true }}
+    permissions:
+      contents: read
+    outputs:
+      # Only set if all steps passed, because a job that may fail does not stop the next one.
+      ready: ${{ steps.ready.outputs.ready }}
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Check the version
+        id: version
+        env:
+          VERSION: ${{ inputs.version }}
+          REPLACE_NEWER: ${{ inputs.replace_newer }}
+        run: bash .github/scripts/check-docs-version.sh "${VERSION}" "${REPLACE_NEWER}"
+
+      # Not main, which has the next snapshot by now.
+      - name: Checkout ${{ steps.version.outputs.tag }}
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          persist-credentials: false
+
+      # Without a cache, like the release, so that nothing another run stored ends up on the site.
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          java-version: '17'
+          distribution: 'corretto'
+
+      - name: Build the site
+        # Below the job's own limit, which would cancel the run instead of failing the step.
+        timeout-minutes: 15
+        run: ./gradlew apiSite --no-daemon
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/api-site
+
+      - name: Mark the site as ready
+        id: ready
+        run: echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Say what to do after a release
+        if: failure() && inputs.after_release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${VERSION//[^0-9A-Za-z.-]/?}"
+          echo "::error::The API documentation of ${VERSION} is not online. This does not affect the release itself. When the cause is fixed, run 'Publish API Documentation' from main for it."
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: ${{ inputs.after_release == true }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    # Only accepts runs from main.
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # Again, because this job can be run again on its own, when a newer version is online.
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+          REPLACE_NEWER: ${{ inputs.replace_newer }}
+        run: bash .github/scripts/check-docs-version.sh "${VERSION}" "${REPLACE_NEWER}"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Say what to do after a release
+        if: failure() && inputs.after_release
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="${VERSION//[^0-9A-Za-z.-]/?}"
+          echo "::error::The API documentation of ${VERSION} is not online. This does not affect the release itself. When the cause is fixed, run 'Publish API Documentation' from main for it."
