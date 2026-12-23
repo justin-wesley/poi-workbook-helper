@@ -35,6 +35,7 @@ fun writeKotlinExamples(directory: Path) {
         "budget" to budget(mapOf("January" to listOf("Rent" to 1000, "Power" to 200), "February" to listOf("Rent" to 900)), rate = 0.92),
         "status" to status(mapOf("Shop" to true, "Mail" to false, "Search" to null)),
         "calendar" to calendar(YearMonth.of(2026, 12)),
+        "streamed-table" to readings((1..5000).map { it * 37 % 1000 }),
         "java-api" to mixed(),
         "streamed-rows" to log(generateSequence(1) { it + 1 }.take(20_000).map { Event(LocalDateTime.of(2026, 1, 1, 0, 0).plusMinutes(it.toLong()), "Event $it") }),
     )
@@ -238,6 +239,18 @@ fun calendar(month: YearMonth): WorkbookGenerator = workbook {
                     if (day.dayOfWeek >= DayOfWeek.SATURDAY) cell(day.dayOfMonth, weekend) else cell(day.dayOfMonth)
                 }
             }
+        }
+    }
+}
+
+/** A table with many rows, of which POI keeps only the latest in memory. */
+fun readings(values: List<Int>): WorkbookGenerator = workbook(WorkbookType.EXCEL_STREAM) {
+    sheet("Summary") { row { cell("Highest"); formula("MAX(Readings[Value])") } }
+    sheet("Readings") {
+        table("Readings", TableStyle.TABLE_STYLE_MEDIUM_4) {
+            header("Number", "Value", "Doubled")
+            values.forEachIndexed { index, value -> row { cells(index + 1, value); formula("[@Value]*2") } }
+            totals("Average") { average("Value"); average("Doubled") }
         }
     }
 }

@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.IntStream;
 
-/** The file formats besides the default one. Everything but tables works the same in each of them. */
+/** The file formats besides the default one. Everything works the same in each of them, but an .xls file has no tables. */
 final class FormatExamples {
 
     private FormatExamples() {
