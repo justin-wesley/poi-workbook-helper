@@ -30,7 +30,8 @@ jobs:
           distribution: 'corretto'
           cache: 'gradle'
       - name: Run build with Gradle Wrapper
-        run: ./gradlew build javadoc apiSite --no-daemon
+        # The tests also run if the documentation fails, and the other way round.
+        run: ./gradlew build javadoc apiSite --no-daemon --continue
       - name: Keep reports and example workbooks
         if: always()
         uses: actions/upload-artifact@v7
