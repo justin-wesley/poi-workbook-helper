@@ -129,11 +129,17 @@ record AnnotatedProperty(String name, ReportColumn annotation, AccessibleObject 
         return name.length() > prefix.length() && name.startsWith(prefix) && !Character.isLowerCase(name.charAt(prefix.length()));
     }
 
+    /** Passes on what the method throws, a checked exception as the cause of an {@link UndeclaredThrowableException}. */
     Object read(Object record) {
         try {
             return member instanceof Field ? ((Field) member).get(record) : ((Method) member).invoke(record);
-        } catch (IllegalAccessException | InvocationTargetException e) {
-            throw new RuntimeException(e);
+        } catch (InvocationTargetException e) {
+            if (e.getCause() instanceof Error error) {
+                throw error;
+            }
+            throw e.getCause() instanceof RuntimeException exception ? exception : new UndeclaredThrowableException(e.getCause());
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
         }
     }
 

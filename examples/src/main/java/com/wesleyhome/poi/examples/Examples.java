@@ -76,6 +76,7 @@ public final class Examples {
         save(ReportLayoutExamples.differentStyles(), directory.resolve("reports-with-different-styles.xlsx"));
         save(ReportLayoutExamples.withoutHeading(), directory.resolve("report-without-heading.xlsx"));
         save(ReportLayoutExamples.frozenHeader(), directory.resolve("report-frozen-header.xlsx"));
+        save(ReportLayoutExamples.streamedRecords(), directory.resolve("report-of-streamed-records.xlsx"));
         save(ReportLayoutExamples.oneSheet(), directory.resolve("reports-on-one-sheet.xlsx"));
         save(ReportLayoutExamples.severalSheets(), directory.resolve("reports-on-several-sheets.xlsx"));
         save(ReportLayoutExamples.severalClasses(), directory.resolve("reports-of-several-classes.xlsx"));

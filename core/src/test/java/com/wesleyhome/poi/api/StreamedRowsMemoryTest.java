@@ -1,5 +1,9 @@
 package com.wesleyhome.poi.api;
 
+import com.wesleyhome.poi.api.report.ReportGenerator;
+import com.wesleyhome.poi.api.report.annotations.CalculatedColumn;
+import com.wesleyhome.poi.api.report.annotations.Report;
+import com.wesleyhome.poi.api.report.annotations.ReportColumn;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -8,6 +12,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,8 +45,23 @@ class StreamedRowsMemoryTest {
         }
     }
 
+    /** The same number of cells in a report. */
+    static final class ManyRecords {
+        @Report(sheetName = "Many")
+        @CalculatedColumn(header = "Double", formula = "[@A]*2", totalFunction = TotalsRowFunction.SUM)
+        record Many(@ReportColumn String text1, @ReportColumn String text2, @ReportColumn String text3, @ReportColumn String text4,
+                    @ReportColumn String text5, @ReportColumn(totalFunction = TotalsRowFunction.AVERAGE) int a, @ReportColumn int b,
+                    @ReportColumn double c, @ReportColumn LocalDate date) {
+        }
+
+        public static void main(String[] args) throws IOException {
+            ReportGenerator.createStreamedReportFrom(() -> IntStream.range(0, ROWS).mapToObj(i -> new Many("Text " + i, "Text " + i, "Other " + i,
+                "Other " + i, "Last " + i, i, i, i / 4.0, LocalDate.of(2026, 1, 1).plusDays(i % 1000))), Many.class).writeTo(Path.of(args[0]));
+        }
+    }
+
     @ParameterizedTest
-    @ValueSource(classes = {ManyRows.class, ManyTableRows.class})
+    @ValueSource(classes = {ManyRows.class, ManyTableRows.class, ManyRecords.class})
     // Mutation tests would start the program many times.
     @Tag("slow")
     void doesNotGrowWithTheNumberOfRows(Class<?> manyRows, @TempDir Path directory) throws IOException, InterruptedException {

@@ -49,6 +49,9 @@ covers these with examples, for code written for 1.6.
   buttons, and tables that Excel refuses throw. Remove `startTable()` and `endTable(...)` for plain cells.
 - **Most formulas that Excel cannot read throw in streamed workbooks, too** (#22), such as `SUM(1,2`. `EXCEL_STREAM` wrote them, and Excel
   did not open the file. Formulas with `LET`, `LAMBDA` or a name that the workbook does not have yet are still written there.
+- **Exceptions of getters and formatters in reports are wrapped** (#24), by one whose message names the property and the record. The
+  original one is its cause, without an `InvocationTargetException` in between. It is an `IllegalArgumentException` or
+  `NullPointerException` if the original one is, and an `IllegalStateException` for all others. Look at `getCause()` where you catch your own exceptions.
 - **Values under merged cells throw.** Nobody saw them, but formulas still used them. Remove the value, or merge fewer cells.
   Cells without a value can stay, for example for a border (#19).
 - **A value whose `toString()` goes to a sheet, row or cell of its own workbook throws** in `createWorkbook()`, because nothing can
@@ -82,6 +85,9 @@ covers these with examples, for code written for 1.6.
   `EXCEL_OPEN`, and formulas can refer to tables (#22).
 - Tables around streamed rows: `startTable()`, then `streamRows(...)`, then `endTable(...)`. The table ends at the last item, with its totals row
   below, and the rows are still never all in memory. In Kotlin, `table` blocks have `streamRows` and `streamRowsFrom` (#23).
+- Reports for very many records: `ReportGenerator.createStreamedReport(orders, Order.class)` and `applyStreamedReport(...)` read the records
+  while the workbook is written, and keep none of them. `createStreamedReportFrom` and `applyStreamedReportFrom` take a function that
+  opens a `Stream`. In Kotlin, `streamedReport` and `streamedReportFrom` (#24).
 - `ReportGenerator.into(workbook)` writes reports into a workbook that has other sheets and rows as well (#14).
 - Reports on Kotlin data classes, which work like records (#14).
 - Frozen rows and columns: `withFrozenRows(1)` and `withFrozenColumns(1)` on sheets, and `@Report(freezeHeader = true)` (#12).

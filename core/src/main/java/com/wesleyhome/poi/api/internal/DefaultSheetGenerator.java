@@ -2,6 +2,7 @@ package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.*;
 import com.wesleyhome.poi.api.internal.DefaultTableTotals.Total;
+import com.wesleyhome.poi.api.internal.StreamedRows.Wording;
 import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.apache.poi.hssf.usermodel.HSSFSheet;
 import org.apache.poi.ss.SpreadsheetVersion;
@@ -130,15 +131,29 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     @Override
     public <T> SheetGenerator streamRows(Iterable<T> items, BiConsumer<RowGenerator, ? super T> writeRow) {
-        return streamRows(new StreamedRows.Items<>(items, workbookGenerator.usedIterators()), writeRow);
+        return streamRows(new StreamedRows.Items<>(items, workbookGenerator.usedIterators(), Wording.ITEMS), writeRow, Wording.ITEMS, Set.of());
     }
 
     @Override
     public <T> SheetGenerator streamRowsFrom(Supplier<? extends Stream<? extends T>> streams, BiConsumer<RowGenerator, ? super T> writeRow) {
-        return streamRows(new StreamedRows.Streams<T>(streams), writeRow);
+        return streamRows(new StreamedRows.Streams<T>(streams, Wording.ITEMS), writeRow, Wording.ITEMS, Set.of());
     }
 
-    private <T> SheetGenerator streamRows(StreamedRows.Source<T> source, BiConsumer<RowGenerator, ? super T> writeRow) {
+    /**
+     * Streams the rows of a report, with the named styles that its rows have now.
+     *
+     * @param columns those with a cell if there are no records
+     */
+    public <T> void streamRecords(Iterable<T> records, BiConsumer<RowGenerator, ? super T> writeRow, Set<Integer> columns) {
+        streamRows(new StreamedRows.Items<>(records, workbookGenerator.usedIterators(), Wording.RECORDS), writeRow, Wording.RECORDS, columns);
+    }
+
+    /** Does the same as {@link #streamRecords} with a stream for each workbook. */
+    public <T> void streamRecordsFrom(Supplier<? extends Stream<? extends T>> streams, BiConsumer<RowGenerator, ? super T> writeRow, Set<Integer> columns) {
+        streamRows(new StreamedRows.Streams<T>(streams, Wording.RECORDS), writeRow, Wording.RECORDS, columns);
+    }
+
+    private <T> SheetGenerator streamRows(StreamedRows.Source<T> source, BiConsumer<RowGenerator, ? super T> writeRow, Wording wording, Set<Integer> blankColumns) {
         Objects.requireNonNull(writeRow, "writeRow");
         workbookGenerator.checkNotWriting("stream other rows");
         CellGenerator tableStart = workbookGenerator.tableStart();
@@ -148,7 +163,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
         if (streamedRows != null) {
             throw new IllegalStateException(String.format("The sheet '%s' has streamed rows already. Nothing can come after them, so write all items in one call", sheetName));
         }
-        streamedRows = new StreamedRows<>(nextRowNum(), source, writeRow);
+        streamedRows = new StreamedRows<>(nextRowNum(), source, writeRow, workbookGenerator.cellStyleManager(), wording, blankColumns);
         streamedTableStart = tableStart;
         return this;
     }
@@ -166,8 +181,8 @@ public class DefaultSheetGenerator implements SheetGenerator {
     /** Fails for a row that only {@link #streamRows} can write, unless its function is running. */
     public void checkAboveStreamedRows(int rowNum) {
         if (streamedRows != null && streamedRow() == null && rowNum >= streamedRows.firstRow()) {
-            throw new IllegalStateException(String.format("Row %d of sheet '%s' cannot be written, because the rows from %d on belong to streamRows, "
-                + "which must come last on its sheet", rowNum + 1, sheetName, streamedRows.firstRow() + 1));
+            throw new IllegalStateException(String.format("Row %d of sheet '%s' cannot be written, because the rows from %d on belong to %s, "
+                + "which must come last on its sheet", rowNum + 1, sheetName, streamedRows.firstRow() + 1, streamedRows.wording().owner));
         }
     }
 
@@ -385,7 +400,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
     private void checkCanAutosize() {
-        workbookGenerator.checkNotWriting("autosize a column. Call autosize before streamRows");
+        workbookGenerator.checkNotWriting("autosize a column. Call autosize on the sheet before");
     }
 
     /** The columns to autosize, which streamed rows can still add to. */
@@ -597,10 +612,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
         try {
             streamed.source().forEach(item -> {
                 if (nextRow.get() > lastRow) {
-                    throw new IllegalArgumentException(String.format("streamRows has more items than fit on sheet '%s', which ends at row %d%s", sheetName,
+                    throw new IllegalArgumentException(String.format("%s than fit on sheet '%s', which ends at row %d%s", streamed.wording().tooMany, sheetName,
                         version().getLastRowIndex() + 1, lastRow < version().getLastRowIndex() ? " and needs that one for the totals" : ""));
                 }
-                DefaultRowGenerator row = new DefaultRowGenerator(this, nextRow.getAndIncrement(), true);
+                DefaultRowGenerator row = new DefaultRowGenerator(this, nextRow.getAndIncrement(), streamed);
                 workingRow = row;
                 workbookGenerator.writeStreamedRow(row, () -> streamed.writeRow().accept(row, item));
                 finishedRow.accept(row);
@@ -634,7 +649,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
         int lastRow = nextRow - 1;
         if (lastRow == range.getFirstRow()) {
             lastRow++;
-            writeOwnRow(lastRow, row -> row.cell(range.getLastColumn()), finishedRow);
+            writeOwnRow(lastRow, row -> {
+                streamedRows.blankColumns().forEach(row::cell);
+                row.cell(range.getLastColumn());
+            }, finishedRow);
         }
         WrittenTables.NamedTable named = writtenTables.get(streamedTable);
         named.endAt(lastRow);
@@ -649,7 +667,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
     }
 
     private void writeOwnRow(int rowNum, Consumer<DefaultRowGenerator> content, Consumer<DefaultRowGenerator> finishedRow) {
-        DefaultRowGenerator row = new DefaultRowGenerator(this, rowNum, true);
+        DefaultRowGenerator row = new DefaultRowGenerator(this, rowNum, streamedRows);
         workbookGenerator.writeStreamedRow(row, () -> content.accept(row));
         finishedRow.accept(row);
     }

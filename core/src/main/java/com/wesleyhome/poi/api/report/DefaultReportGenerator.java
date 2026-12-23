@@ -14,6 +14,11 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.WorkbookUtil;
 
 import java.util.*;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 final class DefaultReportGenerator implements ReportGenerator {
 
@@ -27,15 +32,68 @@ final class DefaultReportGenerator implements ReportGenerator {
         this.workbookGenerator = workbookGenerator;
     }
 
+    /** Where the records go once everything is checked that can be checked without them. */
+    private record TableBody<T>(NavigableMap<Integer, ColumnConfiguration<T>> columns, ReportConfiguration<T> configuration, RecordReader<T> reader,
+                                TableConfiguration tableConfiguration, String sheetName, int headerRow, int maxRecords) {
+
+        /** Reads all records now, and returns what adds the table with them, given the first cell of its header. */
+        Consumer<CellGenerator> ofAll(Iterable<? extends T> data) {
+            List<Object[]> rows = reader.readAll(data, sheetName, maxRecords);
+            return firstCell -> {
+                CellGenerator lastCell = writeRows(firstCell.row(), rows, this);
+                firstCell.startTable();
+                lastCell.endTable(tableConfiguration);
+            };
+        }
+
+        /** Returns what adds the table with rows that are generated while the workbook is written. */
+        Consumer<CellGenerator> ofStreamed(BiConsumer<DefaultSheetGenerator, BiConsumer<RowGenerator, T>> streamRows) {
+            return firstCell -> {
+                DefaultSheetGenerator sheet = (DefaultSheetGenerator) firstCell.sheet();
+                firstCell.startTable();
+                streamRows.accept(sheet, (row, record) -> writeRecord(row, reader.read(record, row.rowNum() - headerRow)));
+                sheet.endTable(tableConfiguration);
+            };
+        }
+
+        CellGenerator writeRecord(RowGenerator row, Object[] values) {
+            CellGenerator cell = null;
+            int i = 0;
+            for (Map.Entry<Integer, ColumnConfiguration<T>> column : columns.entrySet()) {
+                cell = row.cell(column.getKey());
+                configuration.applyStyleAndValueToCell(cell, column.getValue(), values[i++]);
+            }
+            return cell;
+        }
+    }
+
     @Override
     public <T> ReportGenerator applyReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration) {
-        workbookGenerator.checkNoOpenTable("applyReport");
+        return applyReport("applyReport", reportConfiguration, body -> body.ofAll(Objects.requireNonNull(data, "data")));
+    }
+
+    @Override
+    public <T> ReportGenerator applyStreamedReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration) {
+        Objects.requireNonNull(data, "data");
+        return applyReport("applyStreamedReport", reportConfiguration, body ->
+            body.ofStreamed((sheet, writeRow) -> sheet.streamRecords(data, writeRow, body.columns().keySet())));
+    }
+
+    @Override
+    public <T> ReportGenerator applyStreamedReportFrom(Supplier<? extends Stream<? extends T>> streams, ReportConfiguration<T> reportConfiguration) {
+        Objects.requireNonNull(streams, "streams");
+        return applyReport("applyStreamedReportFrom", reportConfiguration, body ->
+            body.ofStreamed((sheet, writeRow) -> sheet.streamRecordsFrom(streams, writeRow, body.columns().keySet())));
+    }
+
+    private <T> ReportGenerator applyReport(String method, ReportConfiguration<T> reportConfiguration, Function<TableBody<T>, Consumer<CellGenerator>> readRecords) {
+        workbookGenerator.checkNoOpenTable(method);
         // The styles of a report are its own, so that reports can use the same names for different looks.
-        workbookGenerator.inStyleScope("report", () -> writeReport(data, reportConfiguration));
+        workbookGenerator.inStyleScope("report", () -> writeReport(reportConfiguration, readRecords));
         return this;
     }
 
-    private <T> void writeReport(Iterable<? extends T> data, ReportConfiguration<T> reportConfiguration) {
+    private <T> void writeReport(ReportConfiguration<T> reportConfiguration, Function<TableBody<T>, Consumer<CellGenerator>> readRecords) {
         // Everything that can fail on what the caller supplies comes first, so that a report that fails is not half written.
         NavigableMap<Integer, ColumnConfiguration<T>> columns = placeColumns(reportConfiguration);
         NavigableMap<Integer, String> headers = TableHeaders.of(columns, reportConfiguration.columnHeaders());
@@ -69,7 +127,9 @@ final class DefaultReportGenerator implements ReportGenerator {
         int lastDataRow = SpreadsheetVersion.EXCEL2007.getLastRowIndex() - (totals.isEmpty() ? 0 : 1);
         RecordReader<T> reader = new RecordReader<>(columns.values(), AbstractReportConfiguration.writesByColumnType(reportConfiguration));
         reader.checkTotals(totals.values());
-        List<Object[]> rows = reader.read(Objects.requireNonNull(data, "data"), sheetName, lastDataRow - headerRow);
+        RecordReader.checkFits(lastDataRow - headerRow, sheetName);
+        Consumer<CellGenerator> addTable = readRecords.apply(new TableBody<>(columns, reportConfiguration, reader, tableConfiguration, sheetName, headerRow,
+            lastDataRow - headerRow));
         checkCalculatedColumns(columns, new FormulaRules.TableOfReport(sheetName, headerRow, headers, tableConfiguration.getTableName(), totals));
         createStyles(reportConfiguration);
         if (hasTitle) {
@@ -91,10 +151,7 @@ final class DefaultReportGenerator implements ReportGenerator {
             if (hasTitle || hasDescription) {
                 row = row.nextRow();
             }
-            CellGenerator firstCell = writeHeaders(row, headers, columns.keySet());
-            CellGenerator lastCell = writeRows(row, rows, columns, reportConfiguration);
-            firstCell.startTable();
-            lastCell.endTable(tableConfiguration);
+            addTable.accept(writeHeaders(row, headers, columns.keySet()));
             if (headerFrozen) {
                 sheet.withFrozenRows(headerRow + 1);
             }
@@ -205,22 +262,18 @@ final class DefaultReportGenerator implements ReportGenerator {
     }
 
     /** Writes the rows below the headers and returns the last cell. */
-    private static <T> CellGenerator writeRows(RowGenerator headerRow, List<Object[]> rows, NavigableMap<Integer, ColumnConfiguration<T>> columns, ReportConfiguration<T> reportConfiguration) {
+    private static <T> CellGenerator writeRows(RowGenerator headerRow, List<Object[]> rows, TableBody<T> body) {
         if (rows.isEmpty()) {
             // A table needs at least one row below its header.
             RowGenerator blankRow = headerRow.nextRow();
-            columns.keySet().forEach(blankRow::cell);
-            return blankRow.cell(columns.lastKey());
+            body.columns().keySet().forEach(blankRow::cell);
+            return blankRow.cell(body.columns().lastKey());
         }
         CellGenerator cell = null;
         RowGenerator row = headerRow;
         for (Object[] values : rows) {
             row = row.nextRow();
-            int i = 0;
-            for (Map.Entry<Integer, ColumnConfiguration<T>> column : columns.entrySet()) {
-                cell = row.cell(column.getKey());
-                reportConfiguration.applyStyleAndValueToCell(cell, column.getValue(), values[i++]);
-            }
+            cell = body.writeRecord(row, values);
         }
         return cell;
     }

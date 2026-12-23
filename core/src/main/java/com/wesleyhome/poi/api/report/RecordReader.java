@@ -7,6 +7,7 @@ import com.wesleyhome.poi.api.internal.LinkAddressRules;
 import com.wesleyhome.poi.api.internal.TableHeaderRules;
 import org.apache.poi.ss.SpreadsheetVersion;
 
+import java.lang.reflect.UndeclaredThrowableException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.temporal.Temporal;
@@ -14,9 +15,10 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 /**
- * Reads the values of all records, and refuses those that no workbook can hold. Creating the workbook would fail as well,
+ * Reads the values of records, and refuses those that no workbook can hold. Creating the workbook would fail as well,
  * but that is too late to say which record it was.
  */
 final class RecordReader<T> {
@@ -32,33 +34,70 @@ final class RecordReader<T> {
         this.writtenByColumnType = writtenByColumnType;
     }
 
-    /** The values of each record, in the order of the columns. */
-    List<Object[]> read(Iterable<? extends T> data, String sheetName, int maxRecords) {
+    static void checkFits(int maxRecords, String sheetName) {
         // An empty report needs a row below its header as well.
         if (maxRecords < 1) {
             throw new IllegalArgumentException(String.format("The report starts too low on sheet '%s', which ends at row %d",
                 sheetName, SpreadsheetVersion.EXCEL2007.getMaxRows()));
         }
+    }
+
+    /** The values of each record, in the order of the columns. */
+    List<Object[]> readAll(Iterable<? extends T> data, String sheetName, int maxRecords) {
         List<Object[]> rows = new ArrayList<>();
         for (T record : data) {
             if (rows.size() >= maxRecords) {
                 throw new IllegalArgumentException(String.format("The report has more records than fit on sheet '%s', which ends at row %d",
                     sheetName, SpreadsheetVersion.EXCEL2007.getMaxRows()));
             }
-            Object[] values = new Object[columns.size()];
-            int i = 0;
-            for (ColumnConfiguration<T> column : columns) {
-                Object value = column.getColumnValue(record);
-                String problem = value == null ? null : problemOf(column, value);
-                if (problem != null) {
-                    throw new IllegalArgumentException(String.format("Property '%s' of record %d %s", column.getPropertyName(), rows.size() + 1, problem));
-                }
-                // The next record may use the same object.
-                values[i++] = DateKind.unchanging(value);
-            }
-            rows.add(values);
+            rows.add(read(record, rows.size() + 1));
         }
         return rows;
+    }
+
+    /**
+     * The values of a record, in the order of the columns.
+     *
+     * @param number counted from 1
+     */
+    Object[] read(T record, int number) {
+        Object[] values = new Object[columns.size()];
+        int i = 0;
+        for (ColumnConfiguration<T> column : columns) {
+            Object value;
+            String problem;
+            try {
+                value = column.getColumnValue(record);
+                problem = value == null ? null : problemOf(column, value);
+            } catch (RuntimeException e) {
+                throw unreadable(column, record, number, e);
+            }
+            if (problem != null) {
+                throw new IllegalArgumentException(String.format("Property '%s' of record %d %s", column.getPropertyName(), number, problem));
+            }
+            // The next record may use the same object.
+            values[i++] = DateKind.unchanging(value);
+        }
+        return values;
+    }
+
+    /** Says which record it was. The type stays the same for the most common ones. */
+    private static <T> RuntimeException unreadable(ColumnConfiguration<T> column, T record, int number, RuntimeException exception) {
+        if (record == null && exception instanceof NullPointerException) {
+            return withCause(new NullPointerException(String.format("Record %d is null", number)), exception);
+        }
+        Throwable cause = exception instanceof UndeclaredThrowableException && exception.getCause() != null ? exception.getCause() : exception;
+        String message = String.format("Property '%s' of record %d cannot be read: %s", column.getPropertyName(), number,
+            Objects.requireNonNullElseGet(cause.getMessage(), cause::toString));
+        if (cause instanceof NullPointerException) {
+            return withCause(new NullPointerException(message), cause);
+        }
+        return cause instanceof IllegalArgumentException ? new IllegalArgumentException(message, cause) : new IllegalStateException(message, cause);
+    }
+
+    private static NullPointerException withCause(NullPointerException exception, Throwable cause) {
+        exception.initCause(cause);
+        return exception;
     }
 
     /** Refuses what no cell of the totals row can hold. */

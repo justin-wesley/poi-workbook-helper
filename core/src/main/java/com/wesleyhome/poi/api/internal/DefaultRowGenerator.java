@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
 public class DefaultRowGenerator implements RowGenerator {
     private final SheetGenerator sheetGenerator;
     private final int rowNum;
-    private final boolean streamed;
+    private final StreamedRows<?> streamed;
     private final CellStyleManager cellStyleManager;
     private Float rowHeight;
     private CellGenerator workingCell;
@@ -22,20 +22,21 @@ public class DefaultRowGenerator implements RowGenerator {
     private int mostCellsToMerge;
 
     public DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum) {
-        this(sheetGenerator, rowNum, false);
+        this(sheetGenerator, rowNum, null);
     }
 
-    /** @param streamed whether the row is only used while the workbook is written, see {@link SheetGenerator#streamRows} */
-    DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum, boolean streamed) {
+    /** @param streamed what the row belongs to if it is only used while the workbook is written, see {@link SheetGenerator#streamRows}, or null */
+    DefaultRowGenerator(SheetGenerator sheetGenerator, int rowNum, StreamedRows<?> streamed) {
         this.sheetGenerator = sheetGenerator;
         this.rowNum = rowNum;
         this.streamed = streamed;
-        this.cellStyleManager = ((DefaultWorkbookGenerator) sheetGenerator.workbook()).cellStyleManager();
+        this.cellStyleManager = streamed == null ? ((DefaultWorkbookGenerator) sheetGenerator.workbook()).cellStyleManager() : streamed.styles();
         this.cells = new TreeMap<>();
         this.startColumn = 0;
     }
 
-    boolean isStreamed() {
+    /** Returns the streamed rows that this one belongs to, or null. */
+    StreamedRows<?> streamed() {
         return streamed;
     }
 

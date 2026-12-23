@@ -303,6 +303,19 @@ public class StreamedRowsQuickStart {
 In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amount) }` in a `sheet` block, also for a `Sequence`.
 In a `table` block, it goes below the `header`, and `totals` can follow.
 
+**Reports** can do the same with their records, as in `ReportGenerator.createStreamedReportFrom(repository::streamAll, Order.class).writeTo(file)`.
+`createStreamedReport(orders, Order.class)` takes an `Iterable`, and `ReportGenerator.into(workbook)` has `applyStreamedReport` and
+`applyStreamedReportFrom` for a workbook with other sheets, best one of the type `EXCEL_STREAM`. In Kotlin, `streamedReport(orders)` and
+`streamedReportFrom({ repository.streamAll() })` go into the `workbook` block. The file is the same as that of `createReport`. Use it
+for many records, because it has its price:
+
+- **A bad record fails late.** `createReport` reads all records at once, before it writes anything. Here, `writeTo` fails in the middle, but
+  names the record in the same way and keeps the file that was there. Mistakes in annotations still fail at once, and so do those in a
+  configuration, except in an overridden `applyStyleAndValueToCell`, which runs for each record.
+- **Getters and formatters run each time** that a workbook is created. They cannot change the workbook, or define styles.
+- **The report comes last on its sheet**, so another one cannot go below it.
+- **Links stay in memory.** Excel takes 65,530 of them on a sheet, and later values are written without one.
+
 ## Good to know
 
 - **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` saves
@@ -369,8 +382,8 @@ In a `table` block, it goes below the `header`, and `totals` can follow.
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, without colors, in a streamed workbook, and with rows that are never all in memory.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files, streaming, and rows that are never all in memory.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
-- [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, several reports on one or more sheets, and reports next to other sheets.
-- [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt): an invoice, a table with totals, reports, a form, sheets that refer to each other, a calendar, and many rows that are streamed, also in a table, all in Kotlin.
+- [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, records that are never all in memory, several reports on one or more sheets, and reports next to other sheets.
+- [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt): an invoice, a table with totals, reports, a form, sheets that refer to each other, a calendar, and many rows that are streamed, also in a table and a report, all in Kotlin.
 
 ## Building
 

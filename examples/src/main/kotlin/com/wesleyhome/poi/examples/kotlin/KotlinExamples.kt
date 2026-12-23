@@ -40,6 +40,7 @@ fun writeKotlinExamples(directory: Path) {
         "java-api" to mixed(),
         "streamed-rows" to log(events),
         "table-of-streamed-rows" to logTable(events),
+        "streamed-report" to eventReport(events),
     )
     for ((name, workbook) in workbooks) workbook.writeTo(directory.resolve("kotlin-$name.xlsx"))
     val orders = listOf(Order("A 1", "Ada", 3, 19.99), Order("A 2", null, 1, 249.0))
@@ -298,4 +299,10 @@ fun logTable(events: Sequence<Event>): WorkbookGenerator = workbook(WorkbookType
             totals("Events") { count("Event"); max("Length") }
         }
     }
+}
+
+/** A report on the same events, with a sheet that uses its table. */
+fun eventReport(events: Sequence<Event>): WorkbookGenerator = workbook(WorkbookType.EXCEL_STREAM) {
+    streamedReport(events)
+    sheet("Summary") { row { cell("Events"); formula("ROWS(Table1)") } }
 }
