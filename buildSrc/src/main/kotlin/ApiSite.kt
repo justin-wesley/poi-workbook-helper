@@ -65,14 +65,14 @@ abstract class ApiSite : DefaultTask() {
     private val anchors = mutableMapOf<File, Set<String>>()
 
     private fun brokenLinks(page: File): List<String> {
-        val text = page.readText()
-        val unresolved = Regex("data-unresolved-link=\"([^\"]*)\"").findAll(text).map { it.groupValues[1] }
-        val broken = Regex("href=\"([^\"]*)\"").findAll(text).map { it.groupValues[1] }.filterNot { leadsSomewhere(page, it) }
+        val attributes = attributesOf(page)
+        val unresolved = attributes.filter { it.first == "data-unresolved-link" }.map { it.second }
+        val broken = attributes.filter { it.first == "href" || it.first == "src" }.map { it.second }.filterNot { leadsSomewhere(page, it) }
         return (unresolved + broken).map { "${page.relativeTo(site.get().asFile).invariantSeparatorsPath}: $it" }.distinct().toList()
     }
 
     private fun leadsSomewhere(page: File, link: String): Boolean {
-        if (Regex("[a-zA-Z]+:.*").matches(link)) return true
+        if (Regex("([a-zA-Z][a-zA-Z0-9+.-]*:|//).*").matches(link)) return true
         val path = decode(link.substringBefore('#').substringBefore('?'))
         val anchor = decode(link.substringAfter('#', ""))
         val target = if (path.isEmpty()) page else page.parentFile.resolve(path).normalize()
@@ -81,7 +81,15 @@ abstract class ApiSite : DefaultTask() {
         return target.exists() && (anchor.isEmpty() || !isJavadoc || anchor in anchors.getOrPut(target) { idsOf(target) })
     }
 
-    private fun idsOf(page: File) = Regex("(?:id|name)=\"([^\"]*)\"").findAll(page.readText()).map { decode(it.groupValues[1]) }.toSet()
+    private fun idsOf(page: File) = attributesOf(page).filter { it.first == "id" || it.first == "name" }.map { decode(it.second) }.toSet()
+
+    /** The attributes of all tags, but not what looks like one in a code sample, script or comment. */
+    private fun attributesOf(page: File): List<Pair<String, String>> {
+        val text = page.readText().replace(Regex("<!--.*?-->|(<script[^>]*>).*?</script>", RegexOption.DOT_MATCHES_ALL), "$1")
+        return Regex("<[a-zA-Z](?:[^<>\"]++|\"[^\"]*\")*+>").findAll(text)
+            .flatMap { Regex("([a-zA-Z-]+)=\"([^\"]*)\"").findAll(it.value) }
+            .map { it.groupValues[1] to it.groupValues[2] }.toList()
+    }
 
     private fun decode(text: String) = URLDecoder.decode(text.replace("+", "%2B").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"), "UTF-8")
 

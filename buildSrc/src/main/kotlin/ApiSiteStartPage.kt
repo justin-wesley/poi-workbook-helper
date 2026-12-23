@@ -39,6 +39,9 @@ abstract class ApiSiteStartPage : DefaultTask() {
             .flatMap { line ->
                 val name = Regex("@code:(\\S+)@").matchEntire(line)?.groupValues?.get(1)
                 if (name == null) {
+                    // Dokka would leave out the link without a warning.
+                    val relative = Regex("""(?<=]\()(?!https?://|@site@)[^)]*""").find(line)
+                    check(relative == null) { "Write @site@ before the relative link ${relative?.value} in ${template.get().asFile}" }
                     listOf(line.replace("@version@", version).replace("@site@", ApiSite.PLACEHOLDER).replace("@ref@", if (isSnapshot) "main" else "v$version"))
                 } else {
                     codeOf(name)
