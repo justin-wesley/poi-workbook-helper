@@ -104,6 +104,7 @@ class TableScopeTest {
 
         refused("The table needs its header first") { row { cell(1) }; header("a") }
         refused("The table needs its header first") { totals("Total"); header("a") }
+        refused("The table needs its header first") { streamRows(listOf(1)) { cell(it) }; header("a") }
         refused("The table needs its header first") { }
         refused("The table already has a header") { header("a"); row { cell(1) }; header("b") }
         refused("The table already has totals") { header("a"); totals("Total"); totals("Total") }
@@ -168,6 +169,20 @@ class TableScopeTest {
     }
 
     @Test
+    fun `a blank cell of a table is taken before the table ends`() {
+        assertThatIllegalStateException().isThrownBy { sheetWith { table { header("a", "b"); row { cell(1) }; this@sheetWith.cell("B2", 2) } } }
+            .withMessageStartingWith("B2 on sheet 'Test' is taken already")
+    }
+
+    @Test
+    fun `a table can be right beside merged cells`() {
+        val sheet = sheetWith { cell("C1", "note") { span(2) }; table { header("a", "b"); row { cells(1, 2) } } }
+
+        assertThat(sheet.table.cellReferences.formatAsString()).isEqualTo("A1:B2")
+        assertThat(sheet.mergedRegions.map { it.formatAsString() }).containsExactly("C1:D1")
+    }
+
+    @Test
     fun `a table that fails is not left open`() {
         val workbook = workbook {
             sheet("A") {
@@ -191,7 +206,7 @@ class TableScopeTest {
             runCatching { table { failed = this; error("stop") } }
         }
 
-        for (late in listOf<() -> Unit>({ table.row { } }, { table.totals("Total") }, { failed.header("a") })) {
+        for (late in listOf<() -> Unit>({ table.row { } }, { table.totals("Total") }, { table.streamRows(listOf(1)) { cell(it) } }, { failed.header("a") })) {
             assertThatIllegalStateException().isThrownBy(late).withMessage("The table has ended already")
         }
     }
