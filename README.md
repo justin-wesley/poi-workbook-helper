@@ -252,10 +252,50 @@ fun writeSales(file: Path) {
 | `WorkbookType` | File | Notes |
 | --- | --- | --- |
 | `EXCEL_OPEN` (default) | `.xlsx` | Supports everything. |
-| `EXCEL_STREAM` | `.xlsx` | POI keeps only the latest rows in memory. Tables are left out. |
+| `EXCEL_STREAM` | `.xlsx` | For large sheets, see [below](#very-large-sheets). Tables are left out. |
 | `EXCEL_BIN` | `.xls` | The format of Excel 97 to 2003. Tables are left out. |
 
 The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports need `EXCEL_OPEN`.
+
+### Very large sheets
+
+`EXCEL_STREAM` alone saves most of the memory, because POI then keeps only the latest rows. The builders still keep all of theirs, unless you
+generate them with `streamRows`. Then the memory does not grow with the number of rows:
+
+<!-- sample: StreamedRowsQuickStart.java -->
+```java
+import com.wesleyhome.poi.api.SheetGenerator;
+import com.wesleyhome.poi.api.WorkbookGenerator;
+import com.wesleyhome.poi.api.WorkbookType;
+
+import java.io.IOException;
+import java.nio.file.Path;
+
+public class StreamedRowsQuickStart {
+    record Order(String name, double amount) {
+    }
+
+    static void write(Iterable<Order> orders, Path file) throws IOException {
+        SheetGenerator sheet = WorkbookGenerator.createSheet(WorkbookType.EXCEL_STREAM, "Orders");
+        sheet.nextRow().nextCell().havingValue("Name").nextCell().havingValue("Amount");
+        sheet.autosize()
+            .streamRows(orders, (row, order) -> row
+                .nextCell().havingValue(order.name())
+                .nextCell().withCurrencyFormat().havingValue(order.amount()));
+        sheet.writeTo(file);
+    }
+}
+```
+
+- **The function runs later**, each time that a workbook is created. The orders must still be readable then, and an exception comes from
+  `writeTo`. The file that was there stays as it was.
+- **It writes one row for each item**, and cannot go to another row or sheet.
+- **These rows come last on their sheet.** What is above can still change, but nothing can go below. A table cannot contain them.
+- **`streamRowsFrom(repository::streamAll, ...)`** takes a function that opens a `Stream`, and closes it afterwards.
+- **Only `EXCEL_STREAM` keeps the memory flat**, except for links and merged cells, which POI keeps. The other types can use `streamRows`
+  too, but POI has their whole workbook in memory. `EXCEL_STREAM` needs a temporary file instead, with about 50 bytes for each cell.
+
+In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amount) }` in a `sheet` block, also for a `Sequence`.
 
 ## Good to know
 
@@ -308,7 +348,6 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports
 - **Links escape their values.** In `urlFormattingText`, a value is escaped unless it is at the very start of the
   address. Write `${raw:property}` or `${raw:this}` for a value that contains a path, and always for a host or a port.
 - **`.xls` and streaming leave tables out** without an error: the cells are written, but no filter buttons or stripes.
-  Streaming saves memory in POI only, because the builders keep the cells until the workbook is created.
 
 ## Examples
 
@@ -319,10 +358,10 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports
 - [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, number formats, borders and merged cells.
 - [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, frozen rows and columns, cells that accept only certain values, printing, and sheets and rows from data.
 - [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
-- [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files and streaming.
+- [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files, streaming, and rows that are never all in memory.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
 - [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, several reports on one or more sheets, and reports next to other sheets.
-- [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt): an invoice, a table with totals, reports, a form, sheets that refer to each other, and a calendar, all in Kotlin.
+- [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt): an invoice, a table with totals, reports, a form, sheets that refer to each other, a calendar, and many rows that are streamed, all in Kotlin.
 
 ## Building
 

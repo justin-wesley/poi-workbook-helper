@@ -24,9 +24,11 @@ public final class Examples {
 
     public static void main(String[] args) throws IOException {
         Path directory = Files.createDirectories(Path.of(args.length > 0 ? args[0] : "."));
-        // The two samples in README.md.
+        // The samples in README.md.
         SalesQuickStart.write(directory.resolve("sales.xlsx"));
         OrdersQuickStart.write(directory.resolve("orders.xlsx"));
+        StreamedRowsQuickStart.write(List.of(new StreamedRowsQuickStart.Order("Ada", 1200), new StreamedRowsQuickStart.Order("Grace", 950)),
+            directory.resolve("streamed-orders.xlsx"));
         save(fluentWorkbook(), directory.resolve("fluent.xlsx"));
         save(annotatedReport(), directory.resolve("report.xlsx"));
         save(ValueExamples.values(), directory.resolve("values.xlsx"));
@@ -55,6 +57,7 @@ public final class Examples {
         save(TableExamples.tableWithoutStyle(), directory.resolve("table-without-style.xlsx"));
         save(FormatExamples.xls(), directory.resolve("old-format.xls"));
         save(FormatExamples.streaming(), directory.resolve("streaming.xlsx"));
+        save(FormatExamples.streamedRows(), directory.resolve("streamed-rows.xlsx"));
         save(ReportColumnExamples.columnTypes(), directory.resolve("report-column-types.xlsx"));
         save(ReportColumnExamples.formatter(), directory.resolve("report-formatter.xlsx"));
         save(ReportColumnExamples.links(), directory.resolve("report-links.xlsx"));
