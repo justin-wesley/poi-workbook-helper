@@ -291,7 +291,9 @@ public class StreamedRowsQuickStart {
   `writeTo`. The file that was there stays as it was.
 - **It writes one row for each item**, and cannot change anything else, such as another row or a named style. In Java, it cannot throw
   checked exceptions, so wrap them.
-- **These rows come last on their sheet.** What is above can still change, but nothing can go below. A table cannot contain them.
+- **These rows come last on their sheet.** What is above can still change, but nothing can go below.
+- **A table can contain them.** Call `startTable()` on the first header, then `streamRows`, then `endTable(...)`, with a name, a style and
+  totals as for any table. It ends at the last item, with the totals row below. Without items, it has one blank row.
 - **`streamRowsFrom(repository::streamAll, ...)`** takes a function that opens a `Stream`, and closes it afterwards. It is
   called for each workbook, so it must open the source itself. With `reader::lines` of a reader that is open already, a second workbook
   would have none of these rows.
@@ -299,6 +301,7 @@ public class StreamedRowsQuickStart {
   too, but POI has their whole workbook in memory. `EXCEL_STREAM` needs a temporary file instead, with about 50 to 70 bytes for a cell with a number or a short text.
 
 In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amount) }` in a `sheet` block, also for a `Sequence`.
+In a `table` block, it goes below the `header`, and `totals` can follow.
 
 ## Good to know
 
@@ -363,11 +366,11 @@ In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amo
 - [`ValueExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ValueExamples.java): types of values, formulas, and cells by address.
 - [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, number formats, borders and merged cells.
 - [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, frozen rows and columns, cells that accept only certain values, printing, and sheets and rows from data.
-- [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, without colors, and in a streamed workbook.
+- [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, without colors, in a streamed workbook, and with rows that are never all in memory.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files, streaming, and rows that are never all in memory.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
 - [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, several reports on one or more sheets, and reports next to other sheets.
-- [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt): an invoice, a table with totals, reports, a form, sheets that refer to each other, a calendar, and many rows that are streamed, all in Kotlin.
+- [`KotlinExamples`](examples/src/main/kotlin/com/wesleyhome/poi/examples/kotlin/KotlinExamples.kt): an invoice, a table with totals, reports, a form, sheets that refer to each other, a calendar, and many rows that are streamed, also in a table, all in Kotlin.
 
 ## Building
 

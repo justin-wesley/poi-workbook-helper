@@ -56,6 +56,7 @@ public final class Examples {
         save(TableExamples.tableFormulas(), directory.resolve("table-formulas.xlsx"));
         save(TableExamples.tableWithoutStyle(), directory.resolve("table-without-style.xlsx"));
         save(TableExamples.streamedTable(), directory.resolve("streamed-table.xlsx"));
+        save(TableExamples.tableOfStreamedRows(), directory.resolve("table-of-streamed-rows.xlsx"));
         save(FormatExamples.xls(), directory.resolve("old-format.xls"));
         save(FormatExamples.streaming(), directory.resolve("streaming.xlsx"));
         save(FormatExamples.streamedRows(), directory.resolve("streamed-rows.xlsx"));

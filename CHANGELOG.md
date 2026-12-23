@@ -80,6 +80,8 @@ covers these with examples, for code written for 1.6.
   `Stream`, which is closed afterwards (#21).
 - Tables in streamed workbooks: with `EXCEL_STREAM`, files have the same tables, totals rows, calculated columns and reports as with
   `EXCEL_OPEN`, and formulas can refer to tables (#22).
+- Tables around streamed rows: `startTable()`, then `streamRows(...)`, then `endTable(...)`. The table ends at the last item, with its totals row
+  below, and the rows are still never all in memory. In Kotlin, `table` blocks have `streamRows` and `streamRowsFrom` (#23).
 - `ReportGenerator.into(workbook)` writes reports into a workbook that has other sheets and rows as well (#14).
 - Reports on Kotlin data classes, which work like records (#14).
 - Frozen rows and columns: `withFrozenRows(1)` and `withFrozenColumns(1)` on sheets, and `@Report(freezeHeader = true)` (#12).

@@ -11,6 +11,7 @@ import com.wesleyhome.poi.api.TotalsRowFunction;
 import org.apache.poi.ss.usermodel.Workbook;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 /** Excel tables, with striped rows and filter buttons. WorkbookType.EXCEL_BIN does not have them. */
 final class TableExamples {
@@ -88,6 +89,22 @@ final class TableExamples {
         }
         sheet.endTable(new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_4).withName("Readings")
             .withTotals(TableTotals.labeled("Average").with("Value", TotalsRowFunction.AVERAGE).with("Doubled", TotalsRowFunction.AVERAGE)));
+        return workbook.createWorkbook();
+    }
+
+    /** The rows of a table can be generated while the workbook is written, so that they are never all in memory. */
+    static Workbook tableOfStreamedRows() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook(WorkbookType.EXCEL_STREAM);
+        workbook.sheet("Summary").nextCell().havingValue("Highest").nextCell().withFormula("MAX(Readings[Value])");
+        SheetGenerator sheet = workbook.sheet("Readings").withFrozenRows(1).autosize();
+        sheet.startTable().generateCells(List.of("Number", "Value", "Doubled"), CellGenerator::havingValue);
+        // This could be a query of a database. The table ends at the last item, with the totals below.
+        sheet.streamRowsFrom(() -> IntStream.rangeClosed(1, 20_000).boxed(), (row, number) -> row
+                .nextCell().havingValue(number)
+                .nextCell().withNumberFormat("0.0").havingValue(number * 37 % 1000)
+                .nextCell().withFormula("[@Value]*2"))
+            .endTable(new DefaultTableConfiguration(TableStyle.TABLE_STYLE_MEDIUM_4).withName("Readings")
+                .withTotals(TableTotals.labeled("Average").with("Value", TotalsRowFunction.AVERAGE).with("Doubled", TotalsRowFunction.AVERAGE)));
         return workbook.createWorkbook();
     }
 
