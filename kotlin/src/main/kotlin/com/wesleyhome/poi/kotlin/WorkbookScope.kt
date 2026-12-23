@@ -103,8 +103,10 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
      * @throws IllegalArgumentException if Excel could not open the report, an annotation is wrong, or the workbook is an
      * [EXCEL_BIN][WorkbookType.EXCEL_BIN] one, which has no tables
      */
-    public inline fun <reified T : Any> report(records: Iterable<T>): Unit =
-        report(records, T::class.java)
+    // With T : Any, the compiler would infer Any for the records of a builder such as sequence { ... }.
+    @Suppress("UNCHECKED_CAST")
+    public inline fun <reified T> report(records: Iterable<T & Any>): Unit =
+        report(records, T::class.java as Class<T & Any>)
 
     /** Adds a report on this class, see the function without it. */
     public fun <T : Any> report(records: Iterable<T>, reportClass: Class<T>) {
@@ -126,7 +128,7 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
      *
      * **The records are read later**, each time that a workbook is created, by `createWorkbook()` or `writeTo(...)`, so what they come from
      * must still be open. The properties and formatters run then too. A record that cannot be written fails then, after others are written
-     * already. What is wrong with the report itself still fails here.
+     * already. What is wrong with the report itself still fails here, except for mistakes in an overridden `applyStyleAndValueToCell`.
      *
      * Nothing can follow on its sheet, also no other report. It can go below others, and other sheets can have more.
      *
@@ -138,8 +140,9 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
      * is an [EXCEL_BIN][WorkbookType.EXCEL_BIN] one, which has no tables
      * @throws IllegalStateException if the sheet has streamed rows already
      */
-    public inline fun <reified T : Any> streamedReport(records: Iterable<T>): Unit =
-        streamedReport(records, T::class.java)
+    @Suppress("UNCHECKED_CAST")
+    public inline fun <reified T> streamedReport(records: Iterable<T & Any>): Unit =
+        streamedReport(records, T::class.java as Class<T & Any>)
 
     /** Adds a report on this class, see the function without it. */
     public fun <T : Any> streamedReport(records: Iterable<T>, reportClass: Class<T>) {
@@ -152,8 +155,9 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
     }
 
     /** Adds a report on the records of a sequence, see the function for an [Iterable]. */
-    public inline fun <reified T : Any> streamedReport(records: Sequence<T>): Unit =
-        streamedReport(records.asIterable(), T::class.java)
+    @Suppress("UNCHECKED_CAST")
+    public inline fun <reified T> streamedReport(records: Sequence<T & Any>): Unit =
+        streamedReport(records.asIterable(), T::class.java as Class<T & Any>)
 
     /** Adds a report on the records of a sequence, see the function for an [Iterable]. */
     public fun <T : Any> streamedReport(records: Sequence<T>, configuration: ReportConfiguration<T>) {
@@ -170,8 +174,9 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
      * @param streams is asked for a new stream each time that a workbook is created. It must open the source itself. The stream is closed
      * after its last record, and also if anything fails.
      */
-    public inline fun <reified T : Any> streamedReportFrom(noinline streams: () -> Stream<out T>): Unit =
-        streamedReportFrom(streams, T::class.java)
+    @Suppress("UNCHECKED_CAST")
+    public inline fun <reified T> streamedReportFrom(noinline streams: () -> Stream<out T & Any>): Unit =
+        streamedReportFrom(streams, T::class.java as Class<T & Any>)
 
     /** Adds a report on this class, see the function without it. */
     public fun <T : Any> streamedReportFrom(streams: () -> Stream<out T>, reportClass: Class<T>) {
