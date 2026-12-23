@@ -159,7 +159,7 @@ class StreamedTableTest {
                 table(workbook.sheet("Data").cell("A1"), 2, named("Items").withTotals(TableTotals.NONE.withFormula(0, "SUM([a]")))),
             content("a formula that is not closed", workbook -> workbook.sheet("Data").nextCell().withFormula("SUM(1,2")),
             content("a formula with two operators", workbook -> workbook.sheet("Data").nextCell().withFormula("1+*2")),
-            content("a formula with half of an address", workbook -> workbook.sheet("Data").nextCell().withFormula("Data!A")),
+            content("a formula with half of an address", workbook -> workbook.sheet("Data").nextCell().withFormula("SUM(Data!A")),
             content("a reference to a table that is not there", workbook -> workbook.sheet("Data").nextCell().withFormula("SUM(Items[a])")),
             content("a reference to a column that is not there", workbook -> {
                 table(workbook.sheet("Data").cell("A1"), 2, named("Items"));

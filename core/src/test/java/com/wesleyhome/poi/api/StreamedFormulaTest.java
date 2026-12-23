@@ -57,6 +57,31 @@ class StreamedFormulaTest {
             "A1:Rate",
             "MyFunction(1)",
             "RC1048577",
+            // Names that look like columns, numbers or addresses.
+            "Net.Pay*2",
+            "SUM(Jan.Tot,1)",
+            "Net.Pay.Sum",
+            "FY.2026",
+            "A.B",
+            "Data!Net.Pay",
+            "R2.Net",
+            "C1.Sales",
+            "C0X",
+            "RCX",
+            "R1048577C1",
+            // Functions of this or another workbook.
+            "My.Fn(1)",
+            "Data!MyFn(1)",
+            "PERSONAL.XLSB!MyFn(1)",
+            "'C:\\dir\\Book.xlam'!MyFn(1)",
+            "Book.xlsx!MyFn(1)",
+            "'[Book.xlsx]Sheet1'!MyFn(1)",
+            "'It''s (1)'!A1",
+            "DDE|topic!item",
+            "SUM(Data:Other!#REF!,1)",
+            "1e10",
+            "1.5e3",
+            "1.000000e+10",
             "'[Book.xlsx]Sheet1'!A1",
             "SUM('[Book.xlsx]Sheet1'!A1:A3)",
             "'[Book.xlsx]Sheet1'!Rate");
@@ -74,9 +99,12 @@ class StreamedFormulaTest {
         assertThat(written(formula)).isEqualTo(formula);
     }
 
-    /** The signs of what POI cannot read do not count in a text. */
+    /** The signs of what POI cannot read do not count in a text or the name of a sheet. */
     static Stream<String> unreadable() {
         return Stream.of("SUM(1,2", "1+*2", "SUM(Items[a]", "A1#", "SUM(1;2)", "{1;2,3}", "ABS(1,2)", "\"a", "R", "C", "RC", "r1c1", "R12C34",
+            "R1X", "R2D2", "RC4X", "C1_x", "R1C1_x", "R01C1", "C007X", "R1C1.x", "Book.xlsx!RC",
+            "'x@y'!A1+SUM(1", "'_xlpm.'!A1+SUM(1", "PERSONAL.XLSB!MyFn(1", "Net.Pay*", "Net.Pay 2+", "1e10+", "A1||B1", "A1\u00A0+1", "(1)(2)", "#REF!A1",
+            "_xlfn.LET(_xlpm.x,1,_xlpm.x+1", "_xlfn.LAMBDA(", "@", "@A1:A3+",
             "\"@\"&SUM(1", "\"_xlpm.\"&SUM(1", "\"\"\"@\"&SUM(1", "\"_xlfn.LAMBDA(\"&\"_xleta.\"&SUM(1", "\"" + "x".repeat(300) + "\"&SUM(1", "my_xlpm.x+SUM(1",
             "\"" + "x\"\"".repeat(100) + "&SUM(1");
     }

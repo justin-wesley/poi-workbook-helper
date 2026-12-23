@@ -47,7 +47,7 @@ covers these with examples, for code written for 1.6.
   ended without a start.
 - **Streamed workbooks have tables** (#22). `EXCEL_STREAM` left them out. Now the files have their colors, stripes and filter
   buttons, and tables that Excel refuses throw. Remove `startTable()` and `endTable(...)` for plain cells.
-- **Formulas that Excel cannot read throw in streamed workbooks, too** (#22), such as `SUM(1,2`. `EXCEL_STREAM` wrote them, and Excel
+- **Most formulas that Excel cannot read throw in streamed workbooks, too** (#22), such as `SUM(1,2`. `EXCEL_STREAM` wrote them, and Excel
   did not open the file. Formulas with `LET`, `LAMBDA` or a name that the workbook does not have yet are still written there.
 - **Values under merged cells throw.** Nobody saw them, but formulas still used them. Remove the value, or merge fewer cells.
   Cells without a value can stay, for example for a border (#19).
@@ -135,7 +135,7 @@ covers these with examples, for code written for 1.6.
 - A `Date` or `Calendar` that is changed after `havingValue`, or for the next record of a report, does not change cells that already
   have it (#15).
 - A formula that POI cannot read fails with an `IllegalArgumentException` that names the formula, cell and sheet (#8). With
-  `EXCEL_STREAM`, this goes only for formulas that Excel cannot read either (#22).
+  `EXCEL_STREAM`, formulas that only Excel can read are still written (#22).
 - Autosized columns with formulas have room for at least 1,234,567.89, because only Excel knows the results. They showed `###` (#8).
 - `autosize` is much faster, because POI only measures the widest cells of a column: a workbook of 10,000 rows and 20 columns
   takes about a third of the time. The widths are the same but for rounding, at most 2/256 of a character. Texts with

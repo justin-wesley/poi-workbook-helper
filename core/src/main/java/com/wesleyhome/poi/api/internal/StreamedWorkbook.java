@@ -3,20 +3,18 @@ package com.wesleyhome.poi.api.internal;
 import org.apache.poi.ss.formula.EvaluationCell;
 import org.apache.poi.ss.formula.EvaluationName;
 import org.apache.poi.ss.formula.EvaluationSheet;
+import org.apache.poi.ss.formula.FormulaParseException;
 import org.apache.poi.ss.formula.FormulaParser;
 import org.apache.poi.ss.formula.FormulaType;
-import org.apache.poi.ss.formula.SheetIdentifier;
 import org.apache.poi.ss.formula.ptg.NamePtg;
-import org.apache.poi.ss.formula.ptg.NameXPxg;
 import org.apache.poi.ss.formula.ptg.Ptg;
-import org.apache.poi.ss.formula.ptg.RefPtg;
 import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.util.AreaReference;
-import org.apache.poi.ss.util.CellReference;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.BaseXSSFEvaluationWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
+import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -24,28 +22,59 @@ import java.util.regex.Pattern;
  * a workbook can have formulas that Excel can read and POI cannot, and these are still written.
  */
 final class StreamedWorkbook extends SXSSFWorkbook {
-    private static final int MAX_STRING_OF_POI = 255;
-    private static final Pattern STRING = Pattern.compile("\"(?:[^\"]++|\"\")*+\"");
-    /** What POI has no syntax for: the parameters of LET and LAMBDA, a call of LAMBDA, a function as an argument, and the sign @. */
-    private static final Pattern UNKNOWN_TO_POI = Pattern.compile("(?i)(?<![\\w.])(?:_xlpm\\.|_xleta\\.|_xlfn\\.LAMBDA\\()|@");
-    /** Excel does not open a file with such a name in a formula. */
-    private static final Pattern ADDRESS_IN_R1C1 = Pattern.compile("(?i)[RC]|R(?:[1-9]\\d{0,6})?C(?:[1-9]\\d{0,4})?");
+    private static final String NOT_IN_WORDS = "\\s\\u00A0\"'`!(),;:+\\-*/^&=<>{}\\[\\]#@%$~";
+    private static final String WORD = "[^|" + NOT_IN_WORDS + "]";
+    private static final String SHEETS = "(?:'(?:[^']++|'')*+'|(?:\\[[^\\]]*+])?[^" + NOT_IN_WORDS + "]++)";
+    /** In groups: a text, sheets or another workbook, a word, the sign @ and the call of a result. Errors such as #REF! have none. */
+    private static final Pattern TOKEN = Pattern.compile("(\"(?:[^\"]++|\"\")*+\")|(?:#\\w[\\w/]*+[!?]?)"
+        + "|(" + SHEETS + "(?::" + SHEETS + ")?!(?=[$#]|" + WORD + "))|(" + WORD + "++)|(@)|(\\)\\()");
+    private static final Pattern NUMBER_WITH_EXPONENT = Pattern.compile("[\\d.]+[eE]\\d*");
+    /** POI can read these, or knows that they are wrong. */
+    private static final Pattern PLAIN_WORD = Pattern.compile("\\w+|[\\d.].*");
+    /** Excel does not open a file with a name in a formula that starts like this. It opens one with C1.Sales or C99999. */
+    private static final Pattern ADDRESS_IN_R1C1 = Pattern.compile("(?i)R|C|RC|(?:R0*+\\d{1,6}|R?C0*+\\d{1,4})(?![\\d.]).*");
 
     private final ParserWorkbook forParser = new ParserWorkbook(getXSSFWorkbook());
 
-    /** Throws what {@link Cell#setCellFormula} would throw in a workbook that is not streamed, if Excel cannot read the formula either. */
+    /** Throws what {@link Cell#setCellFormula} would throw in a workbook that is not streamed, unless Excel can probably read the formula. */
     void checkFormula(Cell cell, String formula) {
-        if (UNKNOWN_TO_POI.matcher(formula).find() && UNKNOWN_TO_POI.matcher(STRING.matcher(formula).replaceAll("\"\"")).find()) {
-            return;
+        try {
+            parse(cell, formula);
+        } catch (FormulaParseException | IllegalArgumentException | IllegalStateException e) {
+            try {
+                parse(cell, simplified(formula));
+            } catch (FormulaParseException | IllegalArgumentException | IllegalStateException again) {
+                // This one quotes the formula as it was given.
+                throw e;
+            }
         }
-        String checked = formula.length() <= MAX_STRING_OF_POI ? formula
-            : STRING.matcher(formula).replaceAll(string -> string.group().length() <= MAX_STRING_OF_POI ? "$0" : "\"\"");
-        FormulaParser.parse(checked, forParser, FormulaType.CELL, getSheetIndex(cell.getSheet()), cell.getRowIndex());
+    }
+
+    private void parse(Cell cell, String formula) {
+        FormulaParser.parse(formula, forParser, FormulaType.CELL, getSheetIndex(cell.getSheet()), cell.getRowIndex());
+    }
+
+    /** The same formula without what only Excel can read, such as names with a dot, functions of other workbooks, long texts and LAMBDA. */
+    private static String simplified(String formula) {
+        boolean canCallResults = formula.toUpperCase(Locale.ROOT).contains("_XLFN.LAMBDA(");
+        return TOKEN.matcher(formula).replaceAll(token -> Matcher.quoteReplacement(
+            token.group(1) != null ? "\"\""
+                : token.group(2) != null ? ""
+                : token.group(3) != null ? simplifiedWord(token.group())
+                : token.group(4) != null ? "+"
+                : token.group(5) != null && canCallResults ? ")+Name("
+                : token.group()));
+    }
+
+    private static String simplifiedWord(String word) {
+        if (NUMBER_WITH_EXPONENT.matcher(word).matches()) {
+            return "1";
+        }
+        return PLAIN_WORD.matcher(word).matches() || ADDRESS_IN_R1C1.matcher(word).matches() ? word : "Name";
     }
 
     /**
-     * Has every name and every other workbook, because names can still be added to the created workbook, and Excel opens a file
-     * without them. It shows #NAME? or #REF! then.
+     * Has every name, because names can still be added to the created workbook, and Excel opens a file without them. It shows #NAME? then.
      */
     private static final class ParserWorkbook extends BaseXSSFEvaluationWorkbook {
 
@@ -55,22 +84,10 @@ final class StreamedWorkbook extends SXSSFWorkbook {
 
         @Override
         public EvaluationName getName(String name, int sheetIndex) {
-            return ADDRESS_IN_R1C1.matcher(name).matches() ? null : new AnyName(name);
-        }
-
-        @Override
-        public NameXPxg getNameXPtg(String name, SheetIdentifier sheet) {
-            return sheet.getBookName() == null ? super.getNameXPtg(name, sheet) : new NameXPxg(name);
-        }
-
-        @Override
-        public Ptg get3DReferencePtg(CellReference cell, SheetIdentifier sheet) {
-            return sheet.getBookName() == null ? super.get3DReferencePtg(cell, sheet) : new RefPtg(cell);
-        }
-
-        @Override
-        public Ptg get3DReferencePtg(AreaReference area, SheetIdentifier sheet) {
-            return sheet.getBookName() == null ? super.get3DReferencePtg(area, sheet) : new RefPtg(area.getFirstCell());
+            if (ADDRESS_IN_R1C1.matcher(name).matches()) {
+                throw new IllegalArgumentException("Excel reads the name '" + name + "' as an address in the style R1C1, and does not open the file");
+            }
+            return new AnyName(name);
         }
 
         @Override
