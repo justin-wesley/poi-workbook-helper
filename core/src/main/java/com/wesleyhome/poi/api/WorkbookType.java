@@ -6,7 +6,10 @@ public enum WorkbookType {
     EXCEL_BIN("xls"),
     /** The format of Excel since 2007. Supports everything. */
     EXCEL_OPEN("xlsx"),
-    /** The format of Excel since 2007, of which POI keeps only the latest rows in memory. Tables are left out. */
+    /**
+     * The format of Excel since 2007, of which POI keeps only the latest rows in memory. The generators keep all of them, except those of
+     * {@link SheetGenerator#streamRows}. Tables are left out.
+     */
     EXCEL_STREAM("xlsx");
 
     private final String fileExtension;

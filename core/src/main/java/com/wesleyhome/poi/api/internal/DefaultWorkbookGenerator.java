@@ -14,12 +14,15 @@ import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -37,6 +40,10 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     /** The cell where the open table was started, or null if no table is open. */
     private CellGenerator tableStart;
     private int tableCount;
+    /** The row whose function is running, see {@link SheetGenerator#streamRows}, or null. */
+    private DefaultRowGenerator streamedRow;
+    /** Weak, because an iterator can hold much, such as a result of a database. */
+    private final Set<Iterator<?>> usedIterators = Collections.newSetFromMap(new WeakHashMap<>());
     /** By {@link SheetNames#toComparable}. */
     private final Set<String> chosenTableNames = new HashSet<>();
 
@@ -139,6 +146,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public DefaultSheetGenerator sheet(String sheetName) {
+        checkNotStreaming("go to the sheet '" + sheetName + "'");
         DefaultSheetGenerator sheet = sheetsByName.get(comparable(sheetName));
         if (sheet == null) {
             sheet = new DefaultSheetGenerator(this, sheetName);
@@ -204,6 +212,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     @Override
     public Workbook createWorkbook() {
+        checkNotStreaming("create the workbook");
         checkNoOpenTable("createWorkbook");
         // Excel cannot open a file without a sheet. The generator must not keep this one, or it would join later sheets.
         List<DefaultSheetGenerator> writtenSheets = sheets.isEmpty() ? List.of(new DefaultSheetGenerator(this, DEFAULT_SHEET_NAME)) : sheets;
@@ -312,6 +321,7 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
 
     // Only EXCEL_OPEN supports tables. The other types leave them out when the sheet is written.
     CellGenerator startTable(CellGenerator cell) {
+        checkNotStreaming("start a table");
         if (tableStart != null) {
             throw new IllegalStateException("A table is already open: call endTable before the next startTable");
         }
@@ -347,6 +357,51 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
     public void checkNoOpenTable(String method) {
         if (tableStart != null) {
             throw new IllegalStateException(String.format("The table on sheet '%s' is still open: call endTable before %s", tableStart.sheet(), method));
+        }
+    }
+
+    /** Runs the function that writes this row. */
+    void writeStreamedRow(DefaultRowGenerator row, Runnable function) {
+        streamedRow = row;
+        try {
+            function.run();
+        } finally {
+            streamedRow = null;
+        }
+    }
+
+    Set<Iterator<?>> usedIterators() {
+        return usedIterators;
+    }
+
+    DefaultRowGenerator streamedRow() {
+        return streamedRow;
+    }
+
+    /**
+     * Refuses what would be lost or come too late, because the rows above are written already.
+     *
+     * @param what completes the message "it cannot ..."
+     */
+    void checkNotStreaming(String what) {
+        if (streamedRow != null) {
+            throw new IllegalStateException(String.format("The function of streamRows can only write its own row, which is row %d of sheet '%s'. It cannot %s",
+                streamedRow.rowNum() + 1, streamedRow.sheet(), what));
+        }
+    }
+
+    /** Refuses changes to a row that is written already. */
+    void checkCanChange(DefaultRowGenerator row) {
+        if (row == streamedRow) {
+            return;
+        }
+        // Every change of a cell comes here, so nothing is formatted before it is needed.
+        if (streamedRow != null) {
+            checkNotStreaming(String.format("change row %d of sheet '%s'", row.rowNum() + 1, row.sheet()));
+        }
+        if (row.isStreamed()) {
+            throw new IllegalStateException(String.format("Row %d of sheet '%s' is written already. It can only be changed inside the function of streamRows",
+                row.rowNum() + 1, row.sheet()));
         }
     }
 

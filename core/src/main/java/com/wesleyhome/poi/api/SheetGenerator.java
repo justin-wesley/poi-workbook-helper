@@ -2,9 +2,12 @@ package com.wesleyhome.poi.api;
 
 import com.wesleyhome.poi.api.creator.WorkbookCreator;
 
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /** A sheet: its name, its rows, and what goes for whole columns. */
 public interface SheetGenerator extends WorkbookCreator {
@@ -33,6 +36,53 @@ public interface SheetGenerator extends WorkbookCreator {
     default <T> SheetGenerator generateRows(Iterable<T> iterable, BiFunction<RowGenerator, T, RowGenerator> rowGeneratorConsumer) {
         return this.row().generateRows(iterable, rowGeneratorConsumer).sheet();
     }
+
+    /**
+     * Writes one row for each item below the other rows, without keeping these rows in memory. For very large sheets. In a workbook of the
+     * type {@link WorkbookType#EXCEL_STREAM}, the memory does not grow with the number of rows, except for links and merged cells,
+     * which POI keeps. The other types can use this as well, but POI keeps their whole workbook in memory.
+     *
+     * <pre>{@code
+     * sheet.nextRow().nextCell().havingValue("Name").nextCell().havingValue("Amount");
+     * sheet.autosize(0, 1).streamRows(orders, (row, order) -> row
+     *     .nextCell().havingValue(order.name())
+     *     .nextCell().withCurrencyFormat().havingValue(order.amount()));
+     * sheet.writeTo(file);
+     * }</pre>
+     *
+     * <p><strong>The function does not run now</strong>, but each time that a workbook is created, by {@code createWorkbook()} or
+     * {@code writeTo(...)}. The items are read then too, so what they come from must still be open. An exception of the function or the items
+     * passes through these methods. {@code writeTo(Path)} then keeps the file that was there.
+     *
+     * <p>The function can only write its own row. It cannot go to another row or sheet, or keep the row for later. A row without cells
+     * stays blank.
+     *
+     * <p>This comes last on its sheet: {@link #nextRow()} fails afterwards, and so does a report or table that would need rows there. Rows
+     * above can still change. A table cannot contain streamed rows yet.
+     *
+     * <p>Creating the workbook fails with an {@link IllegalArgumentException} if there are more items than rows left on the sheet, and with an
+     * {@link IllegalStateException} if an earlier workbook has used up the items, as with {@code stream::iterator}.
+     *
+     * @param items    read from the beginning for each workbook
+     * @param writeRow is called with the new row and its item
+     * @throws IllegalStateException if the sheet has streamed rows already, or a table is still open
+     */
+    <T> SheetGenerator streamRows(Iterable<T> items, BiConsumer<RowGenerator, ? super T> writeRow);
+
+    /**
+     * Writes one row for each item, as {@link #streamRows(Iterable, BiConsumer)} does, of a stream that has to be closed, such as the result of
+     * a database query.
+     *
+     * <pre>{@code
+     * sheet.streamRowsFrom(repository::streamAll, (row, order) -> row.nextCell().havingValue(order.name()));
+     * }</pre>
+     *
+     * @param streams  is asked for a new stream each time that a workbook is created. The stream is closed after its last item, and also if
+     *                 anything fails
+     * @param writeRow is called with the new row and its item
+     * @throws IllegalStateException if the sheet has streamed rows already, or a table is still open
+     */
+    <T> SheetGenerator streamRowsFrom(Supplier<? extends Stream<? extends T>> streams, BiConsumer<RowGenerator, ? super T> writeRow);
 
     /** Calls the function with the current row, and goes on with the sheet of the row that it returns. */
     default SheetGenerator generateRow(Function<RowGenerator, RowGenerator> rowGeneratorFunction) {

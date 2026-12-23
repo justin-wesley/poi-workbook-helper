@@ -57,6 +57,7 @@ final class DefaultReportGenerator implements ReportGenerator {
         Map<Integer, Total> totals = ((DefaultTableTotals) Objects.requireNonNull(tableConfiguration.getTotals(), "totals")).resolve(List.copyOf(headers.values()));
 
         Optional<DefaultSheetGenerator> existingSheet = workbookGenerator.existingSheet(sheetName);
+        existingSheet.ifPresent(DefaultSheetGenerator::checkCanAddRows);
         boolean isFirst = existingSheet.map(DefaultSheetGenerator::isEmpty).orElse(true);
         boolean headerFrozen = reportConfiguration.isHeaderFrozen();
         if (headerFrozen && !isFirst) {

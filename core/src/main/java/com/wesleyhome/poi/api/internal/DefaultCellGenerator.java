@@ -62,6 +62,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator change(UnaryOperator<CellStyleSpec> change) {
+        rowGenerator.checkCanChange();
         inlineStyle = change.apply(inlineStyle == null ? CellStyleSpec.EMPTY : inlineStyle);
         return this;
     }
@@ -100,6 +101,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator havingValue(Object cellValue) {
+        rowGenerator.checkCanChange();
         this.cellValue = DateKind.unchanging(cellValue);
         this.cellType = typeOf(cellValue);
         return this;
@@ -151,6 +153,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator withFormula(String formulaTemplate, Object... args) {
+        rowGenerator.checkCanChange();
         String formula = args.length == 0 ? formulaTemplate : String.format(formulaTemplate, args);
         this.cellValue = formula.startsWith("=") ? formula.substring(1) : formula;
         this.cellType = GeneratorCellType.FORMULA;
@@ -159,6 +162,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator mergeWithNextXCells(int numberOfCellsToMerge) {
+        rowGenerator.checkCanChange();
         this.cellsToMerge = numberOfCellsToMerge;
         rowGenerator.noteMergedCells(numberOfCellsToMerge);
         return this;
@@ -183,6 +187,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator usingStyles(Iterable<String> styles) {
+        rowGenerator.checkCanChange();
         List<String> names = new ArrayList<>();
         styles.forEach(names::add);
         this.cellStyleNames = cellStyleManager().shareNames(names);
@@ -208,6 +213,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator withoutOwnStyling() {
+        rowGenerator.checkCanChange();
         this.inlineStyle = null;
         return this;
     }
@@ -237,6 +243,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     /** The cells that use a built-in style this way share it, and follow the workbook if it defines the style anew. */
     private CellGenerator addStyle(String cellStyle) {
+        rowGenerator.checkCanChange();
         CellStyleSpec style = cellStyleManager().getStyle(cellStyle);
         inlineStyle = inlineStyle == null ? style : inlineStyle.merge(style);
         return this;
@@ -299,6 +306,7 @@ public class DefaultCellGenerator implements CellGenerator, SpecStyleable<CellGe
 
     @Override
     public CellGenerator cellWidth(float cellWidth) {
+        rowGenerator.checkCanChange();
         this.cellWidth = cellWidth;
         return this;
     }
