@@ -31,10 +31,10 @@ if [[ "${GITHUB_REF:?GITHUB_REF is required}" != refs/heads/main ]]; then
   fail "The documentation can only be published from main, and this run is from ${GITHUB_REF}."
 fi
 if [[ "${VERSION^^}" == *SNAPSHOT* ]]; then
-  fail "${VERSION} is a SNAPSHOT version. Give a released version such as 2.0.0."
+  fail "${VERSION} is a SNAPSHOT version. Give a released version such as 1.0.0."
 fi
 if [[ ! "${VERSION}" =~ ^${NUMBER}\.${NUMBER}\.${NUMBER}$ ]]; then
-  fail "'${VERSION}' isn't a final version such as 2.0.0. The site only has these, so no pre-releases."
+  fail "'${VERSION}' isn't a final version such as 1.0.0. The site only has these, so no pre-releases."
 fi
 
 if ! remote_tags="$(git ls-remote --refs --tags origin 'refs/tags/v*')"; then

@@ -28,7 +28,7 @@ expect() {
   git push -q origin HEAD:refs/heads/main
   eval "${setup}"
   actual=0
-  output="$(bash "${SCRIPT}" v2.0.0 2>&1)" || actual=$?
+  output="$(bash "${SCRIPT}" v1.0.0 2>&1)" || actual=$?
   if [[ "${actual}" != "${code}" || "${output}" != *"${text}"* ]]; then
     echo "FAILED ${name}: exit ${actual}, output: ${output}"
     failures=$(( failures + 1 ))
@@ -40,10 +40,10 @@ expect "ready" 0 "" ":"
 expect "main moved on" 1 "main on GitHub is at" \
   'commit second; git push -q origin HEAD:refs/heads/main; git reset -q --hard HEAD~1'
 expect "commit that is not on GitHub" 1 "main on GitHub is at" 'commit second'
-expect "tag exists" 1 "Tag v2.0.0 already exists" \
-  'git push -q origin HEAD:refs/tags/v2.0.0'
-expect "only an old tag exists" 0 "" \
-  'git push -q origin HEAD:refs/tags/poi-workbook-helper-2.0.0'
+expect "tag exists" 1 "Tag v1.0.0 already exists" \
+  'git push -q origin HEAD:refs/tags/v1.0.0'
+expect "only another version has a tag" 0 "" \
+  'git push -q origin HEAD:refs/tags/v1.0.0-RC1'
 expect "no push access" 1 "can't push to main" \
   'git remote set-url --push origin "${dir}/missing"'
 expect "GitHub cannot be reached" 128 "" 'git remote set-url origin "${dir}/missing"'

@@ -43,40 +43,39 @@ expect() {
   failures=$(( failures + 1 ))
 }
 
-repository none poi-workbook-helper-1.6.4
-repository first poi-workbook-helper-1.6.4 v2.0.0-RC1 v2.0.0
-repository several v2.0.0 v2.9.0 v2.10.0 v2.11.0-RC1 v3 vNext
+repository none
+repository first v1.0.0-RC1 v1.0.0
+repository several v1.0.0 v1.9.0 v1.10.0 v1.11.0-RC1 v3 vNext
 repository offline
 git -C "${WORK}/offline" remote set-url origin "${WORK}/nowhere"
 
-expect "first release" first v2.0.0 2.0.0
-expect "newest release" several v2.10.0 2.10.0
-expect "newest release, allowed to replace" several v2.10.0 2.10.0 true
-expect "a newer pre-release does not count" several v2.10.0 2.10.0 false
-expect "older version" several "2.9.0 is older than 2.10.0" 2.9.0
-expect "older version, refused" several "2.9.0 is older than 2.10.0" 2.9.0 false
-expect "older version, asked for" several v2.9.0 2.9.0 true
+expect "first release" first v1.0.0 1.0.0
+expect "newest release" several v1.10.0 1.10.0
+expect "newest release, allowed to replace" several v1.10.0 1.10.0 true
+expect "a newer pre-release does not count" several v1.10.0 1.10.0 false
+expect "older version" several "1.9.0 is older than 1.10.0" 1.9.0
+expect "older version, refused" several "1.9.0 is older than 1.10.0" 1.9.0 false
+expect "older version, asked for" several v1.9.0 1.9.0 true
 
-expect "never released" several "no tag v2.12.0" 2.12.0
-expect "never released, allowed to replace" several "no tag v2.12.0" 2.12.0 true
-expect "nothing released" none "no tag v2.0.0" 2.0.0
-expect "part of a version" several "no tag v2.1.0" 2.1.0
-expect "tag from before 2.0.0" first "no tag v1.6.4" 1.6.4
+expect "never released" several "no tag v1.12.0" 1.12.0
+expect "never released, allowed to replace" several "no tag v1.12.0" 1.12.0 true
+expect "nothing released" none "no tag v1.0.0" 1.0.0
+expect "part of a version" several "no tag v1.1.0" 1.1.0
 
-expect "pre-release" first "isn't a final version" 2.0.0-RC1 true
-expect "snapshot" first "SNAPSHOT version" 2.0.0-SNAPSHOT
-expect "snapshot in small letters" first "SNAPSHOT version" 2.0.0-snapshot
-expect "tag instead of a version" first "isn't a final version" v2.0.0
-expect "leading zero" first "isn't a final version" 2.00.0
+expect "pre-release" first "isn't a final version" 1.0.0-RC1 true
+expect "snapshot" first "SNAPSHOT version" 1.0.0-SNAPSHOT
+expect "snapshot in small letters" first "SNAPSHOT version" 1.0.0-snapshot
+expect "tag instead of a version" first "isn't a final version" v1.0.0
+expect "leading zero" first "isn't a final version" 1.00.0
 expect "pattern" first "isn't a final version" '2.*.0'
 expect "blank" first "isn't a final version" ""
-expect "newline" first "isn't a final version" $'2.0.0\n::error::x'
-expect "tags can't be looked up" offline "Couldn't look up the tags" 2.0.0
+expect "newline" first "isn't a final version" $'1.0.0\n::error::x'
+expect "tags can't be looked up" offline "Couldn't look up the tags" 1.0.0
 
 ref=refs/heads/other
-expect "other branch" first "only be published from main" 2.0.0
-ref=refs/tags/v2.0.0
-expect "tag as the ref" first "only be published from main" 2.0.0
+expect "other branch" first "only be published from main" 1.0.0
+ref=refs/tags/v1.0.0
+expect "tag as the ref" first "only be published from main" 1.0.0
 
 if (( failures > 0 )); then
   echo "${failures} of ${cases} cases failed."

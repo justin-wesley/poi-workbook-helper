@@ -28,7 +28,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.wesleyhome.poi:poi-workbook-helper:2.0.0-SNAPSHOT")
+    implementation("com.wesleyhome.poi:poi-workbook-helper:1.0.0-SNAPSHOT")
 }
 ```
 
@@ -47,7 +47,7 @@ With Maven:
 <dependency>
     <groupId>com.wesleyhome.poi</groupId>
     <artifactId>poi-workbook-helper</artifactId>
-    <version>2.0.0-SNAPSHOT</version>
+    <version>1.0.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -185,7 +185,7 @@ With the module `poi-workbook-helper-kotlin`, nested blocks describe a workbook.
 Java library with it:
 
 ```kts
-implementation("com.wesleyhome.poi:poi-workbook-helper-kotlin:2.0.0-SNAPSHOT")
+implementation("com.wesleyhome.poi:poi-workbook-helper-kotlin:1.0.0-SNAPSHOT")
 ```
 
 Declare only this one. If you need to declare both, give them the same version, or a call can fail with a `NoSuchMethodError`.
@@ -398,7 +398,7 @@ workbooks to `examples/build/workbooks`.
 
 ## API documentation
 
-From 2.0.0 on, each final release [puts its documentation](#releasing) at
+From 1.0.0 on, each final release [puts its documentation](#releasing) at
 <https://wesleyhome-com.github.io/poi-workbook-helper/>. Before that release, nothing is there. For any other version, build it yourself:
 
 ```
@@ -459,10 +459,10 @@ Set up once:
 
 For each release:
 
-1. Finish everything in the milestone that is named after the version, such as `2.0.0`. A release without that
-   milestone, or with open issues in it, stops before it builds anything. Pre-releases such as `2.0.0-RC1` need none.
+1. Finish everything in the milestone that is named after the version, such as `1.0.0`. A release without that
+   milestone, or with open issues in it, stops before it builds anything. Pre-releases such as `1.0.0-RC1` need none.
 2. Check `[Unreleased]` in the [changelog](CHANGELOG.md), which becomes the release notes. A pre-release leaves the entries
-   there for the final version. Change the version in this README, and before 2.0.0 also remove what it and the
+   there for the final version. Change the version in this README, and before 1.0.0 also remove what it and the
    [migration guide](MIGRATION.md) say about there being no release yet.
 3. Run **Release To Maven Central** from `main` in the Actions tab. Without input it releases the version in
    `gradle.properties` without `-SNAPSHOT`, and `main` moves on to the next patch version.
@@ -479,7 +479,7 @@ is published there, do not run the release again, but finish it by hand. The log
 1. Check out the commit that the run started from.
 2. Set `version` in `gradle.properties` to the released version. In the changelog, rename `[Unreleased]` to that version
    with the date, put an empty `[Unreleased]` above it, and update the links at the end. Commit, and tag the commit, for
-   example `v2.0.0`.
+   example `v1.0.0`.
 3. Set `version` to the next snapshot and commit.
 4. Push the tag, and bring both commits to `main`, with a merge if it has moved on.
 5. Create the GitHub release from the tag, with that section of the changelog, and close the milestone.
