@@ -47,7 +47,7 @@ final class EscapedText {
     }
 
     static SXSSFWorkbook newStreamedWorkbook() {
-        SXSSFWorkbook workbook = new SXSSFWorkbook();
+        SXSSFWorkbook workbook = new StreamedWorkbook();
         workbook.setEscapeLiteralUnicodeSequences(true);
         return workbook;
     }

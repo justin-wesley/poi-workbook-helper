@@ -147,6 +147,10 @@ cell.havingValue("2026").startTable();
 
 **Tables of `EXCEL_STREAM` must follow these rules, too.** 1.6 left them out of the file, so it did not matter what was in them.
 
+**Formulas of `EXCEL_STREAM` are checked.** 1.6 wrote anything, such as `SUM(1,2`, and Excel did not open the file. Formulas that only
+Excel can read are still written, such as those with `LET`, `LAMBDA`, another workbook, or a name that you add to the created workbook. A
+few that never come from Excel itself are refused although Excel would open them, such as `Sheet1!MyFunction(1)`.
+
 **Merged cells cannot hide a value or formula.** 1.6 wrote it to the file, where only the first of the merged cells shows, but
 formulas such as `SUM(A1:C1)` still used it. Leave the value out, or merge fewer cells. If it is meant for formulas only, put
 it into a column that you `hide`. Blank cells and empty texts can stay under merged cells, with their borders.

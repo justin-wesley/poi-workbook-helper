@@ -316,7 +316,7 @@ class TableFormulaTest {
         return column.isSetCalculatedColumnFormula() ? column.getCalculatedColumnFormula().getStringValue() : null;
     }
 
-    /** A streamed workbook does not read its formulas. */
+    /** A streamed workbook has no names yet, so its user can still add this one. */
     @ParameterizedTest
     @EnumSource(value = WorkbookType.class, names = "EXCEL_STREAM", mode = EnumSource.Mode.EXCLUDE)
     void saysWhereAFormulaWithAnUnknownNameIs(WorkbookType type) {

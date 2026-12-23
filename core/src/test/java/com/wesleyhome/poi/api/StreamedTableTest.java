@@ -151,6 +151,15 @@ class StreamedTableTest {
                 table(workbook.sheet("Data").cell("A1"), 2, named("Items"));
                 workbook.sheet("Data").cell("A2").mergeWithNextXCells(1);
             }),
+            content("a reference in a formula that is not closed", workbook -> {
+                table(workbook.sheet("Data").cell("A1"), 2, named("Items"));
+                workbook.sheet("Other").nextCell().withFormula("SUM(Items[a]");
+            }),
+            content("a formula of a totals row that is not closed", workbook ->
+                table(workbook.sheet("Data").cell("A1"), 2, named("Items").withTotals(TableTotals.NONE.withFormula(0, "SUM([a]")))),
+            content("a formula that is not closed", workbook -> workbook.sheet("Data").nextCell().withFormula("SUM(1,2")),
+            content("a formula with two operators", workbook -> workbook.sheet("Data").nextCell().withFormula("1+*2")),
+            content("a formula with half of an address", workbook -> workbook.sheet("Data").nextCell().withFormula("Data!A")),
             content("a reference to a table that is not there", workbook -> workbook.sheet("Data").nextCell().withFormula("SUM(Items[a])")),
             content("a reference to a column that is not there", workbook -> {
                 table(workbook.sheet("Data").cell("A1"), 2, named("Items"));
@@ -169,11 +178,12 @@ class StreamedTableTest {
 
     @ParameterizedTest
     @MethodSource("invalid")
-    void isRefusedForTheSameReasonAsInAWorkbookInMemory(Content content) {
-        Throwable streamed = failure(WorkbookType.EXCEL_STREAM, content);
+    void isRefusedForTheSameReasonAsInAWorkbookInMemory(Content content, @TempDir Path directory) {
+        Throwable streamed = TempFile.withStrategy(new DefaultTempFileCreationStrategy(directory.toFile()), () -> failure(WorkbookType.EXCEL_STREAM, content));
         Throwable inMemory = failure(WorkbookType.EXCEL_OPEN, content);
 
         assertThat(streamed).isInstanceOf(IllegalArgumentException.class).hasSameClassAs(inMemory).hasMessage(inMemory.getMessage());
+        assertThat(directory).isEmptyDirectory();
     }
 
     @Test

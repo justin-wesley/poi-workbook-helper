@@ -327,6 +327,8 @@ In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amo
 - **Formulas can refer to tables by name.** `endTable(new DefaultTableConfiguration(style).withName("Sales"))` names a
   table. Then `SUM(Sales[Amount])` works in any cell, and `[@Price]*[@Quantity]` inside the table. Tables without a
   name are `Table1`, `Table2` and so on. `EXCEL_BIN` has no tables, so such a formula throws there.
+- **`LET` and `LAMBDA` work only with `EXCEL_STREAM`**, because POI cannot read them. They are written unchecked, so use the form of the
+  file: `_xlfn.LET(_xlpm.x,1,_xlpm.x+1)` for `LET(x,1,x+1)`, and `_xlfn.LAMBDA(...)`.
 - **Reports can calculate columns.**
   `@CalculatedColumn(header = "AMOUNT", formula = "[@QUANTITY]*[@[UNIT PRICE]]", columnType = ColumnType.CURRENCY)` on the
   record adds the column `AMOUNT` after the columns of the record. The formula refers to other columns by their headers. It is

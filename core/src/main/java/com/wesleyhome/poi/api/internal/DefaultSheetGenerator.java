@@ -576,7 +576,11 @@ public class DefaultSheetGenerator implements SheetGenerator {
             refuse(generator, tableFormula.map(FormulaLength::problemOf).orElseGet(() -> FormulaLength.problemOf(generator.text())));
         }
         try {
-            cell.setCellFormula(tableFormula.map(TableFormula::withoutRefs).orElseGet(generator::text));
+            String checkable = tableFormula.map(TableFormula::withoutRefs).orElseGet(generator::text);
+            if (cell.getSheet().getWorkbook() instanceof StreamedWorkbook streamed) {
+                streamed.checkFormula(cell, checkable);
+            }
+            cell.setCellFormula(checkable);
         } catch (FormulaParseException | IllegalArgumentException | IllegalStateException e) {
             // POI would quote the formula without its references to tables, which nobody has written.
             String reason = tableFormula.isPresent() ? "" : ": " + e.getMessage();
