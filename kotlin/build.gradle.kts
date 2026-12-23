@@ -1,3 +1,4 @@
+import buildlogic.KotlinNullCheckFilterFactory
 import com.vanniktech.maven.publish.JavadocJar
 import com.vanniktech.maven.publish.KotlinJvm
 import com.vanniktech.maven.publish.SourcesJar
@@ -55,6 +56,8 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
     testImplementation(libs.assertj.core)
+
+    pitest(files(KotlinNullCheckFilterFactory::class.java.protectionDomain.codeSource.location))
 }
 
 mavenPublishing {
@@ -70,8 +73,8 @@ tasks.test {
 }
 
 pitest {
-    // Most of what survives are null checks that the Kotlin compiler adds, and lambdas that return Unit or null.
-    mutationThreshold = 82
+    // Most of what survives are lambdas that return Unit, which nobody uses.
+    mutationThreshold = 90
 }
 
 tasks.jacocoTestCoverageVerification {
