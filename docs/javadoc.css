@@ -1,0 +1,65 @@
+/* Added to the stylesheet of JDK 17's Javadoc. */
+
+/* The link to the start page gets a line of its own, because it does not fit next to the others. */
+@media screen and (max-width: 800px) {
+    .about-language {
+        float: none;
+        height: auto;
+        margin: 0;
+        padding: 0 6px 4px;
+    }
+}
+
+/* That stylesheet has only light colors. These are all of its rules with one, but for those of white on blue and black on orange. */
+@media screen and (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+    }
+    body, a[name], .title, .block, .watermark, dl.notes > dt {
+        color: #dfe1e5;
+    }
+    body, .even-row-color, .even-row-color .table-header, .inherited-list, section[class$="-details"] .detail,
+    ul.ui-autocomplete, #search-input, #reset-button, table.striped > tbody > tr:nth-child(odd) {
+        background-color: #1e1f22;
+    }
+    .summary section[class$="-summary"], .details section[class$="-details"], .class-uses .detail, .serialized-class-details {
+        background-color: #232529;
+        border-color: #43464d;
+    }
+    .odd-row-color, .odd-row-color .table-header, table.striped > tbody > tr:nth-child(even) {
+        background-color: #26282c;
+    }
+    .sub-nav, .table-header, .table-sub-heading-color, table.striped > thead,
+    body.class-declaration-page .summary h3, body.class-declaration-page .details h3,
+    body.class-declaration-page .summary .inherited-list h2 {
+        background-color: #33363c;
+        border-color: #43464d;
+    }
+    .summary-table, .details-table, table.plain, table.plain th, table.plain td, table.striped, table.striped th, table.striped td {
+        border-color: #43464d;
+    }
+    .top-nav {
+        background-color: #2f4d61;
+    }
+    a:link, a:visited {
+        color: #8ab4d8;
+    }
+    a[href]:hover, a[href]:focus, .top-nav a:hover {
+        color: #f0b060;
+    }
+    .caption a:link, .caption a:visited {
+        color: #1f389c;
+    }
+    .source-line-no {
+        color: #7fbf7f;
+    }
+    .search-tag-result:target {
+        background-color: #5c5200;
+    }
+    ul.ui-autocomplete, #search-input {
+        color: #dfe1e5;
+    }
+    ul.ui-autocomplete .ui-state-active {
+        color: #253441;
+    }
+}

@@ -10,6 +10,8 @@ maven-publish-gradle-plugin = "0.37.0"
 pitest-gradle-plugin = "1.19.0"
 # Not officially tested with Gradle 9.9.2, like every other release so far: 2.5.0 covers Gradle up to 9.8.1.
 kotlin = "2.5.0"
+# Has its own Kotlin compiler for the analysis, 2.5.0-RC. Its Gradle plugin was tested with the Kotlin plugin up to 2.4.0.
+dokka = "2.3.1"
 
 [libraries]
 poi-ooxml = { module = "org.apache.poi:poi-ooxml", version.ref = "poi" }
@@ -22,6 +24,7 @@ kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "
 pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest-gradle-plugin" }
 maven-publish-gradle-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "maven-publish-gradle-plugin" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 kotlin-compiler = { module = "org.jetbrains.kotlin:kotlin-compiler-embeddable", version.ref = "kotlin" }
 pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref = "pitest-junit5-plugin" }
 

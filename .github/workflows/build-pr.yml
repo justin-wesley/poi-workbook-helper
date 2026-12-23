@@ -30,7 +30,8 @@ jobs:
           distribution: 'corretto'
           cache: 'gradle'
       - name: Run build with Gradle Wrapper
-        run: ./gradlew build javadoc --no-daemon
+        # The tests also run if the documentation fails, and the other way round.
+        run: ./gradlew build javadoc apiSite --no-daemon --continue
       - name: Keep reports and example workbooks
         if: always()
         uses: actions/upload-artifact@v7
@@ -40,6 +41,13 @@ jobs:
             core/build/reports
             kotlin/build/reports
             examples/build/workbooks
+          retention-days: 7
+      # To download and look at. Nothing is published.
+      - name: Keep the API documentation
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-site
+          path: build/api-site
           retention-days: 7
 
   # Only for the classes that changed. mutation-tests.yml runs them for the whole library after the merge.

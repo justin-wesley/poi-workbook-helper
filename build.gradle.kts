@@ -3,7 +3,46 @@ import java.util.concurrent.Callable
 plugins {
     // The release plugin fails without a build task in this project.
     base
+    id("buildlogic.dokka-conventions")
     alias(libs.plugins.release)
+}
+
+// Dokka downloads its own parts from here.
+repositories {
+    mavenCentral()
+}
+
+val siteJavadoc = configurations.dependencyScope("siteJavadoc")
+val siteJavadocFiles = configurations.resolvable("siteJavadocFiles") { extendsFrom(siteJavadoc.get()) }
+
+dependencies {
+    dokka(project(":poi-workbook-helper-kotlin"))
+    siteJavadoc(project(":poi-workbook-helper", "siteJavadocElements"))
+}
+
+val apiSiteStartPage = tasks.register<ApiSiteStartPage>("apiSiteStartPage") {
+    description = "Writes the start page of the API documentation."
+    template = layout.projectDirectory.file("docs/api-site.md")
+    examples.from(layout.projectDirectory.dir("examples/src/main").asFileTree)
+    libraryVersion = version.toString()
+    page = layout.buildDirectory.file("tmp/apiSiteStartPage/start-page.md")
+}
+
+dokka {
+    moduleName = "POI Workbook Helper"
+    dokkaPublications.html {
+        includes.from(apiSiteStartPage)
+    }
+}
+
+// Dokka knows neither records nor the syntax of Java, so the core has its Javadoc.
+tasks.register<ApiSite>("apiSite") {
+    group = "documentation"
+    description = "Puts the API documentation of both modules together in build/api-site."
+    kotlinPages = tasks.dokkaGeneratePublicationHtml.flatMap { it.outputDirectory }
+    javaPages.from(siteJavadocFiles)
+    publishedJavaPages = coreApi().site
+    site = layout.buildDirectory.dir("api-site")
 }
 
 release {

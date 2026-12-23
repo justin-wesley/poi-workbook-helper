@@ -1,3 +1,7 @@
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.KotlinJvm
+import com.vanniktech.maven.publish.SourcesJar
+import org.jetbrains.dokka.gradle.tasks.DokkaGenerateTask
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
 plugins {
@@ -5,6 +9,7 @@ plugins {
     id("buildlogic.kotlin-conventions")
     id("buildlogic.coverage-conventions")
     id("buildlogic.mutation-conventions")
+    id("buildlogic.dokka-conventions")
     id("buildlogic.publishing-conventions")
 }
 
@@ -15,6 +20,27 @@ kotlin {
     // Fails if the public functions differ from those in api/. Run updateKotlinAbi after a change that is meant.
     @OptIn(ExperimentalAbiValidation::class)
     abiValidation()
+}
+
+val apiLinks = listOf(jdkApi(), kotlinApi(), poiApi(), coreApi())
+
+dokka {
+    dokkaSourceSets.configureEach {
+        includes.from("api-docs.md")
+        // These would be downloaded.
+        enableJdkDocumentationLink = false
+        enableKotlinStdLibDocumentationLink = false
+        for (link in apiLinks) {
+            externalDocumentationLinks.register(link.site) {
+                url(link.site)
+                packageListUrl = link.packageList.toURI()
+            }
+        }
+    }
+}
+
+tasks.withType<DokkaGenerateTask>().configureEach {
+    needPackageLists(apiLinks)
 }
 
 // For the test that compiles sources with mistakes. The module itself must not depend on the compiler or its newer stdlib.
@@ -32,6 +58,7 @@ dependencies {
 }
 
 mavenPublishing {
+    configure(KotlinJvm(javadocJar = JavadocJar.Dokka("dokkaGeneratePublicationHtml"), sourcesJar = SourcesJar.Sources()))
     pom {
         name = "POI Workbook Helper Kotlin DSL"
     }

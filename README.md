@@ -335,6 +335,28 @@ Needs a JDK 17 or newer to start Gradle, which downloads JDK 17 for the build it
 This also runs the [examples](examples/src/main/java/com/wesleyhome/poi/examples), which write their
 workbooks to `examples/build/workbooks`.
 
+## API documentation
+
+```
+./gradlew apiSite
+```
+
+writes the Javadoc of the library and the documentation of the Kotlin module to `build/api-site`, linked with each other, the JDK
+and POI. It fails if a link leads nowhere. Pull requests have it as the artifact `api-site`. The start page is
+[docs/api-site.md](docs/api-site.md).
+
+The menu and the search of the Kotlin pages need a web server, such as the one of JDK 18 or newer, with the absolute path of the folder:
+
+```
+jwebserver -d /path/to/poi-workbook-helper/build/api-site
+```
+
+Or open `index.html` in a browser from IntelliJ IDEA, which has a server as well.
+
+The packages of the other sites are in [gradle/package-lists](gradle/package-lists), so that the build does not need these sites.
+After an update to another minor version of POI, `apiSite` says which file to save there. A new package of the library goes into
+`poi-workbook-helper/element-list`.
+
 ## Mutation tests
 
 [PIT](https://pitest.org) changes the library one small step at a time and checks that a test fails. It is not part of
