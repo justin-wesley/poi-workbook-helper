@@ -36,9 +36,6 @@ public class SheetScope internal constructor(
 
     /** The last row with anything from these blocks, also with cells at an address. */
     private var lastOwnRow = -1
-
-    /** Whether the block of a streamed row is running. */
-    private var isStreaming = false
     private val limits = if (generator.workbookType == WorkbookType.EXCEL_BIN) SpreadsheetVersion.EXCEL97 else SpreadsheetVersion.EXCEL2007
 
     /** The columns that these blocks have taken, by the number of the row. */
@@ -90,7 +87,7 @@ public class SheetScope internal constructor(
 
     /** Where the next block goes: below the last one, and below the rows that reports and the Java API have added. */
     private fun nextRow(): Int {
-        check(!isStreaming) { "The block of streamRows can only write its own row, with the functions of a row" }
+        generator.checkNotWriting("add anything else to sheet '${sheet.name}'")
         val rowBelowAll = generator.rowBelowAll
         return if (rowBelowAll > lastOwnRow + 1) maxOf(rowAfterBlocks, rowBelowAll) else rowAfterBlocks
     }
@@ -134,13 +131,14 @@ public class SheetScope internal constructor(
      * **The [block] does not run now**, but each time that a workbook is created, by `createWorkbook()` or `writeTo(...)`. The items are
      * read then too, so what they come from must still be open. An exception of the block or the items passes through these functions.
      *
-     * The block can only write its own row, and nothing can come below these rows. A cell at an address must be above them. A
-     * table cannot contain them yet.
+     * The block can only write its own row, and cannot define styles. What the items come from cannot change the workbook at all.
+     * Nothing can come below these rows. A cell at an address must be above them. A table cannot contain them yet.
      *
      * Creating the workbook fails with an [IllegalArgumentException] if there are more items than rows left on the sheet, and with an
-     * [IllegalStateException] if an earlier workbook has used up the items.
+     * [IllegalStateException] if the items return the same iterator, or an iterator of the same stream, as for an earlier workbook.
+     * Other sources that can be read only once are not noticed: a second workbook would then have none of these rows.
      *
-     * @param items read from the beginning for each workbook
+     * @param items must start from the beginning for each workbook
      * @param from the column of the first cell
      * @throws IllegalStateException if there is a cell below already, or the sheet has streamed rows
      */
@@ -161,8 +159,9 @@ public class SheetScope internal constructor(
      * streamRowsFrom({ repository.streamAll() }) { order -> cell(order.name) }
      * ```
      *
-     * @param streams is asked for a new stream each time that a workbook is created. The stream is closed after its last item, and also
-     * if anything fails.
+     * @param streams is asked for a new stream each time that a workbook is created. It must open the source itself, as
+     * `{ Files.lines(file) }` does. With `reader::lines` of a reader that is open already, a second workbook would have none of these
+     * rows. The stream is closed after its last item, and also if anything fails.
      * @param from the column of the first cell
      * @throws IllegalStateException if there is a cell below already, or the sheet has streamed rows
      */
@@ -180,13 +179,13 @@ public class SheetScope internal constructor(
         }
         // The Java API streams right below the last row that it has.
         if (rowBelowAll < firstRow) generator.row(firstRow - 1)
+        // So that nothing goes above the streamed rows by itself, wherever those of the last workbook ended.
+        rowAfterBlocks = firstRow
         return BiConsumer { row, item ->
             workbook.inSheet(this) {
-                isStreaming = true
                 try {
                     RowScope(this, row, column, tableEnd = null).block(item)
                 } finally {
-                    isStreaming = false
                     // Nothing of these rows can stay in memory.
                     takenColumns.remove(row.rowNum())
                 }
@@ -248,6 +247,7 @@ public class SheetScope internal constructor(
     /** Fails if one of the cells was written before, or is outside the sheet. */
     internal fun take(row: Int, column: Int, width: Int) {
         checkFits(row, column, width)
+        generator.checkAboveStreamedRows(row)
         lastOwnRow = maxOf(lastOwnRow, row)
         val columns = takenColumns.getOrPut(row, ::BitSet)
         for (taken in column until column + width) {

@@ -54,16 +54,18 @@ public interface SheetGenerator extends WorkbookCreator {
      * {@code writeTo(...)}. The items are read then too, so what they come from must still be open. An exception of the function or the items
      * passes through these methods. {@code writeTo(Path)} then keeps the file that was there.
      *
-     * <p>The function can only write its own row. It cannot go to another row or sheet, or keep the row for later. A row without cells
-     * stays blank.
+     * <p>The function can only write its own row. It cannot go to another row or sheet, define named styles, or keep the row for later. What
+     * the items come from cannot change the workbook at all. A row without cells stays blank. The function cannot throw checked exceptions,
+     * so wrap them, for example in an {@link java.io.UncheckedIOException}.
      *
-     * <p>This comes last on its sheet: {@link #nextRow()} fails afterwards, and so does a report or table that would need rows there. Rows
-     * above can still change. A table cannot contain streamed rows yet.
+     * <p>This comes last on its sheet. Going to a row at or below its start fails, and so does a report or table that would need rows there.
+     * Rows above can still change. A table cannot contain streamed rows yet.
      *
      * <p>Creating the workbook fails with an {@link IllegalArgumentException} if there are more items than rows left on the sheet, and with an
-     * {@link IllegalStateException} if an earlier workbook has used up the items, as with {@code stream::iterator}.
+     * {@link IllegalStateException} if the items return the same iterator, or an iterator of the same stream, as for an earlier workbook. Other
+     * sources that can be read only once are not noticed: a second workbook would then have none of these rows.
      *
-     * @param items    read from the beginning for each workbook
+     * @param items    must start from the beginning for each workbook
      * @param writeRow is called with the new row and its item
      * @throws IllegalStateException if the sheet has streamed rows already, or a table is still open
      */
@@ -77,8 +79,9 @@ public interface SheetGenerator extends WorkbookCreator {
      * sheet.streamRowsFrom(repository::streamAll, (row, order) -> row.nextCell().havingValue(order.name()));
      * }</pre>
      *
-     * @param streams  is asked for a new stream each time that a workbook is created. The stream is closed after its last item, and also if
-     *                 anything fails
+     * @param streams  is asked for a new stream each time that a workbook is created. It must open the source itself. With
+     *                 {@code reader::lines} of a reader that is open already, a second workbook would have none of these rows. The
+     *                 stream is closed after its last item, and also if anything fails
      * @param writeRow is called with the new row and its item
      * @throws IllegalStateException if the sheet has streamed rows already, or a table is still open
      */

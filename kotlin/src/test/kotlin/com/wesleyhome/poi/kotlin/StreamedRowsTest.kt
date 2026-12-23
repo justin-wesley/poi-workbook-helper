@@ -128,7 +128,9 @@ class StreamedRowsTest {
     fun `the block cannot leave its row`() {
         for (wayOut in listOf<SheetScope.() -> Unit>({ row { cell(1) } }, { table { header("a") } }, { cell("H1", 1) }, { skipRows() })) {
             assertThatIllegalStateException().isThrownBy { sheetWith { streamRows(orders) { wayOut(this@sheetWith) } } }
-                .withMessage("The block of streamRows can only write its own row, with the functions of a row")
+                .withMessage(
+                    "The function of streamRows can only write its own row, which is row 1 of sheet 'Test'. It cannot add anything else to sheet 'Test'",
+                )
         }
 
         val other = workbook { sheet("Test") { streamRows(orders) { this@workbook.sheet("Other") { } } } }
@@ -136,8 +138,43 @@ class StreamedRowsTest {
             .withMessage("The function of streamRows can only write its own row, which is row 1 of sheet 'Test'. It cannot go to the sheet 'Other'")
 
         lateinit var kept: RowScope
-        sheetWith { streamRows(listOf(1)) { cell(it); kept = this } }
-        assertThatIllegalStateException().isThrownBy { kept.cell(2) }.withMessageStartingWith("Row 1 of sheet 'Test' is written already")
+        val workbook = workbook { sheet("Test") { streamRows(listOf(1)) { cell(it); cell(2); kept = this } } }
+        workbook.reopen()
+        assertThatIllegalStateException().isThrownBy { kept.cell(3) }.withMessageStartingWith("Row 1 of sheet 'Test' cannot be written")
+        assertThat(workbook.reopen().getSheet("Test").contents()).isEqualTo(mapOf("A1" to "1.0", "B1" to "2.0"))
+    }
+
+    @Test
+    fun `the block cannot define a style`() {
+        val workbook = workbook { sheet("Test") { streamRows(orders) { cell(it.name, this@workbook.style(it.name) { bold() }) } } }
+
+        assertThatIllegalStateException().isThrownBy { workbook.createWorkbook() }.withMessageContaining("It cannot define the style 'Pen'")
+    }
+
+    @Test
+    fun `the items cannot change the sheet`() {
+        for (change in listOf<SheetScope.() -> Unit>({ row { cell(1) } }, { cell("H1", 1) }, { skipRows() })) {
+            assertThatIllegalStateException().isThrownBy { sheetWith { streamRows(sequence { change(); yield(1) }) { cell(it) } } }
+                .withMessage("Nothing can change the workbook while it is being created, so this cannot add anything else to sheet 'Test'")
+        }
+    }
+
+    @Test
+    fun `nothing can go below streamed rows after a workbook was created`() {
+        for (below in listOf<SheetScope.() -> Unit>({ row("D") { cell("after") } }, { table { header("after") } }, { cell("A2", "after") }, { skipRows(); row { cell("after") } })) {
+            workbook {
+                report(orders)
+                val workbook = generator
+                sheet("Other") {
+                    streamRows(orders) { cell(it.name) }
+                    repeat(2) {
+                        workbook.createWorkbook().close()
+                        assertThatIllegalStateException().isThrownBy { below() }.withMessageContaining("must come last on its sheet")
+                    }
+                    assertThat(generator.createWorkbook().getSheet("Other").contents()).isEqualTo(mapOf("A1" to "Pen", "A2" to "Book"))
+                }
+            }
+        }
     }
 
     @Test

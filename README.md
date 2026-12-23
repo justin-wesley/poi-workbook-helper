@@ -289,11 +289,14 @@ public class StreamedRowsQuickStart {
 
 - **The function runs later**, each time that a workbook is created. The orders must still be readable then, and an exception comes from
   `writeTo`. The file that was there stays as it was.
-- **It writes one row for each item**, and cannot go to another row or sheet.
+- **It writes one row for each item**, and cannot change anything else, such as another row or a named style. In Java, it cannot throw
+  checked exceptions, so wrap them.
 - **These rows come last on their sheet.** What is above can still change, but nothing can go below. A table cannot contain them.
-- **`streamRowsFrom(repository::streamAll, ...)`** takes a function that opens a `Stream`, and closes it afterwards.
+- **`streamRowsFrom(repository::streamAll, ...)`** takes a function that opens a `Stream`, and closes it afterwards. It is
+  called for each workbook, so it must open the source itself. With `reader::lines` of a reader that is open already, a second workbook
+  would have none of these rows.
 - **Only `EXCEL_STREAM` keeps the memory flat**, except for links and merged cells, which POI keeps. The other types can use `streamRows`
-  too, but POI has their whole workbook in memory. `EXCEL_STREAM` needs a temporary file instead, with about 50 bytes for each cell.
+  too, but POI has their whole workbook in memory. `EXCEL_STREAM` needs a temporary file instead, with about 50 to 70 bytes for a cell with a number or a short text.
 
 In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amount) }` in a `sheet` block, also for a `Sequence`.
 

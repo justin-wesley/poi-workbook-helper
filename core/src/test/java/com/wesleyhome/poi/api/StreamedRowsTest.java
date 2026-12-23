@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -25,6 +26,14 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -200,7 +209,10 @@ class StreamedRowsTest {
             arguments("go to row 2 of sheet 'Other'", (Consumer<RowGenerator>) row -> otherSheet(row).row(1)),
             arguments("go to the sheet 'Third'", (Consumer<RowGenerator>) row -> row.sheet("Third")),
             arguments("start a table", (Consumer<RowGenerator>) RowGenerator::startTable),
-            arguments("create the workbook", (Consumer<RowGenerator>) RowGenerator::createWorkbook),
+            arguments("create another workbook", (Consumer<RowGenerator>) RowGenerator::createWorkbook),
+            arguments("define the style 'BOLD'", (Consumer<RowGenerator>) row -> row.workbook().cellStyler().withItalicFont().as("BOLD")),
+            arguments("define the style 'new'", (Consumer<RowGenerator>) row -> row.nextCell().withItalicFont().as("new")),
+            arguments("write a report", (Consumer<RowGenerator>) row -> ReportGenerator.into(row.workbook()).applyReport(List.of(new Order("Pen", 3)), Order.class)),
             arguments("stream other rows", (Consumer<RowGenerator>) row -> otherSheet(row).streamRows(NAMES, StreamedRowsTest::writeName)),
             arguments("rename a sheet", (Consumer<RowGenerator>) row -> row.sheet().withSheetName("New")),
             arguments("autosize a column", (Consumer<RowGenerator>) row -> row.cell(7).autosize()),
@@ -235,6 +247,147 @@ class StreamedRowsTest {
         assertThat(calls).hasValue(1);
         // The generator can still be used.
         assertThat(sheet.sheet("Other").nextRow().rowNum()).isEqualTo(1);
+    }
+
+    static Stream<Arguments> changesOfTheWorkbook() {
+        return Stream.of(
+            arguments("change row 1 of sheet 'Data'", null),
+            arguments("go to row 1 of sheet 'Data'", (Consumer<SheetGenerator>) sheet -> sheet.cell("B1").havingValue("total")),
+            arguments("go to row 1 of sheet 'First'", (Consumer<SheetGenerator>) sheet -> sheet.workbook().sheet().row(0)),
+            arguments("add another row", (Consumer<SheetGenerator>) SheetGenerator::nextRow),
+            arguments("go to the sheet 'New'", (Consumer<SheetGenerator>) sheet -> sheet.sheet("New")),
+            arguments("rename a sheet", (Consumer<SheetGenerator>) sheet -> sheet.withSheetName("New")),
+            arguments("write a report", (Consumer<SheetGenerator>) sheet -> ReportGenerator.into(sheet.workbook()).applyReport(List.of(new Order("Pen", 3)), Order.class)),
+            arguments("define the style 'st'", (Consumer<SheetGenerator>) sheet -> sheet.workbook().cellStyler().withItalicFont().as("st")),
+            arguments("autosize a column", (Consumer<SheetGenerator>) SheetGenerator::autosize),
+            arguments("autosize a column", (Consumer<SheetGenerator>) sheet -> sheet.autosize(1)),
+            arguments("hide a column of sheet 'Data'", (Consumer<SheetGenerator>) sheet -> sheet.hide(1)),
+            arguments("change the start row", (Consumer<SheetGenerator>) sheet -> sheet.withStartRow(1)),
+            arguments("create another workbook", (Consumer<SheetGenerator>) SheetGenerator::createWorkbook));
+    }
+
+    /** Sources of two items that run the action at a certain moment. */
+    private static Map<String, Consumer<SheetGenerator>> sourcesThatRun(Runnable action) {
+        Iterator<String> names = NAMES.iterator();
+        Iterator<String> changingInHasNext = new Iterator<>() {
+            @Override
+            public boolean hasNext() {
+                action.run();
+                return names.hasNext();
+            }
+
+            @Override
+            public String next() {
+                return names.next();
+            }
+        };
+        return Map.of(
+            "iterator()", sheet -> sheet.streamRows(() -> {
+                action.run();
+                return NAMES.iterator();
+            }, StreamedRowsTest::writeName),
+            "hasNext()", sheet -> sheet.streamRows(() -> changingInHasNext, StreamedRowsTest::writeName),
+            "supplier", sheet -> sheet.streamRowsFrom(() -> {
+                action.run();
+                return NAMES.stream();
+            }, StreamedRowsTest::writeName),
+            "stage", sheet -> sheet.streamRowsFrom(() -> NAMES.stream().peek(name -> action.run()), StreamedRowsTest::writeName),
+            "onClose", sheet -> sheet.streamRowsFrom(() -> NAMES.stream().onClose(action), StreamedRowsTest::writeName));
+    }
+
+    @ParameterizedTest
+    @MethodSource("changesOfTheWorkbook")
+    void cannotChangeTheWorkbookWithTheirSource(String what, Consumer<SheetGenerator> change) {
+        for (String moment : List.of("iterator()", "hasNext()", "supplier", "stage", "onClose")) {
+            WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+            SheetGenerator sheet = workbook.sheet("Data");
+            boolean changesACell = what.startsWith("change row");
+            CellGenerator above = changesACell ? sheet.cell("A1") : null;
+            sourcesThatRun(() -> {
+                if (changesACell) {
+                    above.havingValue("total");
+                } else {
+                    change.accept(sheet);
+                }
+            }).get(moment).accept(sheet);
+            workbook.sheet("First").nextCell().havingValue("first");
+
+            assertThatIllegalStateException().as(moment).isThrownBy(sheet::createWorkbook)
+                .withMessageStartingWith("Nothing can change the workbook while it is being created, so this cannot " + what);
+            // The generator can still be used.
+            assertThat(workbook.sheet("First").nextRow().rowNum()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void canChangeTheWorkbookOfAnotherGeneratorWithTheirSource() {
+        SheetGenerator other = WorkbookGenerator.createSheet("Data");
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Data").streamRowsFrom(() -> {
+            other.nextRow().nextCell().havingValue("other");
+            assertThat(contents(reopen(other))).isNotEmpty();
+            return NAMES.stream();
+        }, StreamedRowsTest::writeName);
+
+        assertThat(contents(reopen(sheet))).containsExactly("A1=Ann", "A2=Bo");
+        assertThat(contents(reopen(other))).containsExactly("A1=other");
+    }
+
+    @Test
+    void canBeWrittenByTwoThreadsAtTheSameTime() throws Exception {
+        CyclicBarrier bothAreWriting = new CyclicBarrier(2);
+        Callable<List<String>> write = () -> {
+            SheetGenerator sheet = WorkbookGenerator.createSheet("Data").streamRows(NAMES, (row, name) -> {
+                try {
+                    bothAreWriting.await(30, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+                writeName(row, name);
+            });
+            return contents(reopen(sheet));
+        };
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            for (Future<List<String>> written : executor.invokeAll(List.of(write, write))) {
+                assertThat(written.get()).containsExactly("A1=Ann", "A2=Bo");
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(WorkbookType.class)
+    void leaveNothingBehindForTheNextWorkbook(WorkbookType type) {
+        AtomicBoolean special = new AtomicBoolean(true);
+        SheetGenerator sheet = WorkbookGenerator.createSheet(type, "Data");
+        sheet.nextRow().nextCell().havingValue("Name");
+        sheet.autosize().streamRows(NAMES, (row, name) -> {
+            writeName(row, name);
+            if (special.get()) {
+                row.height(40).cell(1).hide();
+                row.cell(2).cellWidth(50);
+                row.cell(3).autosize().havingValue("a text that is much longer than the others");
+                row.cell(4).withBoldFont().mergeWithNextXCells(1);
+            }
+        });
+        SheetGenerator plain = WorkbookGenerator.createSheet(type, "Data");
+        plain.nextRow().nextCell().havingValue("Name");
+        plain.autosize().streamRows(NAMES, StreamedRowsTest::writeName);
+
+        Sheet first = reopen(sheet);
+        assertThat(first.isColumnHidden(1)).isTrue();
+        special.set(false);
+        Sheet second = reopen(sheet);
+
+        Sheet expected = reopen(plain);
+        for (int column = 0; column < 7; column++) {
+            assertThat(second.isColumnHidden(column)).isFalse();
+            assertThat(second.getColumnWidth(column)).isEqualTo(expected.getColumnWidth(column));
+        }
+        assertThat(second.getRow(1).getHeight()).isEqualTo(expected.getRow(1).getHeight());
+        assertThat(second.getMergedRegions()).isEmpty();
+        assertThat(contents(second)).containsExactly("A1=Name", "A2=Ann", "A3=Bo");
     }
 
     static Stream<Arguments> changesOfAnotherRow() {
@@ -356,6 +509,64 @@ class StreamedRowsTest {
         SheetGenerator ofStream = WorkbookGenerator.createSheet("Data").streamRows(NAMES.stream()::iterator, StreamedRowsTest::writeName);
         assertThat(contents(reopen(ofStream))).hasSize(2);
         assertThatIllegalStateException().isThrownBy(ofStream::createWorkbook);
+    }
+
+    /** Equal to every other one with the same name, and with another hash code after each item. */
+    private static final class EqualIterator implements Iterator<String> {
+        private int left = 2;
+
+        @Override
+        public boolean hasNext() {
+            return left > 0;
+        }
+
+        @Override
+        public String next() {
+            return "item " + left--;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof EqualIterator;
+        }
+
+        @Override
+        public int hashCode() {
+            return left;
+        }
+    }
+
+    @Test
+    void areUsedUpOnlyIfTheyHaveTheSameIteratorAndNotAnEqualOne() {
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Data").streamRows(EqualIterator::new, StreamedRowsTest::writeName);
+        sheet.sheet("Other").streamRows(EqualIterator::new, StreamedRowsTest::writeName);
+        assertThat(contents(reopen(sheet))).hasSize(2);
+        assertThat(contents(reopen(sheet))).hasSize(2);
+
+        EqualIterator same = new EqualIterator();
+        SheetGenerator twice = WorkbookGenerator.createSheet("Data").streamRows(() -> same, StreamedRowsTest::writeName);
+        reopen(twice);
+        same.left = 1;
+        assertThatIllegalStateException().isThrownBy(twice::createWorkbook).withMessageStartingWith("The items of streamRows are used up already");
+    }
+
+    @Test
+    void doNotKeepUsedIteratorsInMemory() throws InterruptedException {
+        List<WeakReference<Iterator<String>>> iterators = new ArrayList<>();
+        SheetGenerator sheet = WorkbookGenerator.createSheet("Data").streamRows(() -> {
+            Iterator<String> names = new EqualIterator();
+            iterators.add(new WeakReference<>(names));
+            return names;
+        }, StreamedRowsTest::writeName);
+        reopen(sheet);
+
+        for (int i = 0; i < 50 && iterators.get(0).get() != null; i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+
+        assertThat(iterators.get(0).get()).isNull();
+        assertThat(contents(reopen(sheet))).hasSize(2);
     }
 
     @Test

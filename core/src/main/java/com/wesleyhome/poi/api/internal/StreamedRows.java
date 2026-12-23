@@ -2,9 +2,11 @@ package com.wesleyhome.poi.api.internal;
 
 import com.wesleyhome.poi.api.RowGenerator;
 
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -22,8 +24,23 @@ record StreamedRows<T>(int firstRow, Source<T> source, BiConsumer<RowGenerator, 
         void forEach(Consumer<? super T> action);
     }
 
-    /** @param used the iterators that returned an item, of all streamed rows of the workbook */
-    record Items<T>(Iterable<T> items, Set<Iterator<?>> used) implements Source<T> {
+    /** The iterators that returned an item, of all streamed rows of a workbook generator. */
+    static final class UsedIterators {
+        /** Weak, because an iterator can hold much, such as the result of a query. */
+        private final List<WeakReference<Iterator<?>>> iterators = new ArrayList<>();
+
+        /** Not by equals, which can be the same for others, or change while the iterator is used. */
+        boolean contains(Iterator<?> iterator) {
+            iterators.removeIf(used -> used.get() == null);
+            return iterators.stream().anyMatch(used -> used.get() == iterator);
+        }
+
+        void add(Iterator<?> iterator) {
+            iterators.add(new WeakReference<>(iterator));
+        }
+    }
+
+    record Items<T>(Iterable<T> items, UsedIterators used) implements Source<T> {
         Items {
             Objects.requireNonNull(items, "items");
         }
