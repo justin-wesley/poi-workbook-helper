@@ -14,7 +14,8 @@ writes workbooks; it does not read them.
 
 ## Adding it to a project
 
-It needs Java 17 or newer and brings Apache POI 6.0.1.
+It needs Java 17 or newer and brings Apache POI 6.0.1 with `poi-ooxml-lite`. If your own code uses Excel schema classes (`org.openxmlformats…`)
+that are missing there, add `poi-ooxml-full` and exclude `poi-ooxml-lite`, because both contain the same classes.
 
 There is no release yet. Every change on `main` publishes a snapshot to Maven Central's snapshot repository, which has
 to be added by name:
@@ -319,7 +320,10 @@ for many records, because it has its price:
 ## Good to know
 
 - **Named styles build on each other.** After `as("note")`, further styling adds to that style, and `as("urgent")` saves
-  the result as a style of its own. Call `reset()` in between to start the next style from nothing.
+  the result as a style of its own. Call `reset()` in between to start the next style from nothing. For several styles that build on
+  the same one, start each with `usingStyle("note")`.
+- **Each workbook has its own named styles**, next to the built-in ones. To share them, put their definitions into a method and call it for
+  every workbook.
 - **A style name must exist** when the workbook is created, or `createWorkbook()` throws and names the cell. The style may
   be defined after the cell that uses it. `BuiltInStyles` has the names of those that every workbook has.
 - **Text in a number format needs quotes.** `withNumberFormat("0.00 \"kg\"")` shows 1.5 as `1.50 kg`. Without the quotes, `g`
@@ -369,6 +373,8 @@ for many records, because it has its price:
 - **Links escape their values.** In `urlFormattingText`, a value is escaped unless it is at the very start of the
   address. Write `${raw:property}` or `${raw:this}` for a value that contains a path, and always for a host or a port.
 - **`.xls` files leave tables out** without an error: the cells are written, but no filter buttons or stripes.
+- **Array constants can be wrong in `.xls` files**, because of how POI writes them. `SUM({1,2,3})` works, as do others with common functions such as
+  `INDEX` or `VLOOKUP`, but `GCD({4,6})` shows `#N/A` or a wrong number. `.xlsx` files are not affected.
 - **Streamed workbooks have the same tables, totals and reports** as `EXCEL_OPEN` ones, also if POI does not have the rows any more.
 
 ## Examples
@@ -462,8 +468,8 @@ For each release:
 1. Finish everything in the milestone that is named after the version, such as `1.0.0`. A release without that
    milestone, or with open issues in it, stops before it builds anything. Pre-releases such as `1.0.0-RC1` need none.
 2. Check `[Unreleased]` in the [changelog](CHANGELOG.md), which becomes the release notes. A pre-release leaves the entries
-   there for the final version. Change the version in this README, and before 1.0.0 also remove what it and the
-   [migration guide](MIGRATION.md) say about there being no release yet.
+   there for the final version. Change the version in this README, and before 1.0.0 also remove what it says
+   about there being no release yet.
 3. Run **Release To Maven Central** from `main` in the Actions tab. Without input it releases the version in
    `gradle.properties` without `-SNAPSHOT`, and `main` moves on to the next patch version.
 4. Update open pull requests from `main`, or their changelog entries can end up in the released section.

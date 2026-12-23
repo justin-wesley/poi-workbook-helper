@@ -38,11 +38,13 @@ public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator>
 
     /**
      * Puts a formula into the cell, with or without the equals sign that Excel shows in front of it. If there are
-     * arguments, the formula is a template for {@link String#format}.
+     * arguments, the formula is a template for {@link String#format}, where a percent sign is written as {@code %%}. Without
+     * arguments, it is taken as it is.
      *
      * <p>The formula can refer to any table of the workbook, such as {@code SUM(Sales[Amount])}, and in a table to its own
      * columns, such as {@code [@Price]*[@Quantity]}. Creating the workbook fails if there is no such table or column, or if it is
-     * an {@link WorkbookType#EXCEL_BIN} one, which has no tables.
+     * an {@link WorkbookType#EXCEL_BIN} one, which has no tables. It also fails if the formula cannot be read or is too long for Excel:
+     * in an {@code .xlsx} file at most 8,192 characters, and in an {@code .xls} file 8,202 bytes, where a reference such as A2 takes 5.
      */
     CellGenerator withFormula(String formula, Object... args);
 

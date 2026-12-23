@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  * <pre>{@code styles.withBoldFont().withFontSize(16).as("title");}</pre>
  *
  * <p>Every method that styles changes this styler and returns it. Only {@code usingStyle} and {@code usingStyles} return
- * a new one.
+ * a new one. To define several styles that build on the same one, start each of them with {@code usingStyle}.
  */
 public interface CellStyler extends Styleable<CellStyler> {
 
