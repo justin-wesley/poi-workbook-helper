@@ -102,7 +102,7 @@ class ColumnSizerTest {
         BELOW_MERGED(sheet -> {
             texts(sheet, "short");
             sheet.nextRow().nextCell().havingValue("0".repeat(30)).mergeWithNextXCells(1);
-            sheet.row().cell(1).havingValue("0".repeat(90));
+            sheet.row().cell(1).withBoldFont();
             sheet.row(5).cell(1).havingValue("0".repeat(40));
         });
 

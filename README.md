@@ -277,6 +277,8 @@ The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports
 - **Tables need proper headers.** The top row of a table must hold different texts, ignoring case, of at most 255
   characters each, and there must be at least one row below it. A table cannot contain merged cells.
   `createWorkbook()` fails otherwise.
+- **Merged cells show only the first of them.** `createWorkbook()` fails if one of the others has a value other than an empty
+  text, because nobody could see it, but formulas would still use it.
 - **A totals row goes below the table.** `endTable(style, TableTotals.labeled("Total").with("Amount", TotalsRowFunction.SUM))`
   adds it to the table that ends there, and the next row comes after it. A total has the number format of its column.
 - **Formulas can refer to tables by name.** `endTable(new DefaultTableConfiguration(style).withName("Sales"))` names a

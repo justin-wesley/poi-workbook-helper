@@ -1,7 +1,9 @@
 package com.wesleyhome.poi.kotlin
 
+import com.wesleyhome.poi.api.CellGenerator
 import com.wesleyhome.poi.api.SheetGenerator
 import com.wesleyhome.poi.api.WorkbookGenerator
+import com.wesleyhome.poi.api.internal.DefaultCellGenerator
 import com.wesleyhome.poi.api.internal.DefaultSheetGenerator
 import com.wesleyhome.poi.api.internal.DefaultWorkbookGenerator
 import com.wesleyhome.poi.api.internal.TableHeaderRules
@@ -13,8 +15,13 @@ internal fun WorkbookGenerator.hasStyle(name: String): Boolean = (this as Defaul
 /** The index of the row below all others, whoever added them. */
 internal val SheetGenerator.rowBelowAll: Int get() = (this as DefaultSheetGenerator).nextRowNum()
 
-/** Whether the cell has a value, is one of several merged ones, or is in a table, whoever added them. */
+/** Whether the cell has a value, is under merged ones that start on its left, or is in a table, whoever added them. */
 internal fun SheetGenerator.isTaken(row: Int, column: Int): Boolean = (this as DefaultSheetGenerator).isTaken(row, column)
+
+internal fun SheetGenerator.startsMergedCells(row: Int, column: Int): Boolean = (this as DefaultSheetGenerator).startsMergedCells(row, column)
+
+/** How many cells on the right of this one are merged with it. */
+internal val CellGenerator.mergedCells: Int get() = maxOf((this as DefaultCellGenerator).cellsToMerge, 0)
 
 /** Runs an action that starts and ends a table, and leaves none open if it fails. */
 internal fun SheetGenerator.withoutOpenTable(action: () -> Unit) {

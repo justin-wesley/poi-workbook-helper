@@ -172,6 +172,15 @@ public class SheetScope internal constructor(
         columns.set(column, column + width)
     }
 
+    /** Takes cells that cannot be merged with others, because they are in a table or go under merged cells. */
+    internal fun takeUnmerged(row: Int, column: Int, width: Int) {
+        checkFits(row, column, width)
+        for (merged in column until column + width) {
+            check(!generator.startsMergedCells(row, merged)) { taken(row, merged) }
+        }
+        take(row, column, width)
+    }
+
     internal fun taken(row: Int, column: Int) =
         "${addressOf(row, column)} on sheet '${sheet.name}' is taken already. Use skipRows or another address"
 }

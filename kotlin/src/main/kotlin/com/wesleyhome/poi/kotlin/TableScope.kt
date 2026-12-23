@@ -75,7 +75,7 @@ public class TableScope internal constructor(private val sheet: SheetScope, priv
 
     private fun addRow(): RowScope {
         val row = nextRow++
-        sheet.take(row, firstColumn, headers.size)
+        sheet.takeUnmerged(row, firstColumn, headers.size)
         return RowScope(sheet, sheet.generator.row(row), firstColumn, tableEnd = firstColumn + headers.size)
     }
 
@@ -83,7 +83,7 @@ public class TableScope internal constructor(private val sheet: SheetScope, priv
         checkHeader()
         if (nextRow == firstRow + 1) addRow()
         val lastRow = nextRow - 1
-        if (totals != TableTotals.NONE) sheet.take(nextRow++, firstColumn, headers.size)
+        if (totals != TableTotals.NONE) sheet.takeUnmerged(nextRow++, firstColumn, headers.size)
         sheet.generator.withoutOpenTable {
             sheet.generator.cell(firstRow, firstColumn).startTable()
             sheet.generator.cell(lastRow, firstColumn + headers.size - 1).endTable(DefaultTableConfiguration(style, totals, name))

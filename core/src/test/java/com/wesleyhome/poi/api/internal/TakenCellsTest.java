@@ -28,10 +28,18 @@ class TakenCellsTest {
     }
 
     @Test
-    void areAllMergedCells() {
+    void areCellsUnderMergedOnes() {
         sheet.cell("B1").havingValue("wide").mergeWithNextXCells(2).cell("C1").cell("F1").mergeWithNextXCells(1).cell("A1").mergeWithNextXCells(0);
 
-        assertThat(takenIn(0)).containsExactly(1, 2, 3, 5, 6);
+        assertThat(takenIn(0)).containsExactly(1, 2, 3, 6);
+    }
+
+    @Test
+    void canBeTheStartOfMergedOnes() {
+        sheet.cell("B1").mergeWithNextXCells(2).cell("F1").mergeWithNextXCells(0);
+
+        assertThat(IntStream.range(0, 8).filter(column -> sheet.startsMergedCells(0, column))).containsExactly(1);
+        assertThat(sheet.startsMergedCells(1, 1)).isFalse();
     }
 
     @Test
