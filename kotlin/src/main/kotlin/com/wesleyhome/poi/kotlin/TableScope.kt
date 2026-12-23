@@ -3,9 +3,12 @@
 package com.wesleyhome.poi.kotlin
 
 import com.wesleyhome.poi.api.DefaultTableConfiguration
+import com.wesleyhome.poi.api.RowGenerator
 import com.wesleyhome.poi.api.TableStyle
 import com.wesleyhome.poi.api.TableTotals
 import com.wesleyhome.poi.api.TotalsRowFunction
+import java.util.function.BiConsumer
+import java.util.stream.Stream
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind.EXACTLY_ONCE
 import kotlin.contracts.contract
@@ -18,6 +21,7 @@ public class TableScope internal constructor(private val sheet: SheetScope, priv
         private set
     private var totals: TableTotals = TableTotals.NONE
     private var hasEnded = false
+    private var streamRows: (() -> Unit)? = null
 
     /**
      * Writes the header, which comes first.
@@ -39,12 +43,66 @@ public class TableScope internal constructor(private val sheet: SheetScope, priv
     /**
      * Adds a row.
      *
-     * @throws IllegalStateException if there is no header yet
+     * @throws IllegalStateException if there is no header yet, or if the table has streamed rows, which come last
      */
     public fun row(block: RowScope.() -> Unit) {
         contract { callsInPlace(block, EXACTLY_ONCE) }
         checkHeader()
+        checkNoStreamedRows()
         addRow().block()
+    }
+
+    /**
+     * Adds a row for each item, without keeping these rows in memory, as [SheetScope.streamRows] does. They are the last ones of the
+     * table, and only its totals row comes below. Nothing else can follow on the sheet.
+     *
+     * ```
+     * workbook(WorkbookType.EXCEL_STREAM) {
+     *     sheet("Orders") {
+     *         table("Orders") {
+     *             header("Name", "Amount")
+     *             streamRows(orders) { order -> cell(order.name); cell(order.amount) { currency() } }
+     *             totals("Total") { sum("Amount") }
+     *         }
+     *     }
+     * }.writeTo(file)
+     * ```
+     *
+     * **The [block] does not run now**, but each time that a workbook is created. If there are no items then, and no other row, the table
+     * gets a blank one.
+     *
+     * @param items must start from the beginning for each workbook
+     * @throws IllegalStateException if there is no header yet, or if the table has streamed rows already. The [table][SheetScope.table]
+     * fails if there is a cell beside it that is further down than its other rows
+     */
+    public fun <T> streamRows(items: Iterable<T>, block: RowScope.(T) -> Unit) {
+        stream(block) { write -> sheet.generator.streamRows(items, write) }
+    }
+
+    /** Adds a row for each item of a sequence, such as the lines of a file, see the function for an [Iterable]. */
+    public fun <T> streamRows(items: Sequence<T>, block: RowScope.(T) -> Unit) {
+        streamRows(items.asIterable(), block)
+    }
+
+    /**
+     * Adds a row for each item of a stream that has to be closed, such as the result of a database query, as [streamRows] does.
+     *
+     * @param streams is asked for a new stream each time that a workbook is created, see [SheetScope.streamRowsFrom]
+     * @throws IllegalStateException if there is no header yet, or if the table has streamed rows already
+     */
+    public fun <T> streamRowsFrom(streams: () -> Stream<out T>, block: RowScope.(T) -> Unit) {
+        stream(block) { write -> sheet.generator.streamRowsFrom(streams, write) }
+    }
+
+    private fun <T> stream(block: RowScope.(T) -> Unit, addRows: (BiConsumer<RowGenerator, T>) -> Unit) {
+        checkHeader()
+        checkNoStreamedRows()
+        // Not before the table ends, so that a block that fails leaves no open table.
+        streamRows = { addRows(sheet.writerOf(nextRow) { item -> tableRow(this).block(item) }) }
+    }
+
+    private fun checkNoStreamedRows() = check(streamRows == null) {
+        "The table has streamed rows already. No other row can come after them, so write all items in one call"
     }
 
     /**
@@ -76,16 +134,21 @@ public class TableScope internal constructor(private val sheet: SheetScope, priv
     private fun addRow(): RowScope {
         val row = nextRow++
         sheet.takeUnmerged(row, firstColumn, headers.size)
-        return RowScope(sheet, sheet.generator.row(row), firstColumn, tableEnd = firstColumn + headers.size)
+        return tableRow(sheet.generator.row(row))
     }
+
+    private fun tableRow(row: RowGenerator) = RowScope(sheet, row, firstColumn, tableEnd = firstColumn + headers.size)
 
     internal fun end(style: TableStyle?, name: String?) {
         checkHeader()
-        if (nextRow == firstRow + 1) addRow()
+        val streamRows = streamRows
+        if (streamRows == null && nextRow == firstRow + 1) addRow()
         val lastRow = nextRow - 1
-        if (totals != TableTotals.NONE) sheet.takeUnmerged(nextRow++, firstColumn, headers.size)
+        if (streamRows == null && totals != TableTotals.NONE) sheet.takeUnmerged(nextRow++, firstColumn, headers.size)
         sheet.generator.withoutOpenTable {
             sheet.generator.cell(firstRow, firstColumn).startTable()
+            // The table ends with these rows then, wherever the cell below is.
+            streamRows?.invoke()
             sheet.generator.cell(lastRow, firstColumn + headers.size - 1).endTable(DefaultTableConfiguration(style, totals, name))
         }
     }

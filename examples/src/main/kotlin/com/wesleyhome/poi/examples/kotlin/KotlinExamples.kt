@@ -28,6 +28,7 @@ import java.time.YearMonth
 
 /** Writes one workbook for each function below. */
 fun writeKotlinExamples(directory: Path) {
+    val events = generateSequence(1) { it + 1 }.take(20_000).map { Event(LocalDateTime.of(2026, 1, 1, 0, 0).plusMinutes(it.toLong()), "Event $it") }
     val workbooks = mapOf(
         "invoice" to invoice(listOf(Item("Desk", 1, 450.0), Item("Lamp", 2, 38.0), Item("Chair", 1, 90.0)), discount = 0.1),
         "sales" to sales(listOf(Sale("North", LocalDate.of(2026, 1, 5), 12, 100.0), Sale("South", LocalDate.of(2026, 1, 9), 19, 50.0))),
@@ -37,7 +38,8 @@ fun writeKotlinExamples(directory: Path) {
         "calendar" to calendar(YearMonth.of(2026, 12)),
         "streamed-table" to readings((1..5000).map { it * 37 % 1000 }),
         "java-api" to mixed(),
-        "streamed-rows" to log(generateSequence(1) { it + 1 }.take(20_000).map { Event(LocalDateTime.of(2026, 1, 1, 0, 0).plusMinutes(it.toLong()), "Event $it") }),
+        "streamed-rows" to log(events),
+        "table-of-streamed-rows" to logTable(events),
     )
     for ((name, workbook) in workbooks) workbook.writeTo(directory.resolve("kotlin-$name.xlsx"))
     val orders = listOf(Order("A 1", "Ada", 3, 19.99), Order("A 2", null, 1, 249.0))
@@ -278,6 +280,22 @@ fun log(events: Sequence<Event>): WorkbookGenerator = workbook(WorkbookType.EXCE
         streamRows(events) { event ->
             cell(event.time)
             cell(event.text)
+        }
+    }
+}
+
+/** The same rows in a table, which ends at the last of them, with its totals row below. */
+fun logTable(events: Sequence<Event>): WorkbookGenerator = workbook(WorkbookType.EXCEL_STREAM) {
+    sheet("Log") {
+        autosize()
+        table("Log") {
+            header("Time", "Event", "Length")
+            streamRows(events) { event ->
+                cell(event.time)
+                cell(event.text)
+                formula("LEN([@Event])")
+            }
+            totals("Events") { count("Event"); max("Length") }
         }
     }
 }

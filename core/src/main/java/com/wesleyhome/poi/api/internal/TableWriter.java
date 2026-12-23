@@ -33,7 +33,7 @@ final class TableWriter {
     /** The default of {@link com.wesleyhome.poi.api.report.annotations.Report#tableStyle()} as well. */
     private static final TableStyle DEFAULT_TABLE_STYLE = TableStyle.TABLE_STYLE_MEDIUM_6;
     private final DefaultSheetGenerator sheet;
-    private final Table table;
+    private final WrittenTables.NamedTable named;
     private final WrittenTables tables;
     /** As it is in the file. */
     private final String name;
@@ -50,25 +50,29 @@ final class TableWriter {
 
     TableWriter(DefaultSheetGenerator sheet, Table table, WrittenTables tables) {
         this.sheet = sheet;
-        this.table = table;
+        this.named = tables.get(table);
         this.tables = tables;
-        this.name = EscapedText.escape(tables.get(table).name());
+        this.name = EscapedText.escape(named.name());
+    }
+
+    private Table table() {
+        return named.table();
     }
 
     /** Comes after the totals were calculated. */
     void add(DefaultRowGenerator row, Row written) {
         int rowNum = written.getRowNum();
-        if (rowNum == table.range().getFirstRow()) {
+        if (rowNum == table().range().getFirstRow()) {
             readHeaders(written);
-        } else if (table.hasData(rowNum)) {
+        } else if (table().hasData(rowNum)) {
             compareFormulas(row);
-        } else if (table.totals() != null && rowNum == table.totals().rowNum()) {
+        } else if (table().totals() != null && rowNum == table().totals().rowNum()) {
             referToTable(written);
         }
     }
 
     private void readHeaders(Row row) {
-        for (int column = table.range().getFirstColumn(); column <= table.range().getLastColumn(); column++) {
+        for (int column = table().range().getFirstColumn(); column <= table().range().getLastColumn(); column++) {
             Cell cell = row.getCell(column);
             boolean text = cell != null && cell.getCellType() == CellType.STRING && !cell.getStringCellValue().isEmpty();
             headers.add(text ? cell.getStringCellValue() : null);
@@ -77,14 +81,14 @@ final class TableWriter {
 
     private void compareFormulas(DefaultRowGenerator row) {
         dataRows++;
-        if (row.rowNum() > table.range().getFirstRow() + 1) {
+        if (row.rowNum() > table().range().getFirstRow() + 1) {
             calculatedColumns.entrySet().removeIf(calculated -> {
                 DefaultCellGenerator cell = row.existingCell(calculated.getKey());
                 return cell == null || !cell.contains(calculated.getValue().givenFormula(), true);
             });
             return;
         }
-        for (int column = table.range().getFirstColumn(); column <= table.range().getLastColumn(); column++) {
+        for (int column = table().range().getFirstColumn(); column <= table().range().getLastColumn(); column++) {
             DefaultCellGenerator cell = row.existingCell(column);
             if (cell == null || !cell.contains(cell.text(), true)) {
                 continue;
@@ -98,9 +102,9 @@ final class TableWriter {
 
     /** Lets the functions of the totals row refer to the table as Excel does. */
     private void referToTable(Row row) {
-        table.totals().totals().forEach((column, total) -> {
+        table().totals().totals().forEach((column, total) -> {
             Cell cell = row.getCell(column);
-            String header = headers.get(column - table.range().getFirstColumn());
+            String header = headers.get(column - table().range().getFirstColumn());
             // Blank if there is nothing to calculate. What else is wrong is reported once the table is created.
             if (cell.getCellType() != CellType.FORMULA || header == null) {
                 return;
@@ -118,10 +122,10 @@ final class TableWriter {
         XSSFSheet file = written.getWorkbook() instanceof SXSSFWorkbook streamed
             ? streamed.getXSSFWorkbook().getSheet(written.getSheetName()) : (XSSFSheet) written;
         check(file);
-        CellRangeAddress range = table.rangeWithTotals();
+        CellRangeAddress range = table().rangeWithTotals();
         XSSFTable created = file.createTable(file.getWorkbook().getCreationHelper().createAreaReference(
             new CellReference(range.getFirstRow(), range.getFirstColumn()), new CellReference(range.getLastRow(), range.getLastColumn())));
-        created.getCTTable().addNewAutoFilter().setRef(table.range().formatAsString());
+        created.getCTTable().addNewAutoFilter().setRef(table().range().formatAsString());
         created.setName(name);
         created.setDisplayName(name);
         CTTableColumn[] columns = created.getCTTable().getTableColumns().getTableColumnArray();
@@ -130,7 +134,7 @@ final class TableWriter {
             columns[i].setName(EscapedText.columnName(headers.get(i)));
         }
         describeCalculatedColumns(columns);
-        if (table.totals() != null) {
+        if (table().totals() != null) {
             created.getCTTable().setTotalsRowCount(1);
             describeTotals(columns);
         }
@@ -139,17 +143,17 @@ final class TableWriter {
 
     /** Excel refuses, or offers to repair, a file with a table that breaks one of these rules. */
     private void check(XSSFSheet file) {
-        sheet.checkHasData(table);
-        CellRangeAddress range = table.rangeWithTotals();
+        sheet.checkHasData(table());
+        CellRangeAddress range = table().rangeWithTotals();
         for (XSSFTable other : file.getTables()) {
             CellRangeAddress otherRange = CellRangeAddress.valueOf(other.getArea().formatAsString());
             if (range.intersects(otherRange)) {
-                throw sheet.invalidTable(table, "overlaps the table " + otherRange.formatAsString());
+                throw sheet.invalidTable(table(), "overlaps the table " + otherRange.formatAsString());
             }
         }
         for (CellRangeAddress merged : file.getMergedRegions()) {
             if (range.intersects(merged)) {
-                throw sheet.mergedCellsIn(table, merged);
+                throw sheet.mergedCellsIn(table(), merged);
             }
         }
         Set<String> different = new HashSet<>();
@@ -157,31 +161,31 @@ final class TableWriter {
             String header = headers.get(i);
             CellAddress address = new CellAddress(range.getFirstRow(), range.getFirstColumn() + i);
             if (header == null) {
-                throw sheet.invalidTable(table, "needs a text as the header in " + address);
+                throw sheet.invalidTable(table(), "needs a text as the header in " + address);
             }
             TableHeaderRules.problemOf(header).ifPresent(problem -> {
-                throw sheet.invalidTable(table, String.format("cannot have the header in %s, which %s", address, problem));
+                throw sheet.invalidTable(table(), String.format("cannot have the header in %s, which %s", address, problem));
             });
             if (!different.add(TableHeaderRules.toComparable(header))) {
-                throw sheet.invalidTable(table, String.format("has two columns with the same header, ignoring case: %s is '%s'", address, header));
+                throw sheet.invalidTable(table(), String.format("has two columns with the same header, ignoring case: %s is '%s'", address, header));
             }
         }
-        if (table.totals() != null) {
-            sheet.checkTotals(table);
+        if (table().totals() != null) {
+            sheet.checkTotals(table());
         }
     }
 
     /** Lets Excel fill a column in new rows, if every row has the same formula for it that refers to a table. */
     private void describeCalculatedColumns(CTTableColumn[] columns) {
-        if (dataRows == table.range().getLastRow() - table.range().getFirstRow()) {
-            calculatedColumns.forEach((column, calculated) -> columns[column - table.range().getFirstColumn()]
+        if (dataRows == table().range().getLastRow() - table().range().getFirstRow()) {
+            calculatedColumns.forEach((column, calculated) -> columns[column - table().range().getFirstColumn()]
                 .addNewCalculatedColumnFormula().setStringValue(EscapedText.escape(calculated.formula().written())));
         }
     }
 
     /** Tells the table what its totals row shows. */
     private void describeTotals(CTTableColumn[] columns) {
-        table.totals().totals().forEach((column, total) -> describeTotal(columns[column - table.range().getFirstColumn()], total, totalsFormulas.get(column)));
+        table().totals().totals().forEach((column, total) -> describeTotal(columns[column - table().range().getFirstColumn()], total, totalsFormulas.get(column)));
     }
 
     private static void describeTotal(CTTableColumn description, Total total, String formula) {
@@ -196,7 +200,7 @@ final class TableWriter {
     }
 
     private void setStyle(XSSFTable created) {
-        TableStyle tableStyle = Objects.requireNonNullElse(table.configuration().getTableStyle(), DEFAULT_TABLE_STYLE);
+        TableStyle tableStyle = Objects.requireNonNullElse(table().configuration().getTableStyle(), DEFAULT_TABLE_STYLE);
         created.setStyleName(tableStyle.toString());
         if (tableStyle == TableStyle.NONE) {
             // Leaves a style info without a name, which is how Excel itself writes a table without a style.

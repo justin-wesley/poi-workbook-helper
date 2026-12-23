@@ -139,6 +139,9 @@ public final class com/wesleyhome/poi/kotlin/TableScope {
 	public final fun header ([Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun header$default (Lcom/wesleyhome/poi/kotlin/TableScope;[Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public final fun row (Lkotlin/jvm/functions/Function1;)V
+	public final fun streamRows (Ljava/lang/Iterable;Lkotlin/jvm/functions/Function2;)V
+	public final fun streamRows (Lkotlin/sequences/Sequence;Lkotlin/jvm/functions/Function2;)V
+	public final fun streamRowsFrom (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;)V
 	public final fun totals (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)V
 	public static synthetic fun totals$default (Lcom/wesleyhome/poi/kotlin/TableScope;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }

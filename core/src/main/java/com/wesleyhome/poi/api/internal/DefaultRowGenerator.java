@@ -230,11 +230,17 @@ public class DefaultRowGenerator implements RowGenerator {
 
     @Override
     public CellGenerator endTable(TableConfiguration tableConfiguration) {
-        ((DefaultWorkbookGenerator) workbook()).checkTableCanEndOn(sheetGenerator);
+        DefaultWorkbookGenerator workbook = (DefaultWorkbookGenerator) workbook();
+        DefaultSheetGenerator sheet = (DefaultSheetGenerator) sheetGenerator;
+        workbook.checkTableCanEndOn(sheet);
+        CellGenerator tableStart = workbook.tableStart();
+        if (sheet.streamsInto(tableStart)) {
+            // The cells of the streamed rows are not known yet.
+            return sheet.cell(tableStart.rowNum(), sheet.lastHeaderColumn(tableStart)).endTable(tableConfiguration);
+        }
         if (cells.isEmpty()) {
             // A table without any records still has all the columns of its header.
-            int lastColumn = ((DefaultSheetGenerator) sheetGenerator).lastHeaderColumn(((DefaultWorkbookGenerator) workbook()).tableStart());
-            return cell(lastColumn).endTable(tableConfiguration);
+            return cell(sheet.lastHeaderColumn(tableStart)).endTable(tableConfiguration);
         }
         return cell().endTable(tableConfiguration);
     }
