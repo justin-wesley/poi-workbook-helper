@@ -15,10 +15,10 @@ import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.ss.util.WorkbookUtil;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 public class DefaultSheetGenerator implements SheetGenerator {
@@ -46,6 +46,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private int frozenColumns;
     /** Those below all other rows, or null. */
     private StreamedRows<?> streamedRows;
+    /** The start of the table that was open when the streamed rows were added, or null. */
+    private CellGenerator streamedTableStart;
+    /** The table with the streamed rows, which is as long as it can get, or null. */
+    private Table streamedTable;
     private int hyperlinkCount;
     /** Of the workbook that is being written. */
     private WrittenTables writtenTables;
@@ -137,12 +141,21 @@ public class DefaultSheetGenerator implements SheetGenerator {
     private <T> SheetGenerator streamRows(StreamedRows.Source<T> source, BiConsumer<RowGenerator, ? super T> writeRow) {
         Objects.requireNonNull(writeRow, "writeRow");
         workbookGenerator.checkNotWriting("stream other rows");
-        workbookGenerator.checkNoOpenTable("streamRows");
+        CellGenerator tableStart = workbookGenerator.tableStart();
+        if (tableStart != null && tableStart.sheet() != this) {
+            workbookGenerator.checkNoOpenTable("streamRows on sheet '" + sheetName + "'");
+        }
         if (streamedRows != null) {
             throw new IllegalStateException(String.format("The sheet '%s' has streamed rows already. Nothing can come after them, so write all items in one call", sheetName));
         }
         streamedRows = new StreamedRows<>(nextRowNum(), source, writeRow);
+        streamedTableStart = tableStart;
         return this;
+    }
+
+    /** Says whether the table that starts at this cell contains the streamed rows. */
+    boolean streamsInto(CellGenerator tableStart) {
+        return streamedTableStart == tableStart && streamedTable == null;
     }
 
     /** Fails if nothing can be added to the sheet, because its last rows are not known before the workbook is written. */
@@ -162,26 +175,52 @@ public class DefaultSheetGenerator implements SheetGenerator {
         return rows.get(tableStart.rowNum()).lastValueFrom(tableStart.columnNum());
     }
 
+    /** @param table a table that ends at a row above the streamed ones */
+    void addStreamedTable(Table table) {
+        int lastRow = version().getLastRowIndex();
+        // The blank row of a table without items needs room as well.
+        Table untilStreamed = table.endingAt(Math.max(streamedRows.firstRow() - 1, table.range().getFirstRow() + 1));
+        SortedMap<Integer, Total> totals = resolveTotals(table);
+        if (!totals.isEmpty()) {
+            checkTotalsFit(untilStreamed, totals);
+        }
+        if (untilStreamed.range().getLastRow() > lastRow) {
+            throw invalidTable(table, String.format("needs a row below its header, but row %d is the last one", lastRow + 1));
+        }
+        streamedTable = totals.isEmpty() ? table.endingAt(lastRow)
+            : table.endingAt(lastRow - 1).withTotals(new TotalsRow(lastRow, totals));
+        tables.add(streamedTable);
+    }
+
+    private SortedMap<Integer, Total> resolveTotals(Table table) {
+        SortedMap<Integer, Total> totals = new TreeMap<>();
+        ((DefaultTableTotals) table.configuration().getTotals()).resolve(headersOf(table))
+            .forEach((position, total) -> totals.put(table.range().getFirstColumn() + position, total));
+        return totals;
+    }
+
+    private void checkTotalsFit(Table table, SortedMap<Integer, Total> totals) {
+        int lastRow = version().getLastRowIndex();
+        if (table.range().getLastRow() >= lastRow) {
+            throw invalidTable(table, String.format("needs a row below it for its totals, but row %d is the last one", lastRow + 1));
+        }
+        if (getWorkbookType() != WorkbookType.EXCEL_BIN) {
+            totals.forEach((column, total) -> Optional.ofNullable(total.label()).flatMap(TableHeaderRules::problemOfLabel).ifPresent(problem -> {
+                throw invalidTable(table, String.format("cannot have the label below '%s', which %s",
+                    headersOf(table).get(column - table.range().getFirstColumn()), problem));
+            }));
+        }
+    }
+
     void addTable(Table table) {
         CellRangeAddress range = table.range();
-        SortedMap<Integer, Total> totals = new TreeMap<>();
-        List<String> headers = headersOf(table);
-        ((DefaultTableTotals) table.configuration().getTotals()).resolve(headers)
-            .forEach((position, total) -> totals.put(range.getFirstColumn() + position, total));
+        SortedMap<Integer, Total> totals = resolveTotals(table);
         if (totals.isEmpty()) {
             tables.add(table);
             return;
         }
         checkHasData(table);
-        int lastRow = version().getLastRowIndex();
-        if (range.getLastRow() == lastRow) {
-            throw invalidTable(table, String.format("needs a row below it for its totals, but row %d is the last one", lastRow + 1));
-        }
-        if (getWorkbookType() != WorkbookType.EXCEL_BIN) {
-            totals.forEach((column, total) -> Optional.ofNullable(total.label()).flatMap(TableHeaderRules::problemOfLabel).ifPresent(problem -> {
-                throw invalidTable(table, String.format("cannot have the label below '%s', which %s", headers.get(column - range.getFirstColumn()), problem));
-            }));
-        }
+        checkTotalsFit(table, totals);
         TotalsRow totalsRow = new TotalsRow(range.getLastRow() + 1, totals);
         checkAboveStreamedRows(totalsRow.rowNum());
         for (int column = range.getFirstColumn(); column <= range.getLastColumn(); column++) {
@@ -193,6 +232,11 @@ public class DefaultSheetGenerator implements SheetGenerator {
         }
         // Not row(...), which would make it the current row.
         DefaultRowGenerator row = rows.computeIfAbsent(totalsRow.rowNum(), rowNum -> new DefaultRowGenerator(this, rowNum));
+        fillTotalsRow(row, range, totals);
+        tables.add(table.withTotals(totalsRow));
+    }
+
+    private static void fillTotalsRow(DefaultRowGenerator row, CellRangeAddress range, SortedMap<Integer, Total> totals) {
         totals.forEach((column, total) -> {
             String content = TotalsRow.contentOf(total, range, column);
             if (total.label() != null) {
@@ -201,7 +245,6 @@ public class DefaultSheetGenerator implements SheetGenerator {
                 row.cell(column).withFormula(content);
             }
         });
-        tables.add(table.withTotals(totalsRow));
     }
 
     List<Table> tables() {
@@ -273,7 +316,13 @@ public class DefaultSheetGenerator implements SheetGenerator {
         int firstNewRow = nextRowNum();
         RowGenerator rowBefore = workingRow;
         Set<Integer> autosizedBefore = Set.copyOf(autosizeColumns);
+        StreamedRows<?> streamedBefore = streamedRows;
+        CellGenerator streamedTableStartBefore = streamedTableStart;
+        Table streamedTableBefore = streamedTable;
         return () -> {
+            streamedRows = streamedBefore;
+            streamedTableStart = streamedTableStartBefore;
+            streamedTable = streamedTableBefore;
             rows.tailMap(firstNewRow).clear();
             tables.removeIf(table -> table.range().getFirstRow() >= firstNewRow);
             workingRow = rowBefore;
@@ -508,21 +557,22 @@ public class DefaultSheetGenerator implements SheetGenerator {
         autosized.addThoseOf(rows.values());
         ColumnSizer columnSizer = new ColumnSizer(autosized.measured);
         List<Table> tablesWithTotals = tables.stream().filter(table -> table.totals() != null).toList();
-        tablesWithTotals.forEach(this::inheritFormats);
-        List<TotalsRow.Calculation> calculations = tablesWithTotals.stream().map(TotalsRow.Calculation::new).toList();
+        tablesWithTotals.stream().filter(table -> table != streamedTable).forEach(this::inheritFormats);
+        List<TotalsRow.Calculation> calculations = tablesWithTotals.stream().map(table -> new TotalsRow.Calculation(writtenTables.get(table))).toList();
         List<TableWriter> tableWriters = getWorkbookType() == WorkbookType.EXCEL_BIN ? List.of()
             : tables.stream().map(table -> new TableWriter(this, table, writtenTables)).toList();
-        for (DefaultRowGenerator row : rows.values()) {
+        Consumer<DefaultRowGenerator> writeRow = row -> {
             Row written = row.applyRow(sheet);
             calculations.forEach(calculation -> calculation.readOrFill(written));
             tableWriters.forEach(tableWriter -> tableWriter.add(row, written));
             // Last, because the results can be the widest of their columns.
             row.measure(written, columnSizer);
-        }
+        };
+        rows.values().forEach(writeRow);
         if (streamedRows != null) {
             writeStreamedRows(streamedRows, row -> {
                 autosized.addThoseOf(List.of(row));
-                row.measure(row.applyRow(sheet), columnSizer);
+                writeRow.accept(row);
             });
         }
         columnSizer.apply(sheet, autosized.columns);
@@ -538,24 +588,68 @@ public class DefaultSheetGenerator implements SheetGenerator {
         }
     }
 
-    /** Generates one row after the other, and keeps none of them. */
+    /** Generates one row after the other, and keeps none of them, except for the last value above each total. */
     private <T> void writeStreamedRows(StreamedRows<T> streamed, Consumer<DefaultRowGenerator> finishedRow) {
         RowGenerator rowBefore = workingRow;
-        int lastRow = version().getLastRowIndex();
-        PrimitiveIterator.OfInt rowNums = IntStream.rangeClosed(streamed.firstRow(), lastRow).iterator();
+        int lastRow = streamedTable == null ? version().getLastRowIndex() : streamedTable.range().getLastRow();
+        AtomicInteger nextRow = new AtomicInteger(streamed.firstRow());
+        Map<Integer, DefaultCellGenerator> lastValues = new HashMap<>();
         try {
             streamed.source().forEach(item -> {
-                if (!rowNums.hasNext()) {
-                    throw new IllegalArgumentException(String.format("streamRows has more items than fit on sheet '%s', which ends at row %d", sheetName, lastRow + 1));
+                if (nextRow.get() > lastRow) {
+                    throw new IllegalArgumentException(String.format("streamRows has more items than fit on sheet '%s', which ends at row %d%s", sheetName,
+                        version().getLastRowIndex() + 1, lastRow < version().getLastRowIndex() ? " and needs that one for the totals" : ""));
                 }
-                DefaultRowGenerator row = new DefaultRowGenerator(this, rowNums.nextInt(), true);
+                DefaultRowGenerator row = new DefaultRowGenerator(this, nextRow.getAndIncrement(), true);
                 workingRow = row;
                 workbookGenerator.writeStreamedRow(row, () -> streamed.writeRow().accept(row, item));
                 finishedRow.accept(row);
+                noteLastValues(row, lastValues);
             });
+            if (streamedTable != null) {
+                endStreamedTable(nextRow.get(), lastValues, finishedRow);
+            }
         } finally {
             workingRow = rowBefore;
         }
+    }
+
+    private void noteLastValues(DefaultRowGenerator row, Map<Integer, DefaultCellGenerator> lastValues) {
+        if (streamedTable == null || streamedTable.totals() == null) {
+            return;
+        }
+        for (Integer column : streamedTable.totals().totals().keySet()) {
+            DefaultCellGenerator cell = row.existingCell(column);
+            if (cell != null && cell.hasValue()) {
+                lastValues.put(column, cell);
+            }
+        }
+    }
+
+    /** Adds what comes after the items: a blank row if the table has no other, and the totals. */
+    private void endStreamedTable(int nextRow, Map<Integer, DefaultCellGenerator> lastValues, Consumer<DefaultRowGenerator> finishedRow) {
+        CellRangeAddress range = streamedTable.range();
+        int lastRow = nextRow - 1;
+        if (lastRow == range.getFirstRow()) {
+            lastRow++;
+            writeOwnRow(lastRow, row -> row.cell(range.getLastColumn()), finishedRow);
+        }
+        WrittenTables.NamedTable named = writtenTables.get(streamedTable);
+        named.endAt(lastRow);
+        Table table = named.table();
+        if (table.totals() != null) {
+            writeOwnRow(table.totals().rowNum(), row -> {
+                fillTotalsRow(row, table.range(), table.totals().totals());
+                table.totals().totals().forEach((column, total) -> inheritFormat(row.existingCell(column), total,
+                    Optional.ofNullable(lastValues.get(column)).orElseGet(() -> lastValue(table, column, streamedRows.firstRow()))));
+            }, finishedRow);
+        }
+    }
+
+    private void writeOwnRow(int rowNum, Consumer<DefaultRowGenerator> content, Consumer<DefaultRowGenerator> finishedRow) {
+        DefaultRowGenerator row = new DefaultRowGenerator(this, rowNum, true);
+        workbookGenerator.writeStreamedRow(row, () -> content.accept(row));
+        finishedRow.accept(row);
     }
 
     /** Needs all sheets, because the formulas can refer to them. */
@@ -605,17 +699,25 @@ public class DefaultSheetGenerator implements SheetGenerator {
         });
     }
 
-    /** Shows a total like the last value of its column, unless it is not a value of the same kind. */
     private void inheritFormats(Table table) {
-        table.totals().totals().forEach((column, total) -> {
-            DefaultCellGenerator last = null;
-            for (int rowNum = table.range().getLastRow(); rowNum > table.range().getFirstRow() && (last == null || !last.hasValue()); rowNum--) {
-                last = existingCell(rowNum, column);
-            }
-            boolean otherKind = last == null || total.label() != null || total.function() == TotalsRowFunction.COUNT
-                || total.function() == TotalsRowFunction.STD_DEV && last.hasDate();
-            existingCell(table.totals().rowNum(), column).inheritFormat(otherKind ? null : last.numberFormat());
-        });
+        table.totals().totals().forEach((column, total) ->
+            inheritFormat(existingCell(table.totals().rowNum(), column), total, lastValue(table, column, table.range().getLastRow())));
+    }
+
+    /** Shows a total like the last value of its column, unless it is not a value of the same kind. */
+    private static void inheritFormat(DefaultCellGenerator cell, Total total, DefaultCellGenerator last) {
+        boolean otherKind = last == null || total.label() != null || total.function() == TotalsRowFunction.COUNT
+            || total.function() == TotalsRowFunction.STD_DEV && last.hasDate();
+        cell.inheritFormat(otherKind ? null : last.numberFormat());
+    }
+
+    /** Returns the lowest cell of the table with a value, down to this row, or else its top cell below the header, or null. */
+    private DefaultCellGenerator lastValue(Table table, int column, int lastRow) {
+        DefaultCellGenerator last = null;
+        for (int rowNum = lastRow; rowNum > table.range().getFirstRow() && (last == null || !last.hasValue()); rowNum--) {
+            last = existingCell(rowNum, column);
+        }
+        return last;
     }
 
     /** Counts one more link, and returns whether the sheet can still hold it. */
@@ -629,7 +731,7 @@ public class DefaultSheetGenerator implements SheetGenerator {
         if (getWorkbookType() != WorkbookType.EXCEL_BIN) {
             for (Table table : tables) {
                 if (table.rangeWithTotals().intersects(range)) {
-                    return mergedCellsIn(table, range);
+                    return mergedCellsIn(table == streamedTable ? table.endingAt(range.getLastRow()) : table, range);
                 }
             }
         }
@@ -653,6 +755,10 @@ public class DefaultSheetGenerator implements SheetGenerator {
 
     /** Excel would show what the table says about its totals row, and not what is in the cells. */
     void checkTotals(Table table) {
+        if (streamedRows != null && table.totals().rowNum() >= streamedRows.firstRow()) {
+            // Nothing else could write there.
+            return;
+        }
         for (int column = table.range().getFirstColumn(); column <= table.range().getLastColumn(); column++) {
             Total total = table.totals().totals().get(column);
             DefaultCellGenerator cell = existingCell(table.totals().rowNum(), column);

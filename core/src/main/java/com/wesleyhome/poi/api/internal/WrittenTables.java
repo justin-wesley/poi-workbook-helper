@@ -16,12 +16,42 @@ final class WrittenTables {
     /** By {@link SheetNames#toComparable}. */
     private final Map<String, NamedTable> byName = new HashMap<>();
 
-    /**
-     * A table with its name.
-     *
-     * @param headers the headers by {@link TableHeaderRules#toComparable}, from left to right
-     */
-    record NamedTable(String name, DefaultSheetGenerator sheet, Table table, Map<String, String> headers) {
+    /** A table with its name. */
+    static final class NamedTable {
+        private final String name;
+        private final DefaultSheetGenerator sheet;
+        private final Map<String, String> headers;
+        private Table table;
+
+        private NamedTable(String name, DefaultSheetGenerator sheet, Table table, Map<String, String> headers) {
+            this.name = name;
+            this.sheet = sheet;
+            this.table = table;
+            this.headers = headers;
+        }
+
+        String name() {
+            return name;
+        }
+
+        DefaultSheetGenerator sheet() {
+            return sheet;
+        }
+
+        /** As long as streamed rows are being written, their table goes on to the end of the sheet. */
+        Table table() {
+            return table;
+        }
+
+        /** The headers by {@link TableHeaderRules#toComparable}, from left to right. */
+        Map<String, String> headers() {
+            return headers;
+        }
+
+        /** Comes after the last streamed row. The generator keeps its table, because the next workbook can have other rows. */
+        void endAt(int lastRow) {
+            table = table.endingAt(lastRow);
+        }
     }
 
     WrittenTables(WorkbookType workbookType, List<DefaultSheetGenerator> sheets) {

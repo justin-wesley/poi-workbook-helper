@@ -34,12 +34,12 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
      * width of the column.
      */
     static final class Calculation {
-        private final Table table;
+        private final WrittenTables.NamedTable named;
         private final Map<Integer, Column> columns = new HashMap<>();
 
-        Calculation(Table table) {
-            this.table = table;
-            table.totals().totals().forEach((column, total) -> {
+        Calculation(WrittenTables.NamedTable named) {
+            this.named = named;
+            named.table().totals().totals().forEach((column, total) -> {
                 if (total.function() != null) {
                     columns.put(column, new Column(total.function()));
                 }
@@ -47,6 +47,7 @@ record TotalsRow(int rowNum, SortedMap<Integer, Total> totals) {
         }
 
         void readOrFill(Row row) {
+            Table table = named.table();
             if (table.hasData(row.getRowNum())) {
                 columns.forEach((column, values) -> values.add(row.getCell(column)));
             } else if (row.getRowNum() == table.totals().rowNum()) {

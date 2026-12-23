@@ -21,6 +21,12 @@ record Table(int number, String name, CellRangeAddress range, TableConfiguration
         return new Table(number, configuration.getTableName(), range, configuration, null);
     }
 
+    /** The same table with another last row of data, and its totals below that. */
+    Table endingAt(int lastRow) {
+        CellRangeAddress newRange = new CellRangeAddress(range.getFirstRow(), lastRow, range.getFirstColumn(), range.getLastColumn());
+        return new Table(number, name, newRange, configuration, totals == null ? null : new TotalsRow(lastRow + 1, totals.totals()));
+    }
+
     Table withTotals(TotalsRow totals) {
         return new Table(number, name, range, configuration, totals);
     }

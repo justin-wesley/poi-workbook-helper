@@ -340,7 +340,12 @@ public class DefaultWorkbookGenerator implements WorkbookGenerator {
         checkTableCanEndOn(cell.sheet());
         Table table = Table.between(tableStart, cell, tableCount + 1, tableConfiguration);
         checkTableName(table.name());
-        ((DefaultSheetGenerator) cell.sheet()).addTable(table);
+        DefaultSheetGenerator sheet = (DefaultSheetGenerator) cell.sheet();
+        if (sheet.streamsInto(tableStart)) {
+            sheet.addStreamedTable(table);
+        } else {
+            sheet.addTable(table);
+        }
         if (table.name() != null) {
             chosenTableNames.add(SheetNames.toComparable(table.name()));
         }

@@ -5,16 +5,12 @@ import com.wesleyhome.poi.api.report.ReportGenerator;
 import com.wesleyhome.poi.api.report.annotations.CalculatedColumn;
 import com.wesleyhome.poi.api.report.annotations.Report;
 import com.wesleyhome.poi.api.report.annotations.ReportColumn;
-import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.util.DefaultTempFileCreationStrategy;
 import org.apache.poi.util.TempFile;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
-import org.apache.poi.xssf.usermodel.XSSFTable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,7 +20,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
@@ -32,6 +27,7 @@ import java.util.stream.Stream;
 
 import static com.wesleyhome.poi.api.TableStyle.TABLE_STYLE_LIGHT_9;
 import static com.wesleyhome.poi.api.TableStyle.TABLE_STYLE_MEDIUM_2;
+import static com.wesleyhome.poi.api.WorkbookDescription.describe;
 import static com.wesleyhome.poi.api.assertions.WorkbookAssert.saveAndReopen;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -281,29 +277,5 @@ class StreamedTableTest {
 
     private static List<Sale> sales(int count) {
         return IntStream.rangeClosed(1, count).mapToObj(i -> new Sale("Product " + i, i, i / 4.0)).toList();
-    }
-
-    /** Everything about tables and cells, one line for each. */
-    private static List<String> describe(Workbook workbook) {
-        List<String> lines = new ArrayList<>();
-        for (Sheet sheet : workbook) {
-            lines.add(sheet.getSheetName());
-            for (XSSFTable table : ((XSSFSheet) sheet).getTables()) {
-                lines.add(table.getCTTable().xmlText());
-            }
-            for (Row row : sheet) {
-                for (Cell cell : row) {
-                    lines.add(cell.getAddress() + " " + describe(cell) + " " + cell.getCellStyle().getDataFormatString() + " " + sheet.getColumnWidth(cell.getColumnIndex()));
-                }
-            }
-        }
-        return lines;
-    }
-
-    private static String describe(Cell cell) {
-        if (cell.getCellType() == CellType.FORMULA) {
-            return "=" + cell.getCellFormula() + " -> " + cell.getNumericCellValue();
-        }
-        return cell.getCellType() == CellType.STRING ? "'" + cell.getStringCellValue() + "'" : cell.getCellType() + " " + cell;
     }
 }

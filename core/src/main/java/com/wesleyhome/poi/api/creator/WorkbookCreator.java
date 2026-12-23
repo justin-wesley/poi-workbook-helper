@@ -104,6 +104,8 @@ public interface WorkbookCreator {
      * Ends the open table at this cell, or at the current cell of this row, sheet or workbook. The start and the end are
      * two opposite corners, and the top row holds the headers, which must be different texts. Creating the workbook
      * fails for a table that Excel could not open.
+     *
+     * <p>A table that was open during {@link com.wesleyhome.poi.api.SheetGenerator#streamRows streamRows} ends at the last of these rows.
      */
     CellGenerator endTable(TableConfiguration tableConfiguration);
 

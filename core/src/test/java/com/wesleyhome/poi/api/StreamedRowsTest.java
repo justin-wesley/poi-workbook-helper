@@ -496,8 +496,6 @@ class StreamedRowsTest {
     void mustComeLastOnTheirSheet() {
         SheetGenerator sheet = WorkbookGenerator.createSheet("Data");
         sheet.cell("A2").havingValue("above").startTable();
-        assertThatIllegalStateException().isThrownBy(() -> sheet.streamRows(NAMES, StreamedRowsTest::writeName))
-            .withMessage("The table on sheet 'Data' is still open: call endTable before streamRows");
         sheet.cell("A3").havingValue(1).endTable(TableStyle.NONE);
         sheet.streamRows(NAMES, StreamedRowsTest::writeName);
 
