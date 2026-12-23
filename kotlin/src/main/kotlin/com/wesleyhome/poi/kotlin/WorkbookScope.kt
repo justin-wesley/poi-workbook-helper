@@ -77,7 +77,7 @@ public class WorkbookScope internal constructor(public val generator: WorkbookGe
         return scope.sheet
     }
 
-    internal inline fun inSheet(scope: SheetScope, block: () -> Unit) {
+    internal fun inSheet(scope: SheetScope, block: () -> Unit) {
         contract { callsInPlace(block, EXACTLY_ONCE) }
         val outer = currentSheet
         currentSheet = scope
