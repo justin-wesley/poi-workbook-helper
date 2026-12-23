@@ -132,7 +132,7 @@ public class SheetScope internal constructor(
      * read then too, so what they come from must still be open. An exception of the block or the items passes through these functions.
      *
      * The block can only write its own row, and cannot define styles. What the items come from cannot change the workbook at all.
-     * Nothing can come below these rows. A cell at an address must be above them. A table cannot contain them yet.
+     * Nothing can come below these rows. A cell at an address must be above them. For rows in a table, use [TableScope.streamRows].
      *
      * Creating the workbook fails with an [IllegalArgumentException] if there are more items than rows left on the sheet, and with an
      * [IllegalStateException] if the items return the same iterator, or an iterator of the same stream, as for an earlier workbook.
@@ -143,8 +143,7 @@ public class SheetScope internal constructor(
      * @throws IllegalStateException if there is a cell below already, or the sheet has streamed rows
      */
     public fun <T> streamRows(items: Iterable<T>, from: String = "A", block: RowScope.(T) -> Unit) {
-        val write = writerOf(from, block)
-        generator.streamRows(items, write)
+        generator.streamRows(items, rowWriter(from, block))
     }
 
     /** Adds a row for each item of a sequence, such as the lines of a file, see the function for an [Iterable]. */
@@ -166,13 +165,16 @@ public class SheetScope internal constructor(
      * @throws IllegalStateException if there is a cell below already, or the sheet has streamed rows
      */
     public fun <T> streamRowsFrom(streams: () -> Stream<out T>, from: String = "A", block: RowScope.(T) -> Unit) {
-        val write = writerOf(from, block)
-        generator.streamRowsFrom(streams, write)
+        generator.streamRowsFrom(streams, rowWriter(from, block))
     }
 
-    private fun <T> writerOf(from: String, block: RowScope.(T) -> Unit): BiConsumer<RowGenerator, T> {
+    private fun <T> rowWriter(from: String, block: RowScope.(T) -> Unit): BiConsumer<RowGenerator, T> {
         val column = columnIndex(from)
-        val firstRow = nextRow()
+        return writerOf(nextRow()) { item -> RowScope(this@SheetScope, this, column, tableEnd = null).block(item) }
+    }
+
+    /** Prepares the sheet for streamed rows from this one on. */
+    internal fun <T> writerOf(firstRow: Int, write: RowGenerator.(T) -> Unit): BiConsumer<RowGenerator, T> {
         val rowBelowAll = generator.rowBelowAll
         check(rowBelowAll <= firstRow) {
             "Row $rowBelowAll of sheet '${sheet.name}' has a cell already, but the rows from ${firstRow + 1} on would be streamed. Write that cell in the block of its row"
@@ -184,7 +186,7 @@ public class SheetScope internal constructor(
         return BiConsumer { row, item ->
             workbook.inSheet(this) {
                 try {
-                    RowScope(this, row, column, tableEnd = null).block(item)
+                    row.write(item)
                 } finally {
                     // Nothing of these rows can stay in memory.
                     takenColumns.remove(row.rowNum())
