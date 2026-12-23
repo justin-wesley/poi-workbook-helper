@@ -28,18 +28,14 @@ expect() {
   fi
 }
 
-OLD=(poi-workbook-helper-1.0.0 poi-workbook-helper-1.6.4 poi-workbook-helper-1.6.3)
-
-expect "no tags" v2.0.0 ""
-expect "first v tag" v2.0.0 poi-workbook-helper-1.6.4 "${OLD[@]}"
-expect "first v tag, already created" v2.0.0 poi-workbook-helper-1.6.4 "${OLD[@]}" v2.0.0
-expect "old tags compare as numbers" v2.0.0 poi-workbook-helper-1.10.0 "${OLD[@]}" poi-workbook-helper-1.10.0
-expect "first v tag is a pre-release" v2.0.0-RC1 poi-workbook-helper-1.6.4 "${OLD[@]}"
-expect "second pre-release" v2.0.0-RC2 v2.0.0-RC1 "${OLD[@]}" v2.0.0-RC1
-expect "release after its pre-releases" v2.0.0 poi-workbook-helper-1.6.4 "${OLD[@]}" v2.0.0-RC1 v2.0.0-RC2
-expect "patch release" v2.0.1 v2.0.0 "${OLD[@]}" v2.0.0
-expect "release after a release and a pre-release" v2.1.0 v2.0.1 "${OLD[@]}" v2.0.0 v2.0.1 v2.1.0-RC1
-expect "versions compare as numbers" v2.11.0 v2.10.0 "${OLD[@]}" v2.9.0 v2.10.0
+expect "no tags" v1.0.0 ""
+expect "first v tag, already created" v1.0.0 "" v1.0.0
+expect "first v tag is a pre-release" v1.0.0-RC1 ""
+expect "second pre-release" v1.0.0-RC2 v1.0.0-RC1 v1.0.0-RC1
+expect "release after its pre-releases" v1.0.0 "" v1.0.0-RC1 v1.0.0-RC2
+expect "patch release" v1.0.1 v1.0.0 v1.0.0
+expect "release after a release and a pre-release" v1.1.0 v1.0.1 v1.0.0 v1.0.1 v1.1.0-RC1
+expect "versions compare as numbers" v1.11.0 v1.10.0 v1.9.0 v1.10.0
 
 if (( failures > 0 )); then
   echo "${failures} of ${cases} cases failed."

@@ -58,8 +58,8 @@ public @interface CalculatedColumn {
      * <p>
      * Two mistakes show only in Excel. A sheet that does not exist, as in {@code Rates!A2}, becomes a link to another file
      * and {@code #REF!}. Functions that are newer than Excel 2010 need the prefix of the file format, as in
-     * {@code _xlfn.IFS(...)}, and are {@code #NAME?} without it. {@code LET} does not work, with or without the prefix, and
-     * fails in {@code createWorkbook()}.
+     * {@code _xlfn.IFS(...)}, and are {@code #NAME?} without it. {@code LET} works only in an
+     * {@code EXCEL_STREAM} workbook, as in {@code _xlfn.LET(_xlpm.x,1,_xlpm.x+[@Price])}, and fails in {@code createWorkbook()} otherwise.
      */
     String formula();
 

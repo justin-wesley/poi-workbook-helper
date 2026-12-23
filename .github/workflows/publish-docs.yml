@@ -5,7 +5,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: 'Released version, e.g. 2.0.0'
+        description: 'Released version, e.g. 1.0.0'
         required: true
         type: string
       after_release:
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Released version to publish again, e.g. 2.0.0. Its tag is checked out and documented.'
+        description: 'Released version to publish again, e.g. 1.0.0. Its tag is checked out and documented.'
         required: true
         type: string
       replace_newer:

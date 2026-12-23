@@ -93,17 +93,18 @@ val releaseChangelog = tasks.register("releaseChangelog") {
         }
         // A pre-release leaves its entries under [Unreleased], so that the final version gets all of them.
         if ("-" in releaseVersion) return@doLast
-        // The tag is poi-workbook-helper-1.6.4 before the first release from here, and v2.0.0 or later after it.
-        val compareLink = Regex("""^\[Unreleased]: (.+)/compare/(\S+)\.\.\.HEAD$""", RegexOption.MULTILINE)
-        val link = checkNotNull(compareLink.find(text)) { "CHANGELOG.md has no [Unreleased] compare link" }
+        // Before the first release, there is no tag to compare with.
+        val unreleasedLink = Regex("""^\[Unreleased]: (.+)/(?:commits/main|compare/(\S+)\.\.\.HEAD)$""", RegexOption.MULTILINE)
+        val link = checkNotNull(unreleasedLink.find(text)) { "CHANGELOG.md has no [Unreleased] link to a comparison or to commits/main" }
         val (repository, previousTag) = link.destructured
         val tag = "v$releaseVersion"
+        val changes = if (previousTag.isEmpty()) "releases/tag/$tag" else "compare/$previousTag...$tag"
         changelog.writeText(
             text.replaceFirst(unreleased, "$unreleased\n\n## [$releaseVersion] - ${java.time.LocalDate.now()}")
                 .replace(
                     link.value,
                     "[Unreleased]: $repository/compare/$tag...HEAD\n" +
-                        "[$releaseVersion]: $repository/compare/$previousTag...$tag"
+                        "[$releaseVersion]: $repository/$changes"
                 )
         )
     }

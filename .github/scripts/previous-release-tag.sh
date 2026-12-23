@@ -4,9 +4,6 @@
 # A GA release (vX.Y.Z) starts from the previous GA release, so its notes cover everything since then,
 # including any pre-releases in between. A pre-release starts from the tag just before it.
 #
-# Releases before 2.0.0 were tagged poi-workbook-helper-X.Y.Z. The first release with a v tag starts
-# from the newest of those.
-#
 # Usage: previous-release-tag.sh <tag>   (reads the repository's tags)
 set -euo pipefail
 
@@ -17,7 +14,7 @@ GA_PATTERN='^v[0-9]+\.[0-9]+\.[0-9]+$'
 mapfile -t TAGS < <({ git tag --list 'v*'; echo "${TAG}"; } | sort -u \
   | sed 's/-/~/' | sort -V | sed 's/~/-/')
 
-previous="$(git tag --list 'poi-workbook-helper-*' | sort -V | tail -n 1)"
+previous=""
 for t in "${TAGS[@]}"; do
   if [[ "${t}" == "${TAG}" ]]; then
     break
