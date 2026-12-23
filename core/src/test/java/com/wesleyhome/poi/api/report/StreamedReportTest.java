@@ -27,12 +27,15 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.IOException;
+import java.lang.reflect.UndeclaredThrowableException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -270,6 +273,128 @@ class StreamedReportTest {
         assertThat(directory.toFile().list()).containsExactly("report.xlsx");
         records.set(149, new Plain("fine", 1));
         assertThat(saveAndReopen(reports.createWorkbook()).getSheet("Plain").getLastRowNum()).isEqualTo(202);
+    }
+
+    record Formatted(@ReportColumn(totalFunction = TotalsRowFunction.SUM) Integer first,
+                     @ReportColumn(totalFunction = TotalsRowFunction.SUM) Integer second, @ReportColumn String text) {
+    }
+
+    /** The first record has another format than the others. */
+    private static ReportConfiguration<Formatted> withFormatsOfEachRecord() {
+        return writing(Formatted.class, (cell, value) -> {
+            if (cell.columnNum() < 2) {
+                cell.withNumberFormat(cell.rowNum() == 3 ? "0.0%" : "0.000");
+            }
+        });
+    }
+
+    @GeneratedParametersTest
+    void givesTotalsTheFormatOfANormalReport(boolean firstHasValue, boolean lastHasValue) {
+        List<Formatted> records = List.of(new Formatted(null, firstHasValue ? 1 : null, "a"), new Formatted(null, null, "b"),
+            new Formatted(null, lastHasValue ? 2 : null, "c"));
+        List<String> expected = written(Way.NORMAL.apply(ReportGenerator.createNewWorkbook(), records, withFormatsOfEachRecord()));
+        assertThat(expected).anyMatch(line -> line.startsWith("A7 =SUBTOTAL") && line.contains(" 0.0% "));
+
+        for (Way way : List.of(Way.RECORDS, Way.STREAM)) {
+            ReportGenerator reports = way.apply(ReportGenerator.createNewWorkbook(), records, withFormatsOfEachRecord());
+            assertThat(written(reports)).isEqualTo(expected);
+            assertThat(written(reports)).isEqualTo(expected);
+        }
+    }
+
+    /** What a getter throws, or nothing. */
+    @Report
+    static final class Failing {
+        private final Throwable failure;
+
+        Failing(Throwable failure) {
+            this.failure = failure;
+        }
+
+        @ReportColumn
+        public String getText() throws Throwable {
+            if (failure != null) {
+                throw failure;
+            }
+            return "fine";
+        }
+    }
+
+    static Stream<Arguments> failures() {
+        String read = "Property 'text' of record 2 cannot be read: ";
+        return Stream.of(
+            arguments(new IllegalStateException("closed"), IllegalStateException.class, read + "closed"),
+            arguments(new NumberFormatException("no number"), IllegalArgumentException.class, read + "no number"),
+            arguments(new NullPointerException("no name"), NullPointerException.class, read + "no name"),
+            arguments(new UnsupportedOperationException(), IllegalStateException.class, read + "java.lang.UnsupportedOperationException"),
+            arguments(new IOException("disk"), IllegalStateException.class, read + "disk"));
+    }
+
+    private static Throwable failureOf(Way way, List<Failing> records) {
+        return catchThrowable(() -> way.apply(ReportGenerator.createNewWorkbook(), records, Failing.class).createWorkbook());
+    }
+
+    @ParameterizedTest
+    @MethodSource("failures")
+    void namesTheRecordWhoseGetterFails(Throwable failure, Class<?> type, String message) {
+        for (Way way : Way.values()) {
+            assertThat(failureOf(way, List.of(new Failing(null), new Failing(failure)))).isExactlyInstanceOf(type).hasMessage(message).cause().isSameAs(failure);
+        }
+    }
+
+    @Test
+    void passesOnTheErrorOfAGetter() {
+        Error error = new AssertionError("bug");
+        for (Way way : Way.values()) {
+            assertThat(failureOf(way, List.of(new Failing(error)))).isSameAs(error);
+        }
+    }
+
+    @Test
+    void unwrapsOnlyWhatHasACause() {
+        Throwable without = new UndeclaredThrowableException(null, "nothing");
+        for (Way way : Way.values()) {
+            assertThat(failureOf(way, List.of(new Failing(without)))).isInstanceOf(IllegalStateException.class).cause().isSameAs(without);
+        }
+    }
+
+    record Shouted(@ReportColumn(formatter = Shout.class) String name) {
+    }
+
+    static final class Shout implements Function<String, String> {
+        @Override
+        public String apply(String name) {
+            return name.toUpperCase(Locale.ROOT);
+        }
+    }
+
+    @Test
+    void namesARecordThatIsNullAndOneWhoseFormatterFails() {
+        for (Way way : Way.values()) {
+            assertThat(failureOf(way, Arrays.asList(new Failing(null), null))).isExactlyInstanceOf(NullPointerException.class).hasMessage("Record 2 is null")
+                .hasCauseInstanceOf(NullPointerException.class);
+            assertThat(catchThrowable(() -> way.apply(ReportGenerator.createNewWorkbook(), List.of(new Shouted("a"), new Shouted(null)), Shouted.class).createWorkbook()))
+                .isExactlyInstanceOf(NullPointerException.class).hasMessageStartingWith("Property 'name' of record 2 cannot be read: ");
+        }
+    }
+
+    @Test
+    void saysWhatAGetterDidToTheWorkbook() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook();
+        Object value = new Object() {
+            @Override
+            public String toString() {
+                workbook.sheet("Other");
+                return "text";
+            }
+        };
+        @Report
+        record Touching(@ReportColumn Object own) {
+        }
+        ReportGenerator reports = ReportGenerator.into(workbook).applyStreamedReport(List.of(new Touching(value)), Touching.class);
+
+        assertThatIllegalStateException().isThrownBy(reports::createWorkbook).withMessage("Property 'own' of record 1 cannot be read: "
+            + "The code of a streamed report can only write its own row, which is row 4 of sheet 'Touching'. It cannot go to the sheet 'Other'");
     }
 
     private static ReportConfiguration<Plain> with(TableConfiguration table) {

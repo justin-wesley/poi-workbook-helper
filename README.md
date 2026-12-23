@@ -310,7 +310,8 @@ In a `table` block, it goes below the `header`, and `totals` can follow.
 for many records, because it has its price:
 
 - **A bad record fails late.** `createReport` reads all records at once, before it writes anything. Here, `writeTo` fails in the middle, but
-  names the record in the same way and keeps the file that was there. Mistakes in annotations and configurations still fail at once.
+  names the record in the same way and keeps the file that was there. Mistakes in annotations still fail at once, and so do those in a
+  configuration, except in an overridden `applyStyleAndValueToCell`, which runs for each record.
 - **Getters and formatters run each time** that a workbook is created. They cannot change the workbook, or define styles.
 - **The report comes last on its sheet**, so another one cannot go below it.
 - **Links stay in memory.** Excel takes 65,530 of them on a sheet, and later values are written without one.

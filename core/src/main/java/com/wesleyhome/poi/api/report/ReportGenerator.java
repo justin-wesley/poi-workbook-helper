@@ -128,6 +128,10 @@ public interface ReportGenerator {
      * Adds a report. If the caller's code throws an exception, such as a formatter or an override of
      * {@link ReportConfiguration#applyStyleAndValueToCell}, nothing of the report is left and the generator can still be used.
      *
+     * <p>If a getter or a formatter throws one, the message of the new exception names the property and the record, and the original one is its
+     * cause. It is an {@link IllegalArgumentException} or a {@link NullPointerException} if the original one is, and an
+     * {@link IllegalStateException} for all others.
+     *
      * <p>Texts that are too long, formulas that cannot be read and names of styles that do not exist are not refused here if
      * applyStyleAndValueToCell is overridden, since it may write anything. {@link #createWorkbook()} fails for those, and then
      * also for everything else in the workbook. It is also what checks formulas with a square bracket, which can refer to
@@ -156,7 +160,7 @@ public interface ReportGenerator {
      *     so what they come from must still be open. The getters, the formatters and {@link ReportConfiguration#applyStyleAndValueToCell} run
      *     then too. They can only write the row of their record, and cannot define styles.</li>
      * <li><strong>A record that cannot be written fails then</strong>, after others are written already. {@code writeTo(Path)} keeps the file
-     *     that was there. What is wrong with the report itself still fails here.</li>
+     *     that was there. What is wrong with the report itself still fails here, except for mistakes in an overridden applyStyleAndValueToCell.</li>
      * <li><strong>Nothing can follow on its sheet</strong>, also no other report. It can go below others, and other sheets can have more.</li>
      * <li>Excel takes only 65,530 links on a sheet. The values after that are written without one, as in every report.</li>
      * </ul>

@@ -7,6 +7,7 @@ import com.wesleyhome.poi.api.internal.LinkAddressRules;
 import com.wesleyhome.poi.api.internal.TableHeaderRules;
 import org.apache.poi.ss.SpreadsheetVersion;
 
+import java.lang.reflect.UndeclaredThrowableException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.temporal.Temporal;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Reads the values of records, and refuses those that no workbook can hold. Creating the workbook would fail as well,
@@ -62,8 +64,14 @@ final class RecordReader<T> {
         Object[] values = new Object[columns.size()];
         int i = 0;
         for (ColumnConfiguration<T> column : columns) {
-            Object value = column.getColumnValue(record);
-            String problem = value == null ? null : problemOf(column, value);
+            Object value;
+            String problem;
+            try {
+                value = column.getColumnValue(record);
+                problem = value == null ? null : problemOf(column, value);
+            } catch (RuntimeException e) {
+                throw unreadable(column, record, number, e);
+            }
             if (problem != null) {
                 throw new IllegalArgumentException(String.format("Property '%s' of record %d %s", column.getPropertyName(), number, problem));
             }
@@ -71,6 +79,25 @@ final class RecordReader<T> {
             values[i++] = DateKind.unchanging(value);
         }
         return values;
+    }
+
+    /** Says which record it was. The type stays the same for the most common ones. */
+    private static <T> RuntimeException unreadable(ColumnConfiguration<T> column, T record, int number, RuntimeException exception) {
+        if (record == null && exception instanceof NullPointerException) {
+            return withCause(new NullPointerException(String.format("Record %d is null", number)), exception);
+        }
+        Throwable cause = exception instanceof UndeclaredThrowableException && exception.getCause() != null ? exception.getCause() : exception;
+        String message = String.format("Property '%s' of record %d cannot be read: %s", column.getPropertyName(), number,
+            Objects.requireNonNullElseGet(cause.getMessage(), cause::toString));
+        if (cause instanceof NullPointerException) {
+            return withCause(new NullPointerException(message), cause);
+        }
+        return cause instanceof IllegalArgumentException ? new IllegalArgumentException(message, cause) : new IllegalStateException(message, cause);
+    }
+
+    private static NullPointerException withCause(NullPointerException exception, Throwable cause) {
+        exception.initCause(cause);
+        return exception;
     }
 
     /** Refuses what no cell of the totals row can hold. */

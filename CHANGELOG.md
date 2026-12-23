@@ -49,6 +49,9 @@ covers these with examples, for code written for 1.6.
   buttons, and tables that Excel refuses throw. Remove `startTable()` and `endTable(...)` for plain cells.
 - **Most formulas that Excel cannot read throw in streamed workbooks, too** (#22), such as `SUM(1,2`. `EXCEL_STREAM` wrote them, and Excel
   did not open the file. Formulas with `LET`, `LAMBDA` or a name that the workbook does not have yet are still written there.
+- **Exceptions of getters and formatters in reports are wrapped** (#24), by one whose message names the property and the record. The
+  original one is its cause, without an `InvocationTargetException` in between. It is an `IllegalArgumentException` or
+  `NullPointerException` if the original one is, and an `IllegalStateException` for all others. Look at `getCause()` where you catch your own exceptions.
 - **Values under merged cells throw.** Nobody saw them, but formulas still used them. Remove the value, or merge fewer cells.
   Cells without a value can stay, for example for a border (#19).
 - **A value whose `toString()` goes to a sheet, row or cell of its own workbook throws** in `createWorkbook()`, because nothing can
