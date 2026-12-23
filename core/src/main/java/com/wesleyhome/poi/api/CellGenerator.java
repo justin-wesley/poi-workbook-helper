@@ -40,9 +40,9 @@ public interface CellGenerator extends WorkbookCreator, Styleable<CellGenerator>
      * Puts a formula into the cell, with or without the equals sign that Excel shows in front of it. If there are
      * arguments, the formula is a template for {@link String#format}.
      *
-     * <p>With {@link WorkbookType#EXCEL_OPEN}, the formula can refer to any table of the workbook, such as
-     * {@code SUM(Sales[Amount])}, and in a table to its own columns, such as {@code [@Price]*[@Quantity]}. Creating the
-     * workbook fails if there is no such table or column, or if the workbook has another format.
+     * <p>The formula can refer to any table of the workbook, such as {@code SUM(Sales[Amount])}, and in a table to its own
+     * columns, such as {@code [@Price]*[@Quantity]}. Creating the workbook fails if there is no such table or column, or if it is
+     * an {@link WorkbookType#EXCEL_BIN} one, which has no tables.
      */
     CellGenerator withFormula(String formula, Object... args);
 

@@ -59,8 +59,7 @@ public interface ReportGenerator {
      * <li>The columns of a report become as wide as the widest cell in them that is not merged, also above the report.</li>
      * </ul>
      *
-     * @throws IllegalArgumentException if the workbook is not of the type {@link WorkbookType#EXCEL_OPEN}, because the others
-     *                                  cannot have tables
+     * @throws IllegalArgumentException if the workbook is of the type {@link WorkbookType#EXCEL_BIN}, which cannot have tables
      */
     static ReportGenerator into(WorkbookGenerator workbook) {
         return new DefaultReportGenerator((DefaultWorkbookGenerator) workbook);

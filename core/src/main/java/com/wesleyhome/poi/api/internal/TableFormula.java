@@ -160,9 +160,9 @@ record TableFormula(String written, String withoutRefs, boolean relative) {
         }
 
         private void checkHasTables() {
-            if (tables.workbookType() != WorkbookType.EXCEL_OPEN) {
-                throw problem(String.format("refers to a table, but %s writes no tables. Refer to cells such as A2:A9, or use %s",
-                    tables.workbookType(), WorkbookType.EXCEL_OPEN));
+            if (tables.workbookType() == WorkbookType.EXCEL_BIN) {
+                throw problem(String.format("refers to a table, but %s writes no tables. Refer to cells such as A2:A9, or use %s or %s",
+                    tables.workbookType(), WorkbookType.EXCEL_OPEN, WorkbookType.EXCEL_STREAM));
             }
         }
 

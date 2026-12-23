@@ -62,6 +62,26 @@ final class EscapedText {
         }
     }
 
+    /** Sets the formula as it is, because POI cannot check one with escaped names, or with a table that it does not know yet. */
+    static void setFormula(Cell cell, String formula) {
+        if (!(cell instanceof XSSFCell)) {
+            cell.setCellFormula(formula);
+            return;
+        }
+        XSSFWorkbook workbook = (XSSFWorkbook) cell.getSheet().getWorkbook();
+        workbook.setCellFormulaValidation(false);
+        try {
+            cell.setCellFormula(formula);
+        } finally {
+            workbook.setCellFormulaValidation(true);
+        }
+    }
+
+    /** Returns the name that a column of a table has in the file if this is its header. */
+    static String columnName(String header) {
+        return escape(header).replace("\n", "_x000a_").replace("\r", "_x000d_");
+    }
+
     /** Comes last, because POI does not find a sheet by its name any more. */
     static void escapeSheetNames(Workbook workbook) {
         if (workbook instanceof HSSFWorkbook) {
@@ -97,7 +117,7 @@ final class EscapedText {
                 XSSFCell header = row == null ? null : row.getCell(column);
                 // A table that a user adds with POI can get its cells later. POI refuses or converts other types.
                 if (header != null && header.getCellType() == CellType.STRING) {
-                    description.setName(escape(header.getStringCellValue()).replace("\n", "_x000a_").replace("\r", "_x000d_"));
+                    description.setName(columnName(header.getStringCellValue()));
                 }
                 column++;
             }

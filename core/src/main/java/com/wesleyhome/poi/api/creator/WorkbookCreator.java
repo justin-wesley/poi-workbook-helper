@@ -118,8 +118,8 @@ public interface WorkbookCreator {
      * can be reached by their address, for example to style them. File formats without tables get the row as well.
      *
      * <p>The file has the values of the functions, unless they depend on formulas. These show as 0 or nothing until a
-     * program such as Excel calculates them. Creating the workbook fails if the totals row was overwritten, but only with
-     * {@link WorkbookType#EXCEL_OPEN}.
+     * program such as Excel calculates them. Creating the workbook fails if the totals row was overwritten, but not with
+     * {@link WorkbookType#EXCEL_BIN}.
      *
      * @throws IllegalArgumentException if the table has no such column, no row below its header or no room for its totals,
      *                                  or if Excel could not open a file with one of the labels

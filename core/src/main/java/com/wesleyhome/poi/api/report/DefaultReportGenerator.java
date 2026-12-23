@@ -20,9 +20,9 @@ final class DefaultReportGenerator implements ReportGenerator {
     private final DefaultWorkbookGenerator workbookGenerator;
 
     DefaultReportGenerator(DefaultWorkbookGenerator workbookGenerator) {
-        if (workbookGenerator.getWorkbookType() != WorkbookType.EXCEL_OPEN) {
-            throw new IllegalArgumentException(String.format("A report is a table, and only a workbook of the type %s can have tables, not %s",
-                WorkbookType.EXCEL_OPEN, workbookGenerator.getWorkbookType()));
+        if (workbookGenerator.getWorkbookType() == WorkbookType.EXCEL_BIN) {
+            throw new IllegalArgumentException(String.format("A report is a table, and only a workbook of the type %s or %s can have tables, not %s",
+                WorkbookType.EXCEL_OPEN, WorkbookType.EXCEL_STREAM, workbookGenerator.getWorkbookType()));
         }
         this.workbookGenerator = workbookGenerator;
     }

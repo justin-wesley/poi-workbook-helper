@@ -229,15 +229,14 @@ class TableTest {
         assertThat(table.getCTTable().getTableStyleInfo().isSetName()).isFalse();
     }
 
-    @ParameterizedTest
-    @EnumSource(value = WorkbookType.class, mode = EnumSource.Mode.EXCLUDE, names = "EXCEL_OPEN")
-    void isLeftOutOfFormatsThatDoNotSupportTables(WorkbookType type) {
+    @Test
+    void isLeftOutOfTheOldFormat() {
         PrintStream original = System.err;
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         System.setErr(new PrintStream(printed, true));
         Sheet sheet;
         try {
-            SheetGenerator generator = WorkbookGenerator.createSheet(type);
+            SheetGenerator generator = WorkbookGenerator.createSheet(WorkbookType.EXCEL_BIN);
             addTable(generator, "Header");
             sheet = saveAndReopen(generator.createWorkbook()).getSheetAt(0);
         } finally {
@@ -246,9 +245,6 @@ class TableTest {
 
         assertThat(convertToCell(sheet, "A1").getStringCellValue()).isEqualTo("Header");
         assertThat(convertToCell(sheet, "A2").getNumericCellValue()).isEqualTo(1);
-        if (sheet instanceof XSSFSheet) {
-            assertThat(((XSSFSheet) sheet).getTables()).isEmpty();
-        }
         assertThat(printed.toString()).isEmpty();
     }
 
@@ -299,7 +295,7 @@ class TableTest {
             SheetGenerator sheet = WorkbookGenerator.createSheet(type);
             sheet.startTable().havingValue(value).nextRow().nextCell().havingValue(1).endTable(TableStyle.TABLE_STYLE_MEDIUM_2);
 
-            if (type == WorkbookType.EXCEL_OPEN) {
+            if (type != WorkbookType.EXCEL_BIN) {
                 assertThatIllegalArgumentException().isThrownBy(sheet::createWorkbook).withMessageContaining("needs a text as the header in A1");
             } else {
                 assertThat(sheet.createWorkbook()).isNotNull();

@@ -441,13 +441,12 @@ class ReportsInWorkbooksTest {
         assertThat(generate(workbook).getNumberOfSheets()).isEqualTo(1);
     }
 
-    @ParameterizedTest
-    @EnumSource(names = "EXCEL_OPEN", mode = EnumSource.Mode.EXCLUDE)
-    void refusesAWorkbookWithoutTables(WorkbookType type) {
-        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook(type);
+    @Test
+    void refusesAWorkbookOfTheOldFormat() {
+        WorkbookGenerator workbook = WorkbookGenerator.createNewWorkbook(WorkbookType.EXCEL_BIN);
 
         assertThatIllegalArgumentException().isThrownBy(() -> ReportGenerator.into(workbook))
-            .withMessage("A report is a table, and only a workbook of the type EXCEL_OPEN can have tables, not " + type);
+            .withMessage("A report is a table, and only a workbook of the type EXCEL_OPEN or EXCEL_STREAM can have tables, not EXCEL_BIN");
     }
 
     @ParameterizedTest

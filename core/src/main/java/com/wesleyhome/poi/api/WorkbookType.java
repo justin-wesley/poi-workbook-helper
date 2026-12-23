@@ -8,7 +8,7 @@ public enum WorkbookType {
     EXCEL_OPEN("xlsx"),
     /**
      * The format of Excel since 2007, of which POI keeps only the latest rows in memory. The generators keep all of them, except those of
-     * {@link SheetGenerator#streamRows}. Tables are left out.
+     * {@link SheetGenerator#streamRows}. Supports everything as well.
      */
     EXCEL_STREAM("xlsx");
 

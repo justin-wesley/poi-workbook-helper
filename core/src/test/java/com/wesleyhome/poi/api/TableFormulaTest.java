@@ -278,15 +278,14 @@ class TableFormulaTest {
         }
     }
 
-    @ParameterizedTest
-    @EnumSource(value = WorkbookType.class, names = "EXCEL_OPEN", mode = EnumSource.Mode.EXCLUDE)
-    void areRefusedWhereTablesAreNotWritten(WorkbookType type) {
+    @Test
+    void areRefusedInTheOldFormat() {
         for (String formula : List.of("SUM(Sales[Quantity])", "ROWS(Sales)", "[@Quantity]", "SUM(Unknown[Quantity])")) {
-            SheetGenerator sheet = sales(type, null, formula);
+            SheetGenerator sheet = sales(WorkbookType.EXCEL_BIN, null, formula);
 
             assertThatIllegalArgumentException().as(formula).isThrownBy(sheet::createWorkbook)
-                .withMessage("The formula '%s' in cell B2 on sheet 'Summary' refers to a table, but %s writes no tables. "
-                    + "Refer to cells such as A2:A9, or use EXCEL_OPEN", formula, type);
+                .withMessage("The formula '%s' in cell B2 on sheet 'Summary' refers to a table, but EXCEL_BIN writes no tables. "
+                    + "Refer to cells such as A2:A9, or use EXCEL_OPEN or EXCEL_STREAM", formula);
         }
     }
 
