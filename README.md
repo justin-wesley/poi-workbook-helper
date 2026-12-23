@@ -337,6 +337,9 @@ workbooks to `examples/build/workbooks`.
 
 ## API documentation
 
+From 2.0.0 on, each final release [puts its documentation](#releasing) at
+<https://wesleyhome-com.github.io/poi-workbook-helper/>. Before that release, nothing is there. For any other version, build it yourself:
+
 ```
 ./gradlew apiSite
 ```
@@ -388,6 +391,8 @@ Set up once:
   protected, deploy keys must be allowed to bypass that.
 - The secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `SIGNING_KEY` and `SIGNING_KEY_PASSWORD`, which the
   snapshots use as well.
+- GitHub Pages, with GitHub Actions as its source, for the [API documentation](#api-documentation). Its environment
+  `github-pages` only needs to accept `main`.
 - The labels that `pr-changelog.yml` asks for: `build`, `documentation`, `dependencies`, `breaking` and
   `skip-changelog`, next to GitHub's own `bug` and `enhancement`.
 
@@ -402,6 +407,11 @@ For each release:
    `gradle.properties` without `-SNAPSHOT`, and `main` moves on to the next patch version.
 4. Update open pull requests from `main`, or their changelog entries can end up in the released section.
 
+A final release then puts its documentation on the [API site](https://wesleyhome-com.github.io/poi-workbook-helper/), instead of that
+of the version before. If this fails, the release is still complete, and the run stays green with a red job `docs`. Run
+**Publish API Documentation** from `main` with the version once the cause is fixed. It also publishes an older version again,
+but replaces a newer one only if you tick `replace_newer`.
+
 If the run fails, look on the [Central portal](https://central.sonatype.com/publishing/deployments) first. If the version
 is published there, do not run the release again, but finish it by hand. The log of the run shows which steps are missing:
 
@@ -412,3 +422,4 @@ is published there, do not run the release again, but finish it by hand. The log
 3. Set `version` to the next snapshot and commit.
 4. Push the tag, and bring both commits to `main`, with a merge if it has moved on.
 5. Create the GitHub release from the tag, with that section of the changelog, and close the milestone.
+6. Run **Publish API Documentation** with the version, unless it is a pre-release.

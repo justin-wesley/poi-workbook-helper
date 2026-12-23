@@ -182,6 +182,7 @@ covers these with examples, for code written for 1.6.
 - Javadoc, a changelog and a migration guide (#7).
 - The Javadoc jar of `poi-workbook-helper-kotlin` has the documentation of its API. It was empty (#18).
 - `./gradlew apiSite` writes a site with the API of both modules (#18).
+- Each final release puts that site at <https://wesleyhome-com.github.io/poi-workbook-helper/> (#21).
 
 ## Earlier versions
 
