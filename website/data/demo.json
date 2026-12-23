@@ -1,0 +1,52 @@
+{
+  "plain": {
+    "sheet": "Order",
+    "table": "A3:D6",
+    "style": "TableStyleMedium6",
+    "fontSizes": {"title": 28, "cells": 11},
+    "totals": false,
+    "merged": ["A1:D1"],
+    "rows": [
+      ["January orders", "", "", ""],
+      ["", "", "", ""],
+      ["Product", "Ordered", "Quantity", "Price"],
+      ["USB cable", "1/5/2026", "3", "$12"],
+      ["Keyboard", "1/9/2026", "1", "$80"],
+      ["Monitor", "1/12/2026", "2", "$249"]
+    ]
+  },
+  "calculated": {
+    "sheet": "Order",
+    "table": "A3:E6",
+    "style": "TableStyleMedium6",
+    "fontSizes": {"title": 28, "cells": 11},
+    "totals": false,
+    "merged": ["A1:E1"],
+    "rows": [
+      ["January orders", "", "", "", ""],
+      ["", "", "", "", ""],
+      ["Product", "Ordered", "Quantity", "Price", "Total"],
+      ["USB cable", "1/5/2026", "3", "$12", "$36"],
+      ["Keyboard", "1/9/2026", "1", "$80", "$80"],
+      ["Monitor", "1/12/2026", "2", "$249", "$498"]
+    ]
+  },
+  "totals": {
+    "sheet": "Order",
+    "table": "A3:E7",
+    "style": "TableStyleMedium6",
+    "fontSizes": {"title": 28, "cells": 11},
+    "totals": true,
+    "merged": ["A1:E1"],
+    "rows": [
+      ["January orders", "", "", "", ""],
+      ["", "", "", "", ""],
+      ["Product", "Ordered", "Quantity", "Price", "Total"],
+      ["USB cable", "1/5/2026", "3", "$12", "$36"],
+      ["Keyboard", "1/9/2026", "1", "$80", "$80"],
+      ["Monitor", "1/12/2026", "2", "$249", "$498"],
+      ["Total", "", "", "", "$614"]
+    ]
+  },
+  "brokenTable": {"exception": "IllegalArgumentException", "message": "The table already has a column 'amount'"}
+}

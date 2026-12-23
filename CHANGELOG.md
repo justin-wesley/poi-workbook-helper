@@ -2,7 +2,7 @@
 
 Notable changes to poi-workbook-helper. Each pull request adds its entry under `[Unreleased]`; the
 release workflow renames that section to the released version and uses it as the GitHub release
-notes. After the first release, each GitHub release also lists its pull requests by label.
+notes, so links need their whole `https://` address. After the first release, each GitHub release also lists its pull requests by label.
 
 Sections, when they have entries: **Upgrade notes** (anything that can break or change an existing
 build or workbook, with what to do about it), **Added**, **Changed**, **Fixed**, **Build and docs**. A version can
@@ -75,6 +75,6 @@ needs Java 17, and the module for Kotlin needs Kotlin 2.2 or newer. The
 
 - Apache POI 6.0.1 is the only dependency of the Java library.
 - Runnable [examples](https://github.com/wesleyhome-com/poi-workbook-helper/tree/main/examples/src/main).
-- The [API documentation](https://wesleyhome-com.github.io/poi-workbook-helper/) of both modules.
+- The [API documentation](https://wesleyhome-com.github.io/poi-workbook-helper/api/) of both modules.
 
 [Unreleased]: https://github.com/wesleyhome-com/poi-workbook-helper/commits/main

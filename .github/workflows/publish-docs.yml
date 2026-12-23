@@ -1,4 +1,4 @@
-name: Publish API Documentation
+name: Publish Documentation
 
 # release.yml calls this after a final release. By hand it publishes the documentation of a released version again.
 on:
@@ -70,15 +70,29 @@ jobs:
           java-version: '17'
           distribution: 'corretto'
 
-      - name: Build the site
+      - name: Build the API documentation
         # Below the job's own limit, which would cancel the run instead of failing the step.
-        timeout-minutes: 15
+        timeout-minutes: 12
         run: ./gradlew apiSite --no-daemon
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: website/.node-version
+          package-manager-cache: false
+
+      - name: Build the website
+        timeout-minutes: 4
+        working-directory: website
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          npm run assemble
 
       - name: Upload the site
         uses: actions/upload-pages-artifact@v5
         with:
-          path: build/api-site
+          path: build/site
 
       - name: Mark the site as ready
         id: ready
@@ -90,7 +104,7 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           VERSION="${VERSION//[^0-9A-Za-z.-]/?}"
-          echo "::error::The API documentation of ${VERSION} is not online. This does not affect the release itself. When the cause is fixed, run 'Publish API Documentation' from main for it."
+          echo "::error::The documentation of ${VERSION} is not online. This does not affect the release itself. When the cause is fixed, run 'Publish Documentation' from main for it."
 
   deploy:
     needs: build
@@ -130,4 +144,4 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           VERSION="${VERSION//[^0-9A-Za-z.-]/?}"
-          echo "::error::The API documentation of ${VERSION} is not online. This does not affect the release itself. When the cause is fixed, run 'Publish API Documentation' from main for it."
+          echo "::error::The documentation of ${VERSION} is not online. This does not affect the release itself. When the cause is fixed, run 'Publish Documentation' from main for it."
