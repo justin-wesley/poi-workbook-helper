@@ -45,6 +45,8 @@ covers these with examples, for code written for 1.6.
 - **Tables that Excel refuses throw** (#2): headers that are blank, not text or the same ignoring case,
   merged cells inside a table, and overlapping tables. So do tables that are started twice, never ended or
   ended without a start.
+- **Streamed workbooks have tables** (#22). `EXCEL_STREAM` left them out. Now the files have their colors, stripes and filter
+  buttons, and tables that Excel refuses throw. Remove `startTable()` and `endTable(...)` for plain cells.
 - **Values under merged cells throw.** Nobody saw them, but formulas still used them. Remove the value, or merge fewer cells.
   Cells without a value can stay, for example for a border (#19).
 - **A value whose `toString()` goes to a sheet, row or cell of its own workbook throws** in `createWorkbook()`, because nothing can
@@ -74,6 +76,8 @@ covers these with examples, for code written for 1.6.
 - `streamRows(orders, (row, order) -> ...)` on sheets, for very large ones: the rows are generated while the workbook is written, and
   none of them is kept. With `EXCEL_STREAM`, the memory does not grow with the number of rows. `streamRowsFrom` takes a function that opens a
   `Stream`, which is closed afterwards (#21).
+- Tables in streamed workbooks: with `EXCEL_STREAM`, files have the same tables, totals rows, calculated columns and reports as with
+  `EXCEL_OPEN`, and formulas can refer to tables (#22).
 - `ReportGenerator.into(workbook)` writes reports into a workbook that has other sheets and rows as well (#14).
 - Reports on Kotlin data classes, which work like records (#14).
 - Frozen rows and columns: `withFrozenRows(1)` and `withFrozenColumns(1)` on sheets, and `@Report(freezeHeader = true)` (#12).

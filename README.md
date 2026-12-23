@@ -252,10 +252,10 @@ fun writeSales(file: Path) {
 | `WorkbookType` | File | Notes |
 | --- | --- | --- |
 | `EXCEL_OPEN` (default) | `.xlsx` | Supports everything. |
-| `EXCEL_STREAM` | `.xlsx` | For large sheets, see [below](#very-large-sheets). Tables are left out. |
+| `EXCEL_STREAM` | `.xlsx` | For large sheets, see [below](#very-large-sheets). Supports everything as well. |
 | `EXCEL_BIN` | `.xls` | The format of Excel 97 to 2003. Tables are left out. |
 
-The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports need `EXCEL_OPEN`.
+The type goes to `WorkbookGenerator.createNewWorkbook` or `createSheet`. Reports need one of the `.xlsx` types.
 
 ### Very large sheets
 
@@ -326,7 +326,7 @@ In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amo
   adds it to the table that ends there, and the next row comes after it. A total has the number format of its column.
 - **Formulas can refer to tables by name.** `endTable(new DefaultTableConfiguration(style).withName("Sales"))` names a
   table. Then `SUM(Sales[Amount])` works in any cell, and `[@Price]*[@Quantity]` inside the table. Tables without a
-  name are `Table1`, `Table2` and so on. Other file formats have no tables, so such a formula throws there.
+  name are `Table1`, `Table2` and so on. `EXCEL_BIN` has no tables, so such a formula throws there.
 - **Reports can calculate columns.**
   `@CalculatedColumn(header = "AMOUNT", formula = "[@QUANTITY]*[@[UNIT PRICE]]", columnType = ColumnType.CURRENCY)` on the
   record adds the column `AMOUNT` after the columns of the record. The formula refers to other columns by their headers. It is
@@ -350,7 +350,8 @@ In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amo
   source, then methods by name.
 - **Links escape their values.** In `urlFormattingText`, a value is escaped unless it is at the very start of the
   address. Write `${raw:property}` or `${raw:this}` for a value that contains a path, and always for a host or a port.
-- **`.xls` and streaming leave tables out** without an error: the cells are written, but no filter buttons or stripes.
+- **`.xls` files leave tables out** without an error: the cells are written, but no filter buttons or stripes.
+- **Streamed workbooks have the same tables, totals and reports** as `EXCEL_OPEN` ones, also if POI does not have the rows any more.
 
 ## Examples
 
@@ -360,7 +361,7 @@ In Kotlin, it is `streamRows(orders) { order -> cell(order.name); cell(order.amo
 - [`ValueExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ValueExamples.java): types of values, formulas, and cells by address.
 - [`StyleExamples`](examples/src/main/java/com/wesleyhome/poi/examples/StyleExamples.java): named, combined and inline styles, number formats, borders and merged cells.
 - [`LayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/LayoutExamples.java): start positions, sizes, hidden columns, frozen rows and columns, cells that accept only certain values, printing, and sheets and rows from data.
-- [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, and without colors.
+- [`TableExamples`](examples/src/main/java/com/wesleyhome/poi/examples/TableExamples.java): tables, several on one sheet, with a totals row, without colors, and in a streamed workbook.
 - [`FormatExamples`](examples/src/main/java/com/wesleyhome/poi/examples/FormatExamples.java): `.xls` files, streaming, and rows that are never all in memory.
 - [`ReportColumnExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportColumnExamples.java): column types, formatters, links, totals, calculated columns, column order, columns from methods, and records without annotations.
 - [`ReportLayoutExamples`](examples/src/main/java/com/wesleyhome/poi/examples/ReportLayoutExamples.java): report styles, headings, several reports on one or more sheets, and reports next to other sheets.
