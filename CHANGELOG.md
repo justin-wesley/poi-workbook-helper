@@ -10,6 +10,8 @@ start with **Highlights**, one to four short bullets that each begin with a bold
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
 The first release: Excel workbooks with fluent builders, or from records and annotated classes, on top of Apache POI. It
 needs Java 17, and the module for Kotlin needs Kotlin 2.2 or newer. The
 [README](https://github.com/wesleyhome-com/poi-workbook-helper/blob/main/README.md) has quick starts for all of this.
@@ -77,4 +79,5 @@ needs Java 17, and the module for Kotlin needs Kotlin 2.2 or newer. The
 - Runnable [examples](https://github.com/wesleyhome-com/poi-workbook-helper/tree/main/examples/src/main).
 - The [API documentation](https://wesleyhome-com.github.io/poi-workbook-helper/api/) of both modules.
 
-[Unreleased]: https://github.com/wesleyhome-com/poi-workbook-helper/commits/main
+[Unreleased]: https://github.com/wesleyhome-com/poi-workbook-helper/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/wesleyhome-com/poi-workbook-helper/releases/tag/v1.0.0
