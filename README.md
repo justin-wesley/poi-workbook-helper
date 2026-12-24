@@ -17,42 +17,26 @@ writes workbooks; it does not read them.
 It needs Java 17 or newer and brings Apache POI 6.0.1 with `poi-ooxml-lite`. It does not work with older versions of POI, so do not pin one. If your own code uses Excel schema classes (`org.openxmlformats…`)
 that are missing there, add `poi-ooxml-full` and exclude `poi-ooxml-lite`, because both contain the same classes.
 
-There is no release yet. Every change on `main` publishes a snapshot to Maven Central's snapshot repository, which has
-to be added by name:
+With Gradle, from Maven Central:
 
 ```kts
-repositories {
-    mavenCentral()
-    maven("https://central.sonatype.com/repository/maven-snapshots/") {
-        mavenContent { snapshotsOnly() }
-    }
-}
-
 dependencies {
-    implementation("com.wesleyhome.poi:poi-workbook-helper:1.0.0-SNAPSHOT")
+    implementation("com.wesleyhome.poi:poi-workbook-helper:1.0.0")
 }
 ```
 
 With Maven:
 
 ```xml
-<repositories>
-    <repository>
-        <id>central-snapshots</id>
-        <url>https://central.sonatype.com/repository/maven-snapshots/</url>
-        <releases><enabled>false</enabled></releases>
-        <snapshots><enabled>true</enabled></snapshots>
-    </repository>
-</repositories>
-
 <dependency>
     <groupId>com.wesleyhome.poi</groupId>
     <artifactId>poi-workbook-helper</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
 </dependency>
 ```
 
-The API still changes between snapshots.
+Every change on `main` also publishes a snapshot of the next version to
+`https://central.sonatype.com/repository/maven-snapshots/`, which has to be added as a repository.
 
 ## Quick start: a sheet cell by cell
 
@@ -186,7 +170,7 @@ With the module `poi-workbook-helper-kotlin`, nested blocks describe a workbook.
 Java library with it:
 
 ```kts
-implementation("com.wesleyhome.poi:poi-workbook-helper-kotlin:1.0.0-SNAPSHOT")
+implementation("com.wesleyhome.poi:poi-workbook-helper-kotlin:1.0.0")
 ```
 
 Declare only this one. If you need to declare both, give them the same version, or a call can fail with a `NoSuchMethodError`.
@@ -491,8 +475,7 @@ For each release:
 1. Finish everything in the milestone that is named after the version, such as `1.0.0`. A release without that
    milestone, or with open issues in it, stops before it builds anything. Pre-releases such as `1.0.0-RC1` need none.
 2. Check `[Unreleased]` in the [changelog](CHANGELOG.md), which becomes the release notes. A pre-release leaves the entries
-   there for the final version. Change the version in this README, and before 1.0.0 also remove what it says
-   about there being no release yet.
+   there for the final version. Change the version in this README.
 3. Run **Release To Maven Central** from `main` in the Actions tab. Without input it releases the version in
    `gradle.properties` without `-SNAPSHOT`, and `main` moves on to the next patch version.
 4. Update open pull requests from `main`, or their changelog entries can end up in the released section.
